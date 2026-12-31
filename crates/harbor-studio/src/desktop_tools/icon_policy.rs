@@ -17,7 +17,14 @@ use windows_sys::Win32::{
 
 pub use policy_input::CLICK;
 pub const IDLE_TIMER: usize = 0x4849;
-static ICON_LOCK: Mutex<()> = Mutex::new(());
+static LIVE_HIDE: Mutex<Option<OwnedIcons>> = Mutex::new(None);
+
+#[derive(Clone, Copy)]
+struct OwnedIcons {
+    list: HWND,
+    source: IconHideSource,
+    system_hidden: Option<bool>,
+}
 
 #[derive(Clone, Copy)]
 enum Request {
@@ -54,57 +61,94 @@ fn owner(saved: &ShellState) -> Option<IconHideSource> {
     should_restore_icons_on_shutdown(saved).then_some(saved.desktop_icons_hide_source)
 }
 
+fn effective_owner(saved: &ShellState, live: Option<OwnedIcons>, list: HWND) -> Option<IconHideSource> {
+    match saved.owned_desktop_icons_original_hidden {
+        Some(_) => owner(saved),
+        None => live.filter(|current| current.list == list).map(|current| current.source),
+    }
+}
+
+fn sync_visible_preference(request: Request, original: Option<bool>) -> bool {
+    matches!(request, Request::Show)
+        || (matches!(request, Request::Release(_)) && original == Some(false))
+}
+
 fn apply(request: Request) -> Result<(), String> {
+    apply_inner(request, false)
+}
+
+fn apply_inner(request: Request, reopening: bool) -> Result<(), String> {
     if harbor_app_preferences::trial::active() {
         return match request {
             Request::Release(_) => Ok(()),
             _ => Err(harbor_app_preferences::trial::READ_ONLY.into()),
         };
     }
-    let _lock = super::restore_lock(&ICON_LOCK)?;
+    let mut live = super::restore_lock(&LIVE_HIDE)?;
     if super::session::paused() && !matches!(request, Request::Release(_)) {
         return Err("Windows 正在结束会话，已暂停桌面图标设置".into());
     }
     let saved = shell_state::load_from_env();
-    let previous = owner(&saved);
-    if matches!(request, Request::Release(_)) && previous.is_none() {
+    if (reopening && !saved.organizer_hide_icons_on_restore)
+        || (matches!(request, Request::Hide(IconHideSource::Idle { .. })) && !saved.desktop_icons_auto_hide)
+    {
+        return Ok(());
+    }
+    if matches!(request, Request::Release(_)) && owner(&saved).is_none() && live.is_none() {
         return Ok(());
     }
     let (view, list) = win_impl::find_desktop_shell_handles().ok_or("Explorer 桌面尚未就绪")?;
+    let previous = effective_owner(&saved, *live, list);
     let hidden = unsafe { IsWindowVisible(list) == 0 };
     let Some((next, source)) = transition(request, hidden, previous, list as u64) else {
         return Ok(());
     };
+    let system_hidden = if previous.is_some() {
+        saved.owned_desktop_icons_system_hidden
+            .or_else(|| live.filter(|current| current.list == list).and_then(|current| current.system_hidden))
+    } else {
+        win_impl::system_icons_hidden()
+    };
     let record = |value: Option<IconHideSource>| {
         shell_state::update_in_env(|state| {
             state.owned_desktop_icons_original_hidden = value.map(|_| false);
+            state.owned_desktop_icons_system_hidden = value.and(system_hidden);
             state.desktop_icons_hide_source = value.unwrap_or_default();
-            if value == Some(IconHideSource::Manual) {
-                state.desktop_icons_manual_hidden = true;
-            } else if matches!(request, Request::Show) {
-                state.desktop_icons_manual_hidden = false;
-            } else if matches!(request, Request::Release(_)) && previous == Some(IconHideSource::Manual) {
-                state.desktop_icons_manual_hidden = true;
-            } else if value == previous {
-                state.desktop_icons_manual_hidden = saved.desktop_icons_manual_hidden;
+            match request {
+                Request::Show if value.is_none() => {
+                    state.desktop_icons_manual_hidden = false;
+                    state.organizer_hide_icons_on_restore = false;
+                }
+                Request::Hide(_) if value == previous => {
+                    state.desktop_icons_manual_hidden = saved.desktop_icons_manual_hidden;
+                    state.organizer_hide_icons_on_restore = saved.organizer_hide_icons_on_restore;
+                }
+                Request::Hide(IconHideSource::Manual) => state.desktop_icons_manual_hidden = true,
+                Request::Hide(IconHideSource::Organizer) => state.organizer_hide_icons_on_restore = true,
+                _ => {}
             }
         })
     };
     if previous != source && source.is_some() {
         record(source)?;
+    } else if previous.is_some() && owner(&saved).is_none() {
+        record(previous)?;
     }
-    if next != hidden {
-        if let Err(error) = win_impl::change_icons(view, list, next, matches!(request, Request::Show)) {
+    if next != hidden || !next {
+        let sync_system = sync_visible_preference(request, system_hidden)
+            && (system_hidden.is_some() || win_impl::registered_shell());
+        if let Err(error) = win_impl::change_icons(view, list, next, sync_system) {
             if next && unsafe { IsWindowVisible(list) != 0 } {
                 record(previous)?;
             }
             return Err(error);
         }
     }
-    if source.is_none() && (previous.is_some()
-        || (matches!(request, Request::Show) && saved.desktop_icons_manual_hidden)) {
+    if source.is_none() && (previous.is_some() || matches!(request, Request::Show)) {
         record(None)?;
     }
+    *live = source.map(|source| OwnedIcons { list, source, system_hidden });
+    drop(live);
     if hidden != next && !super::session::paused() {
         crate::notify_studio_state_changed();
     }
@@ -113,6 +157,10 @@ fn apply(request: Request) -> Result<(), String> {
 
 pub(super) fn hide(source: IconHideSource) -> Result<(), String> {
     apply(Request::Hide(source))
+}
+
+pub(crate) fn reopen_organizer() -> Result<(), String> {
+    apply_inner(Request::Hide(IconHideSource::Organizer), true)
 }
 
 pub(super) fn show() -> Result<(), String> {
@@ -269,6 +317,28 @@ pub fn click(time: usize, packed: isize) {
 mod tests {
     use super::*;
     use IconHideSource::{Idle, Manual, Organizer};
+
+    #[test]
+    fn missing_disk_owner_uses_only_this_sessions_matching_list() {
+        let mut saved = ShellState { desktop_icons_manual_hidden: true, ..Default::default() };
+        let live = Some(OwnedIcons { list: 12, source: Organizer, system_hidden: Some(false) });
+        assert_eq!(effective_owner(&saved, None, 12), None);
+        assert_eq!(effective_owner(&saved, live, 9), None);
+        assert_eq!(effective_owner(&saved, live, 12), Some(Organizer));
+        saved.owned_desktop_icons_original_hidden = Some(true);
+        assert_eq!(effective_owner(&saved, live, 12), None);
+        saved.owned_desktop_icons_original_hidden = Some(false);
+        assert_eq!(effective_owner(&saved, None, 18), Some(Manual));
+    }
+
+    #[test]
+    fn restore_only_syncs_a_known_visible_windows_preference_unless_explicit() {
+        for original in [None, Some(true), Some(false)] {
+            assert!(sync_visible_preference(Request::Show, original));
+            assert!(!sync_visible_preference(Request::Hide(Manual), original));
+            assert_eq!(sync_visible_preference(Request::Release(None), original), original == Some(false));
+        }
+    }
 
     #[test]
     fn both_styles_wait_for_idle_and_only_restore_their_own_hide() {

@@ -60,6 +60,18 @@ fn create_directory(path: &Path) -> Result<(), String> {
     if !can_walk(path) {
         return Err(format!("请选择普通文件夹，不能使用文件或目录链接：{}", path.display()));
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_ADD_FILE, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        };
+        fs::OpenOptions::new()
+            .access_mode(FILE_ADD_FILE)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(path)
+            .map_err(|error| format!("壁纸目录不可写 {}：{error}", path.display()))?;
+    }
     Ok(())
 }
 
@@ -77,24 +89,22 @@ fn create_layout(dir: &Path) -> Result<(), String> {
 struct Prepared {
     path: PathBuf,
     checked: Instant,
-    result: Result<(), String>,
 }
 
 pub(super) fn prepare(dir: &Path, force: bool) -> Result<(), String> {
     static LAST: Mutex<Option<Prepared>> = Mutex::new(None);
     if !force {
-        let last = LAST.lock().unwrap_or_else(|error| error.into_inner());
-        if let Some(entry) = last.as_ref().filter(|entry| {
+        let recent = LAST.lock().unwrap_or_else(|error| error.into_inner()).as_ref().is_some_and(|entry| {
             entry.path == dir && entry.checked.elapsed() < Duration::from_secs(15)
-        }) {
-            return entry.result.clone();
+        });
+        if recent && can_walk(dir) {
+            return Ok(());
         }
     }
     let result = create_layout(dir);
-    *LAST.lock().unwrap_or_else(|error| error.into_inner()) = Some(Prepared {
+    *LAST.lock().unwrap_or_else(|error| error.into_inner()) = result.as_ref().ok().map(|_| Prepared {
         path: dir.to_path_buf(),
         checked: Instant::now(),
-        result: result.clone(),
     });
     result
 }

@@ -430,8 +430,11 @@ pub struct ShellState {
     pub desktop_icons_auto_hide: bool,
     pub desktop_icons_idle_seconds: u16,
     pub owned_desktop_icons_original_hidden: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owned_desktop_icons_system_hidden: Option<bool>,
     pub desktop_icons_hide_source: IconHideSource,
     pub desktop_icons_manual_hidden: bool,
+    pub organizer_hide_icons_on_restore: bool,
     pub static_wallpaper_path: String,
     pub live_wallpaper_path: String,
     pub live_wallpaper_muted: bool,
@@ -510,8 +513,10 @@ impl Default for ShellState {
             desktop_icons_auto_hide: false,
             desktop_icons_idle_seconds: 15,
             owned_desktop_icons_original_hidden: None,
+            owned_desktop_icons_system_hidden: None,
             desktop_icons_hide_source: IconHideSource::Manual,
             desktop_icons_manual_hidden: false,
+            organizer_hide_icons_on_restore: true,
             static_wallpaper_path: String::new(),
             live_wallpaper_path: String::new(),
             live_wallpaper_muted: true,
@@ -748,6 +753,7 @@ impl ShellState {
         self.desktop_icons_idle_seconds = self.desktop_icons_idle_seconds.clamp(3, 60);
         if self.owned_desktop_icons_original_hidden != Some(false) {
             self.desktop_icons_hide_source = IconHideSource::Manual;
+            self.owned_desktop_icons_system_hidden = None;
         }
         self.static_wallpaper_path = self.static_wallpaper_path.trim().to_string();
         if self.static_wallpaper_path.len() > 4096 {

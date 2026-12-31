@@ -1288,7 +1288,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         let tb_hidden = taskbar["fullyHidden"].as_bool().unwrap_or(false);
         let tb_effect = taskbar["effect"].as_str().unwrap_or("default");
         let icons_hidden = desktop_icons["hidden"].as_bool().unwrap_or(false);
-        let (errs, _, latest) = log_summary_for(&log_by_comp, &["taskbar", "desktop-icons"]);
+        let (errs, _, latest) = log_summary_for(&log_by_comp, &["taskbar", "desktop-icons", "desktop-recovery"]);
         let mut st = "ok";
         let mut advice = String::new();
         if tb_hidden && !dock["visible"].as_bool().unwrap_or(true) {
@@ -1298,11 +1298,31 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         }
         if icons_hidden {
             st = worst_status(st, "info");
-            let msg = "如非预期，请在「桌面美化 → 桌面与任务栏 → 图标显隐」关闭隐藏，或关闭桌面收纳浮窗即可自动恢复。".to_string();
+            let msg = match desktop_icons["managedBy"].as_str() {
+                Some("manual") => "已保存手动隐藏偏好。退出时恢复，下一次启动重新隐藏。",
+                Some("organizer") => "图标由收纳功能隐藏，关闭收纳浮窗或退出时恢复。",
+                Some("idle") => "图标因空闲自动隐藏，恢复操作或退出时显示。",
+                _ => "未找到 HarborDock 的隐藏记录。若希望显示，请在「桌面美化 → 桌面与任务栏 → 图标显隐」开启桌面图标。",
+            }.to_string();
             findings.push(("信息", "桌面图标当前处于隐藏状态".to_string(), msg.clone()));
             if advice.is_empty() {
                 advice = msg;
             }
+        }
+        if (!tb_enabled && taskbar["systemAutoHide"] == true)
+            || desktop_icons["systemHidden"] == true
+        {
+            st = worst_status(st, "info");
+            let msg = "如果开机后希望两者都可见，请在首页选择「恢复系统桌面 → 全部显示」。";
+            findings.push(("信息", "Windows 自身仍有隐藏设置".to_string(), msg.to_string()));
+            if advice.is_empty() {
+                advice = msg.to_string();
+            }
+        }
+        if app["autostartCommandMismatch"] == true && app["autostartDisabledByWindows"] != true {
+            st = worst_status(st, "warn");
+            findings.push(("警告", "开机启动命令与当前程序不一致".into(),
+                "请在任务管理器的「启动应用」中核对 HarborDock，确认登录时是否运行了另一份程序。".into()));
         }
         if errs > 0 {
             st = worst_status(st, "warn");
@@ -1855,6 +1875,10 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         components: components.clone(),
     };
 
+    #[cfg(windows)]
+    let startup_desktop = crate::desktop_tools::session::startup();
+    #[cfg(not(windows))]
+    let startup_desktop: Option<&Value> = None;
     let snapshot = json!({
         "generatedAt": human_ts,
         "app": {
@@ -1865,6 +1889,10 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             "webview2Version": app["webview2Version"],
             "studioTheme": app["studioTheme"],
             "desktopStyle": state["desktopStyle"],
+            "autostart": app["autostart"],
+            "autostartRegistered": app["autostartRegistered"],
+            "autostartDisabledByWindows": app["autostartDisabledByWindows"],
+            "autostartCommandMismatch": app["autostartCommandMismatch"],
             "currentProcessMemoryMB": (mem_mb * 10.0).round() / 10.0,
         },
         "processTree": proc_tree,
@@ -1883,6 +1911,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         "menuBar": menubar,
         "taskbar": taskbar,
         "desktopIcons": desktop_icons,
+        "beforeDesktopPolicy": startup_desktop,
         "widgets": {
             "activeTitles": running_widgets,
             "prefs": widget_prefs,

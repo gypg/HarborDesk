@@ -412,7 +412,7 @@ pub fn is_any_organizer_running() -> bool {
     false
 }
 
-pub fn close_all_organizer_widgets() -> usize {
+pub fn close_all_organizer_widgets() -> Result<usize, String> {
     let mut closed = 0usize;
     for kind in all_known_widget_keys() {
         if !crate::widget_store::is_organizer_kind(&kind) {
@@ -432,12 +432,12 @@ pub fn close_all_organizer_widgets() -> usize {
     if let Ok(mut guard) = active_widgets().lock() {
         guard.retain(|k| !crate::widget_store::is_organizer_kind(k));
     }
-    let _ = crate::widget_store::update(|d| {
+    let saved = crate::widget_store::update(|d| {
         d.open_widgets
             .retain(|k| !crate::widget_store::is_organizer_kind(k));
     });
     notify_studio_state_changed();
-    closed
+    saved.map(|_| closed)
 }
 
 pub fn close_all_glass_widgets_preserve_session() {
@@ -2475,6 +2475,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                         | "loadImageDataUrl"
                                         | "refreshRadio"
                                         | "rescanWallpaperLibrary"
+                                        | "cleanupStaleWallpaperParts"
                                         | "browseOnlineWallpapers"
                                         | "downloadOnlineWallpaper"
                                 )
@@ -2583,30 +2584,20 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                                 });
                                             return Ok(());
                                         }
-                                        Some("rescanWallpaperLibrary") => {
-                                            let _ = std::thread::Builder::new()
-                                                .name("harbor-wp-rescan".into())
+                                        Some("rescanWallpaperLibrary" | "cleanupStaleWallpaperParts") => {
+                                            let cleanup = action_str == Some("cleanupStaleWallpaperParts");
+                                            let id = reply_id.clone();
+                                            let request = std::thread::Builder::new()
+                                                .name("harbor-wp-maintenance".into())
                                                 .spawn(move || {
-                                                    let scan = crate::wallpaper_storage::scan_wallpaper_library_now();
-                                                    let mut msg = format!(
-                                                        "已扫描壁纸目录：共发现 {} 张壁纸（动态 {} · 静态 {}）",
-                                                        scan.total_count, scan.live_count, scan.static_count
-                                                    );
-                                                    if scan.stale_part_files > 0 {
-                                                        msg.push_str(&format!(
-                                                            "，另有 {} 个未完成下载分片",
-                                                            scan.stale_part_files
-                                                        ));
-                                                    }
-                                                    let payload = serde_json::json!({
-                                                        "type": "result",
-                                                        "replyTo": reply_id,
-                                                        "ok": true,
-                                                        "message": msg,
-                                                        "scan": scan,
-                                                    });
+                                                    let payload = crate::bridge::wallpaper_maintenance_reply(id, cleanup);
                                                     enqueue_async_reply_opts(hwnd_raw, payload, true);
                                                 });
+                                            if let Err(error) = request {
+                                                enqueue_async_reply(hwnd_raw, serde_json::json!({
+                                                    "type":"result", "replyTo":reply_id, "ok":false, "error":error.to_string(),
+                                                }));
+                                            }
                                             return Ok(());
                                         }
                                         Some("browseOnlineWallpapers") => {
@@ -2747,6 +2738,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         crate::desktop_tools::session::request_early_shutdown();
     }
     if mode == SurfaceMode::Studio && !crate::bridge::is_dock_running() {
+        crate::desktop_tools::session::capture_startup();
         let saved = harbor_app_preferences::shell_state::load_from_env();
         crate::desktop_tools::apply_saved_taskbar_policy(&saved);
         crate::desktop_tools::icon_policy::restore_manual(&saved);

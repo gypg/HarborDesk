@@ -90,6 +90,20 @@ fn set_visibility(hwnd: HWND, visible: bool) -> Result<(), String> {
     Ok(())
 }
 
+pub(super) fn ensure_visible(hwnd: HWND) -> Result<(), String> {
+    if unsafe { IsWindowVisible(hwnd) } == 0 {
+        set_visibility(hwnd, true)?;
+        for _ in 0..10 {
+            if unsafe { IsWindowVisible(hwnd) } != 0 {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        return Err("Windows 任务栏仍不可见，请在资源管理器就绪后重试".into());
+    }
+    Ok(())
+}
+
 pub(super) fn hide(hwnd: HWND) -> Result<(), String> {
     remember(hwnd)?;
     set_style(hwnd, MASK)?;
@@ -220,7 +234,8 @@ mod tests {
             assert_eq!(IsWindowVisible(hwnd), 0);
             restore_all(&[hwnd]).unwrap();
             assert_eq!(IsWindowVisible(hwnd), 0);
-            ShowWindow(hwnd, SW_SHOWNA);
+            ensure_visible(hwnd).unwrap();
+            assert_ne!(IsWindowVisible(hwnd), 0);
             hide(hwnd).unwrap();
             assert_eq!(IsWindowVisible(hwnd), 0);
             restore_all(&[hwnd]).unwrap();

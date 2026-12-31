@@ -1,13 +1,13 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.7",
-  "binary_sha256": "5bf0887e90aba3845a5f2b895e8a74827b10e213e1ed58937d94272495c35f2f",
+  "version": "HarborDesk Dock 1.0.8",
+  "binary_sha256": "34c00124acdd6ad1465f7a4997c196bb89ef5614ee4a7567c92c99041b3f69d7",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "command": "tools/build-public.ps1 -Offline -PeakCGiB 3 -PeakFGiB 19",
+    "command": "tools/build-public.ps1 -Offline -PeakCGiB 3 -PeakFGiB 21",
     "cargo_arguments": ["build", "--release", "--locked", "--target", "x86_64-pc-windows-msvc", "-p", "harbor-dock-preview", "--offline"],
     "static_crt": true,
     "reproducible_path_remapping": true
@@ -16,10 +16,10 @@
     "harbor_activity_island": { "passed": 69, "failed": 0, "ignored": 1 },
     "harbor_app_preferences": { "passed": 65, "failed": 0, "ignored": 0 },
     "harbor_moments_media": { "passed": 5, "failed": 0, "ignored": 0 },
-    "harbor_studio": { "passed": 199, "failed": 0, "ignored": 14 },
+    "harbor_studio": { "passed": 206, "failed": 0, "ignored": 14 },
     "harbor_wallpaper_core": { "passed": 20, "failed": 0, "ignored": 0 },
     "harbor_wallpaper_windows": { "passed": 16, "failed": 0, "ignored": 0 },
-    "harbor_dock_preview": { "passed": 161, "failed": 0, "ignored": 6 },
+    "harbor_dock_preview": { "passed": 161, "failed": 0, "ignored": 6, "test_threads": 1 },
     "separate_published_program_delta_test": { "passed": 1, "failed": 0 },
     "package_public": { "passed": 7, "failed": 0 }
   },
@@ -30,71 +30,38 @@
     "isolated_binary_checks": 8,
     "backup_restore_and_rejection_checks": 4,
     "isolated_desktop": {
-      "system": "Windows 10 19045, private Win32 desktop, simulated Explorer windows and session messages",
-      "comparison_versions": ["1.0.6", "1.0.7"],
-      "delayed_icon_window_ms": 320,
-      "recovery_exit_codes": [1, 0],
-      "icons_restored_when_taskbar_absent": true,
-      "unresolved_taskbar_record_retained": true,
-      "dock_icon_recovery": ["normal_exit", "terminated_parent", "handoff_after_failed_release", "logoff_query_cancel_and_confirm"],
-      "reapplied_on_relaunch": true,
-      "guardian_receipts_verified": 2,
-      "taskbar_window_tests": ["original_visibility", "layer_attributes", "delayed_show", "auto_hide_readback"],
-      "wallpaper_backend_tests": ["interrupted_session_with_preview", "multiple_monitors", "external_change_preserved"]
-    },
-    "isolated_organizer": {
-      "styles": ["fusion", "macos"],
-      "checked": ["separate_windows", "tabbed_window", "minimize_restore", "auto_filing_after_write", "five_undo_cases"]
+      "system": "Windows 10 19045, private Win32 desktop, simulated Explorer windows and session messages, WebView2 159.0.4402.78",
+      "comparison_versions": ["1.0.7", "1.0.8"],
+      "passed_including_wallpapers": 21,
+      "tray_exit_with_direct_show_denied": {
+        "rejected_direct_shows": [11, 1],
+        "explorer_commands": [0, 1],
+        "icons_visible_after_exit": [false, true]
+      },
+      "icon_visibility_rebound_ms": 38,
+      "dock_icon_recovery": ["normal_exit", "tray_exit", "visibility_rebound", "window_recreation", "lost_claim", "terminated_parent", "guardian_handoff", "session_query_cancel_and_confirm"],
+      "pending_claim_retained_when_all_show_requests_denied": true,
+      "originally_hidden_icons_preserved": true,
+      "manual_show_survives_organizer_relaunch": true,
+      "taskbar_window_tests": ["original_visibility", "layer_attributes", "delayed_show"],
+      "taskbar_policy_unit_tests": ["full_hide_without_enabling_auto_hide", "restore_requires_live_shell_and_confirmed_original_state"],
+      "pending_field_check": "Windows 11 shutdown, sign-in and shell state before launching HarborDock"
     },
     "isolated_wallpapers": {
-      "system": "Windows 10 19045, WebView2 159.0.4402.78, 1180x750 studio at 96 DPI",
-      "styles": ["fusion", "macos"],
-      "cases_per_style": ["500"],
-      "settings_get_state": {
-        "samples_per_size": 20,
-        "library_sizes": [500],
-        "fusion_p50_ms": [183.1],
-        "fusion_p95_ms": [204.4],
-        "macos_p50_ms": [196.7],
-        "macos_p95_ms": [220.5],
-        "initial_wallpaper_file_list_bytes": 0,
-        "initial_scans": 0,
-        "hidden_home_images": 0
-      },
-      "page_size": 96,
-      "unique_items_across_six_pages": 500,
-      "oldest_item_found": true,
-      "first_page_tail_visible_and_decoded": 7,
-      "last_page_visible_and_decoded": 6,
-      "decoded_home_cards": 6,
-      "same_path_rescan_rgb": [[218, 53, 38], [41, 93, 208]],
-      "checked": ["pagination", "search", "home_shuffle", "same_path_rescan", "preview"],
-      "storage": {
-        "fixture": "private mapped drive, legacy volume root setting",
-        "comparison_versions": ["1.0.6", "1.0.7"],
-        "unrelated_images_indexed": [48, 0],
-        "unrelated_part_files_counted": [1, 0],
-        "category_directories_before_download": 7,
-        "existing_custom_image_preserved": true
-      },
-      "loopback_catalog": ["chinese_tag_titles", "static_live_filter", "retry_cover", "custom_and_automatic_names", "reject_conflict", "recognition_after_restart"]
-    },
-    "isolated_downloads": {
-      "fixture": "loopback source withholding response headers, one run per version",
-      "comparison_versions": ["1.0.6", "1.0.7"],
-      "elapsed_to_error_ms": [94903, 36470],
-      "retry_stage_visible_at_ms": 8209,
-      "next_download_succeeded": true,
-      "failed_queue_count_after_success": [0, 1],
-      "route_group_unit_test": { "supported": 4, "matched": 3, "active_with_custom_proxy": 0 }
+      "comparison_versions": ["1.0.7", "1.0.8"],
+      "removed_partial_files": [351, 350],
+      "paused_partial_and_resume_metadata_preserved": [false, true],
+      "cleanup_and_rescan_mutually_exclusive": true,
+      "automatic_location_skips_category_name_conflict": true,
+      "fallback_category_directories": 7
     },
     "isolated_update": {
-      "offline_delta_pair": ["1.0.6", "1.0.7"],
-      "delta_bytes": 2465168,
-      "delta_sha256": "1792e285cbe57b7d40ef7580dcb397db9e6816e3628606c1b89c96fe176079c2",
+      "offline_delta_pair": ["1.0.7", "1.0.8"],
+      "delta_bytes": 2303092,
+      "delta_sha256": "b23cbab60817902df434527c13bcab6061d4d1ec95d3180196d15e55c9d1e23d",
       "restored_byte_exact": true,
       "rejected": ["wrong_base", "damaged_patch", "wrong_output_size", "changed_program_before_install"],
-      "installer_pair": ["1.0.6", "1.0.7"],
+      "installer_pair": ["1.0.7", "1.0.8"],
       "verified_cleanup_after_startup": true,
       "preserved": ["backup", "receipt", "unrelated_files", "preferences", "organizer", "original_files"]
     },

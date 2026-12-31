@@ -8,7 +8,7 @@
 
 ```powershell
 $tool = '.\tools\user-install\HarborDock-UserInstall.ps1'
-$zip = Join-Path $HOME 'Downloads\HarborDock-1.0.7-windows-x64-public.zip'
+$zip = Join-Path $HOME 'Downloads\HarborDock-1.0.8-windows-x64-public.zip'
 $sha = '从可信发行记录复制的 64 位 SHA-256'
 & $tool Install -ZipPath $zip -ExpectedSHA256 $sha
 ```
@@ -37,9 +37,9 @@ $sha = '从可信发行记录复制的 64 位 SHA-256'
 
 ```powershell
 $pair = @(
-  '-PreviousZip', (Join-Path $HOME 'Downloads\HarborDock-1.0.6-windows-x64-public.zip'),
+  '-PreviousZip', (Join-Path $HOME 'Downloads\HarborDock-1.0.7-windows-x64-public.zip'),
   '-PreviousSHA256', '旧版 ZIP SHA-256',
-  '-NextZip', (Join-Path $HOME 'Downloads\HarborDock-1.0.7-windows-x64-public.zip'),
+  '-NextZip', (Join-Path $HOME 'Downloads\HarborDock-1.0.8-windows-x64-public.zip'),
   '-NextSHA256', '新版 ZIP SHA-256'
 )
 powershell.exe -NoProfile -File .\tools\user-install\test-user-install.ps1 @pair

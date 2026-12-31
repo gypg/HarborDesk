@@ -48,6 +48,7 @@ pub struct DownloadControl {
     pub paused: AtomicBool,
     pub canceled: AtomicBool,
     task_id: Option<String>,
+    keep_existing: bool,
 }
 
 impl DownloadControl {
@@ -56,12 +57,34 @@ impl DownloadControl {
     }
 
     pub(super) fn for_task(id: &str) -> Arc<Self> {
-        Arc::new(Self { task_id: Some(id.to_string()), ..Self::default() })
+        Arc::new(Self { task_id: Some(id.to_string()), keep_existing: true, ..Self::default() })
+    }
+
+    pub(super) fn for_cloud() -> Self {
+        Self { keep_existing: true, ..Self::default() }
+    }
+
+    fn bind_target(&self, target: &Path) -> Result<(), String> {
+        if self.keep_existing && target.exists() {
+            return Err("同名文件已存在，原文件已保留，请换一个名称".into());
+        }
+        let Some(id) = self.task_id.as_deref() else { return Ok(()) };
+        let mut state = center_state()?;
+        let index = state.tasks.iter().position(|task| task.id == id).ok_or("未找到该下载任务")?;
+        if Path::new(&state.tasks[index].target_path) != target {
+            state.require_free_target(target, Some(id))?;
+            let old = std::mem::replace(&mut state.tasks[index].target_path, target.to_string_lossy().into_owned());
+            if let Err(error) = state.save() {
+                state.tasks[index].target_path = old;
+                return Err(error);
+            }
+        }
+        Ok(())
     }
 
     fn set_stage(&self, stage: &str) {
         let Some(id) = self.task_id.as_ref() else { return };
-        if let Ok(mut state) = center_state().lock() {
+        if let Ok(mut state) = center_state() {
             let Some(task) = state.tasks.iter_mut().find(|task| &task.id == id && task.status == "downloading") else { return };
             task.stage = stage.to_string();
             task.connections = 0;
@@ -216,6 +239,7 @@ pub fn resume_meta_path_for(final_dest: &Path) -> PathBuf {
 pub fn cleanup_partial_files(target_path: &Path) {
     let _ = std::fs::remove_file(part_path_for(target_path));
     let _ = std::fs::remove_file(resume_meta_path_for(target_path));
+    let _ = std::fs::remove_file(resume_meta_path_for(target_path).with_extension("tmp"));
 }
 
 fn load_valid_resume_meta(
@@ -252,7 +276,7 @@ fn load_valid_resume_meta(
 
 fn save_resume_meta(meta_path: &Path, meta: &ResumeMeta) {
     if let Ok(json) = serde_json::to_string(meta) {
-        let tmp = meta_path.with_extension("resume.tmp");
+        let tmp = meta_path.with_extension("tmp");
         if std::fs::write(&tmp, json).is_ok() {
             let _ = std::fs::rename(&tmp, meta_path);
         }
@@ -791,7 +815,7 @@ mod win_impl {
     }
 
     fn commit_download(part: &Path, target: &Path, control: &DownloadControl) -> Result<(), String> {
-        if control.task_id.is_none() {
+        if !control.keep_existing {
             return std::fs::rename(part, target).map_err(|error| format!("落盘重命名失败：{error}"));
         }
         use std::os::windows::ffi::OsStrExt;
@@ -947,9 +971,7 @@ mod win_impl {
                             &resp.content_type,
                             resp.content_disposition.as_deref(),
                         );
-                        if control.task_id.is_some() && final_dest.exists() {
-                            return Err("同名文件已存在，原文件已保留，请换一个名称".into());
-                        }
+                        control.bind_target(&final_dest)?;
                         control.set_stage(&format!("单连接尝试 {attempt}/{max_attempts}，等待首块数据"));
                         match stream_open_response_to_file(resp, &final_dest, control, on_progress)
                         {
@@ -1903,9 +1925,7 @@ mod win_impl {
             probe.content_disposition.as_deref(),
         );
 
-        if control.task_id.is_some() && final_dest.exists() {
-            return Err("同名文件已存在，原文件已保留，请换一个名称".into());
-        }
+        control.bind_target(&final_dest)?;
         let final_url = probe.final_url.clone();
         if probe.status == 206 {
             let range = probe.content_range.as_deref().and_then(parse_content_range_total);
@@ -2017,56 +2037,115 @@ struct DownloadCenterState {
     controls: HashMap<String, Arc<DownloadControl>>,
 }
 
+const HISTORY_LIMIT: usize = 60;
+
+fn unfinished(task: &DownloadTaskRecord) -> bool {
+    matches!(task.status.as_str(), "downloading" | "queued" | "paused")
+}
+
+pub(super) fn same_download_target(target: &Path, other: &str) -> bool {
+    let other = Path::new(other);
+    let stem = |path: &Path| path.file_stem().map(|name| name.to_string_lossy().to_lowercase());
+    if stem(target) != stem(other) {
+        return false;
+    }
+    let (Some(left), Some(right)) = (target.parent(), other.parent()) else { return true };
+    if left == right {
+        return true;
+    }
+    match (left.canonicalize(), right.canonicalize()) {
+        (Ok(left), Ok(right)) => left.to_string_lossy().to_lowercase() == right.to_string_lossy().to_lowercase(),
+        _ => true,
+    }
+}
+
+impl DownloadCenterState {
+    fn retain_history(&mut self, mut remaining: usize) {
+        self.tasks.retain(|task| {
+            if unfinished(task) || self.controls.contains_key(&task.id) {
+                return true;
+            }
+            if remaining == 0 {
+                return false;
+            }
+            remaining -= 1;
+            true
+        });
+    }
+
+    fn require_free_target(&self, target: &Path, except: Option<&str>) -> Result<(), String> {
+        if self.tasks.iter().any(|task| Some(task.id.as_str()) != except
+            && (unfinished(task) || self.controls.contains_key(&task.id))
+            && same_download_target(target, &task.target_path))
+            || crate::wallpaper_storage::cloud_uses_target(target)?
+        {
+            return Err("保存名称已被其他下载任务使用，请稍后再试".into());
+        }
+        Ok(())
+    }
+
+    fn save(&mut self) -> Result<(), String> {
+        self.retain_history(HISTORY_LIMIT);
+        let path = store_file_path().ok_or("无法找到下载中心目录")?;
+        let parent = path.parent().ok_or("无法找到下载中心目录")?;
+        let json = serde_json::to_vec_pretty(&self.tasks).map_err(|error| error.to_string())?;
+        let tmp = path.with_extension("json.tmp");
+        std::fs::create_dir_all(parent)
+            .and_then(|()| std::fs::write(&tmp, json))
+            .and_then(|()| std::fs::rename(&tmp, &path))
+            .map_err(|error| format!("无法保存下载记录：{error}"))
+    }
+}
+
+pub(super) fn with_unclaimed_target<Value>(
+    target: &Path,
+    action: impl FnOnce() -> Result<Value, String>,
+) -> Result<Value, String> {
+    let state = center_state()?;
+    state.require_free_target(target, None)?;
+    action()
+}
+
+pub(super) fn ensure_tasks_loaded() -> Result<(), String> {
+    center_state().map(drop)
+}
+
 fn store_file_path() -> Option<PathBuf> {
     harbor_app_preferences::resolve_data_root_from_env()
         .map(|root| root.join("Wallpaper").join("download_tasks.json"))
 }
 
-fn load_persisted_tasks() -> Vec<DownloadTaskRecord> {
-    let Some(path) = store_file_path() else {
-        return Vec::new();
+fn load_persisted_tasks() -> Result<Vec<DownloadTaskRecord>, String> {
+    let path = store_file_path().ok_or("无法找到下载中心目录")?;
+    let raw = match std::fs::read_to_string(path) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("无法读取下载记录：{error}")),
     };
-    let Ok(raw) = std::fs::read_to_string(path) else {
-        return Vec::new();
-    };
-    let mut list: Vec<DownloadTaskRecord> = serde_json::from_str(&raw).unwrap_or_default();
+    let mut list: Vec<DownloadTaskRecord> = serde_json::from_str(&raw)
+        .map_err(|error| format!("无法解析下载记录，已保留下载分片：{error}"))?;
     for task in &mut list {
-        if task.status == "downloading" || task.status == "queued" {
+        if unfinished(task) {
             task.status = "paused".to_string();
             task.speed_bytes_per_sec = 0;
+            task.connections = 0;
         }
     }
-    list
+    Ok(list)
 }
 
-fn persist_tasks(tasks: &[DownloadTaskRecord]) {
-    let Some(path) = store_file_path() else {
-        return;
-    };
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let capped: Vec<&DownloadTaskRecord> = tasks.iter().take(60).collect();
-    if let Ok(json) = serde_json::to_string_pretty(&capped) {
-        let tmp = path.with_extension("json.tmp");
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(&tmp, &path);
-        }
-    }
-}
-
-fn center_state() -> &'static Mutex<DownloadCenterState> {
+fn center_state() -> Result<std::sync::MutexGuard<'static, DownloadCenterState>, String> {
     static CENTER: OnceLock<Mutex<DownloadCenterState>> = OnceLock::new();
-    CENTER.get_or_init(|| {
-        Mutex::new(DownloadCenterState {
-            tasks: load_persisted_tasks(),
-            controls: HashMap::new(),
-        })
-    })
+    if CENTER.get().is_none() {
+        let mut state = DownloadCenterState { tasks: load_persisted_tasks()?, controls: HashMap::new() };
+        state.retain_history(HISTORY_LIMIT);
+        let _ = CENTER.set(Mutex::new(state));
+    }
+    CENTER.get().unwrap().lock().map_err(|_| "下载中心状态锁异常".into())
 }
 
 pub fn download_center_snapshot() -> DownloadCenterSnapshot {
-    let Ok(st) = center_state().lock() else {
+    let Ok(st) = center_state() else {
         return DownloadCenterSnapshot::default();
     };
     let mut active_count = 0usize;
@@ -2089,13 +2168,16 @@ pub fn download_center_snapshot() -> DownloadCenterSnapshot {
 }
 
 pub fn register_or_update_task(record: DownloadTaskRecord, control: Option<Arc<DownloadControl>>) -> Result<(), String> {
-    let mut st = center_state().lock().map_err(|_| "下载中心状态锁异常")?;
+    let mut st = center_state()?;
+    let id = record.id.clone();
+    st.require_free_target(Path::new(&record.target_path), Some(&id))?;
     if st.tasks.iter().any(|task| task.id != record.id
-        && matches!(task.status.as_str(), "downloading" | "queued" | "paused")
-        && (task.item_id == record.item_id || task.target_path.eq_ignore_ascii_case(&record.target_path)))
+        && (unfinished(task) || st.controls.contains_key(&task.id))
+        && task.item_id == record.item_id)
     {
         return Err("壁纸或保存名称已被其他任务使用，请查看下载中心".into());
     }
+    let starting = control.is_some();
     if let Some(ctrl) = control {
         if st.controls.contains_key(&record.id) {
             return Err("下载任务仍在收尾，请稍后重试".into());
@@ -2104,21 +2186,28 @@ pub fn register_or_update_task(record: DownloadTaskRecord, control: Option<Arc<D
     } else if !st.controls.get(&record.id).is_some_and(|ctrl| !ctrl.is_stopped()) {
         return Err("该任务已停止".into());
     }
-    if let Some(existing) = st.tasks.iter_mut().find(|task| task.id == record.id) {
-        *existing = record;
+    let previous = if let Some(existing) = st.tasks.iter_mut().find(|task| task.id == record.id) {
+        Some(std::mem::replace(existing, record))
     } else {
         st.tasks.insert(0, record);
+        None
+    };
+    if let Err(error) = st.save() {
+        if starting {
+            st.controls.remove(&id);
+        }
+        st.tasks.retain(|task| task.id != id);
+        if let Some(previous) = previous {
+            st.tasks.insert(0, previous);
+        }
+        return Err(error);
     }
-    if st.tasks.len() > 60 {
-        st.tasks.truncate(60);
-    }
-    persist_tasks(&st.tasks);
     Ok(())
 }
 
 pub fn update_task_progress(task_id: &str, prog: &DownloadProgress) {
-    if let Ok(mut st) = center_state().lock() {
-        if let Some(t) = st.tasks.iter_mut().find(|t| t.id == task_id) {
+    if let Ok(mut st) = center_state() {
+        if let Some(t) = st.tasks.iter_mut().find(|task| task.id == task_id && task.status == "downloading") {
             t.stage.clear();
             t.received_bytes = prog.received_bytes;
             if prog.total_bytes > 0 {
@@ -2142,39 +2231,49 @@ pub fn finish_task(
     total_bytes: Option<u64>,
     error: Option<String>,
 ) {
-    if let Ok(mut st) = center_state().lock() {
+    if let Ok(mut st) = center_state() {
         st.controls.remove(task_id);
-        if let Some(t) = st.tasks.iter_mut().find(|t| t.id == task_id) {
-            t.status = status.to_string();
-            t.stage.clear();
-            t.speed_bytes_per_sec = 0;
-            if let Some(p) = target_path {
-                t.target_path = p;
+        if let Some(index) = st.tasks.iter().position(|task| task.id == task_id) {
+            let mut task = st.tasks.remove(index);
+            if status == "done" || !(task.status == "canceled" || (task.status == "paused" && status == "error")) {
+                task.status = status.to_string();
             }
-            if let Some(r) = received_bytes {
-                t.received_bytes = r;
+            task.stage.clear();
+            task.connections = 0;
+            task.speed_bytes_per_sec = 0;
+            if let Some(path) = target_path {
+                task.target_path = path;
             }
-            if let Some(tot) = total_bytes {
-                if tot > 0 {
-                    t.total_bytes = tot;
+            if let Some(received) = received_bytes {
+                task.received_bytes = received;
+            }
+            if let Some(total) = total_bytes.filter(|total| *total > 0) {
+                task.total_bytes = total;
+            }
+            if task.status == "canceled" && !task.target_path.is_empty() {
+                let target = Path::new(&task.target_path);
+                if st.require_free_target(target, None).is_ok() {
+                    cleanup_partial_files(target);
                 }
             }
-            t.error = error.unwrap_or_default();
-            t.updated_at = now_unix_secs();
+            task.error = error.filter(|_| task.status == status).unwrap_or_default();
+            task.updated_at = now_unix_secs();
+            st.tasks.insert(0, task);
         }
-        persist_tasks(&st.tasks);
+        if let Err(error) = st.save() {
+            harbor_app_preferences::runtime_log::error("wallpaper-download", error);
+        }
     }
 }
 
 pub fn find_task_by_id(task_id: &str) -> Option<DownloadTaskRecord> {
     center_state()
-        .lock()
         .ok()
         .and_then(|st| st.tasks.iter().find(|t| t.id == task_id).cloned())
 }
 
 pub fn find_active_or_paused_by_item(item_id: &str) -> Option<DownloadTaskRecord> {
-    center_state().lock().ok().and_then(|st| {
+    center_state().ok().and_then(|st| {
         st.tasks
             .iter()
             .find(|t| {
@@ -2187,9 +2286,7 @@ pub fn find_active_or_paused_by_item(item_id: &str) -> Option<DownloadTaskRecord
 
 pub fn pause_task(task_id: &str) -> Result<DownloadCenterSnapshot, String> {
     {
-        let mut st = center_state()
-            .lock()
-            .map_err(|_| "下载中心状态锁异常".to_string())?;
+        let mut st = center_state()?;
         if let Some(ctrl) = st.controls.get(task_id) {
             ctrl.paused.store(true, Ordering::Relaxed);
         }
@@ -2197,8 +2294,9 @@ pub fn pause_task(task_id: &str) -> Result<DownloadCenterSnapshot, String> {
             if t.status == "downloading" || t.status == "queued" {
                 t.status = "paused".to_string();
                 t.speed_bytes_per_sec = 0;
+                t.connections = 0;
                 t.updated_at = now_unix_secs();
-                persist_tasks(&st.tasks);
+                st.save()?;
             }
         } else {
             return Err("未找到该下载任务".into());
@@ -2209,29 +2307,30 @@ pub fn pause_task(task_id: &str) -> Result<DownloadCenterSnapshot, String> {
 }
 
 pub fn cancel_task(task_id: &str) -> Result<DownloadCenterSnapshot, String> {
-    let target_to_clean = {
-        let mut st = center_state()
-            .lock()
-            .map_err(|_| "下载中心状态锁异常".to_string())?;
-        if let Some(ctrl) = st.controls.get(task_id) {
-            ctrl.canceled.store(true, Ordering::Relaxed);
-        }
-        if let Some(t) = st.tasks.iter_mut().find(|t| t.id == task_id) {
-            let p = t.target_path.clone();
-            if t.status != "done" {
-                t.status = "canceled".to_string();
-                t.speed_bytes_per_sec = 0;
-                t.error.clear();
-                t.updated_at = now_unix_secs();
-                persist_tasks(&st.tasks);
+    {
+        let mut st = center_state()?;
+        let index = st.tasks.iter().position(|task| task.id == task_id).ok_or("未找到该下载任务")?;
+        if st.tasks[index].status != "done" {
+            let target = PathBuf::from(&st.tasks[index].target_path);
+            let running = st.controls.get(task_id);
+            if let Some(ctrl) = running {
+                ctrl.canceled.store(true, Ordering::Relaxed);
+            } else {
+                st.require_free_target(&target, Some(task_id))?;
             }
-            Some(p)
-        } else {
-            return Err("未找到该下载任务".into());
+            let clean_now = running.is_none() && !target.as_os_str().is_empty();
+            let task = &mut st.tasks[index];
+            task.status = "canceled".to_string();
+            task.speed_bytes_per_sec = 0;
+            task.connections = 0;
+            task.stage.clear();
+            task.error.clear();
+            task.updated_at = now_unix_secs();
+            st.save()?;
+            if clean_now {
+                cleanup_partial_files(&target);
+            }
         }
-    };
-    if let Some(p) = target_to_clean.filter(|s| !s.trim().is_empty()) {
-        cleanup_partial_files(Path::new(&p));
     }
     crate::notify_studio_state_changed();
     Ok(download_center_snapshot())
@@ -2239,16 +2338,14 @@ pub fn cancel_task(task_id: &str) -> Result<DownloadCenterSnapshot, String> {
 
 pub fn remove_task_record(task_id: &str) -> Result<DownloadCenterSnapshot, String> {
     {
-        let mut st = center_state()
-            .lock()
-            .map_err(|_| "下载中心状态锁异常".to_string())?;
-        if let Some(ctrl) = st.controls.remove(task_id) {
-            ctrl.canceled.store(true, Ordering::Relaxed);
+        let mut st = center_state()?;
+        if st.controls.contains_key(task_id) {
+            return Err("下载任务仍在收尾，请稍后再移除".into());
         }
         let before = st.tasks.len();
         st.tasks.retain(|t| t.id != task_id);
         if st.tasks.len() != before {
-            persist_tasks(&st.tasks);
+            st.save()?;
         }
     }
     crate::notify_studio_state_changed();
@@ -2257,12 +2354,9 @@ pub fn remove_task_record(task_id: &str) -> Result<DownloadCenterSnapshot, Strin
 
 pub fn clear_finished_tasks() -> Result<DownloadCenterSnapshot, String> {
     {
-        let mut st = center_state()
-            .lock()
-            .map_err(|_| "下载中心状态锁异常".to_string())?;
-        st.tasks
-            .retain(|t| matches!(t.status.as_str(), "downloading" | "queued" | "paused"));
-        persist_tasks(&st.tasks);
+        let mut st = center_state()?;
+        st.retain_history(0);
+        st.save()?;
     }
     crate::notify_studio_state_changed();
     Ok(download_center_snapshot())
@@ -2293,6 +2387,128 @@ mod tests {
         ));
         let _ = std::fs::create_dir_all(&dir);
         dir
+    }
+
+    #[test]
+    fn unfinished_tasks_survive_history_limits_cleanup_and_restart() {
+        const CHILD: &str = "HARBOR_DOWNLOAD_QUEUE_TEST";
+        let Some(root) = std::env::var_os(CHILD).map(PathBuf::from) else {
+            let temp = std::env::temp_dir();
+            let root = temp_test_dir("queue");
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "wallpaper_downloader::tests::unfinished_tasks_survive_history_limits_cleanup_and_restart", "--nocapture"])
+                .env(CHILD, &root)
+                .env("LOCALAPPDATA", &root)
+                .env("HARBORDOCK_WALLPAPER_LIBRARY", root.join("library"))
+                .status().unwrap();
+            assert!(result.success());
+            assert!(root.join("library").is_dir());
+            assert_eq!(root.canonicalize().unwrap().parent(), Some(temp.canonicalize().unwrap().as_path()));
+            std::fs::remove_dir_all(root).unwrap();
+            return;
+        };
+        assert_eq!(std::env::var_os("LOCALAPPDATA"), Some(root.clone().into_os_string()));
+        assert!(store_file_path().unwrap().starts_with(&root));
+        assert!(harbor_app_preferences::resolve_wallpaper_root_from_env().unwrap().starts_with(&root));
+        assert_eq!(crate::wallpaper_storage::resolve_storage_dir(), root.join("library"));
+        let category = root.join("library/游戏");
+        let tasks = store_file_path().unwrap();
+        std::fs::create_dir_all(tasks.parent().unwrap()).unwrap();
+        std::fs::write(&tasks, "{").unwrap();
+        std::fs::write(category.join("原图.png.part"), b"keep").unwrap();
+        assert!(crate::wallpaper_storage::cleanup_stale_part_files().is_err());
+        assert_eq!(std::fs::read(category.join("原图.png.part")).unwrap(), b"keep");
+        std::fs::write(&tasks, "[]").unwrap();
+        let register = |id: &str, name: &str, status: &str| {
+            let record = DownloadTaskRecord {
+                id: id.into(), item_id: id.into(), status: status.into(),
+                target_path: category.join(name).to_string_lossy().into_owned(),
+                connections: 4, speed_bytes_per_sec: 2500, ..Default::default()
+            };
+            register_or_update_task(record, Some(DownloadControl::for_task(id)))
+        };
+        register("paused", "原图.jpg", "downloading").unwrap();
+        finish_task("paused", "paused", None, Some(10), Some(20), None);
+        register("active", "active.mp4", "downloading").unwrap();
+        register("queued", "next.jpg", "queued").unwrap();
+        for number in 0..65 {
+            let id = format!("complete-{number}");
+            register(&id, &format!("{id}.png"), "downloading").unwrap();
+            finish_task(&id, "done", None, None, None, None);
+        }
+        let snap = download_center_snapshot();
+        assert_eq!((snap.active_count, snap.paused_count, snap.done_count), (2, 1, 60));
+        assert!(!snap.tasks.iter().any(|task| task.id == "complete-0"));
+        let saved = load_persisted_tasks().unwrap();
+        assert_eq!(saved.len(), 63);
+        for id in ["active", "paused", "queued"] {
+            let task = saved.iter().find(|task| task.id == id).unwrap();
+            assert_eq!(task.status, "paused");
+            assert_eq!((task.speed_bytes_per_sec, task.connections), (0, 0));
+        }
+        for name in ["原图.png.part", "原图.png.resume.json", "原图.png.resume.tmp", "active.mp4.part", "next.jpg.part", "unused.jpg.part"] {
+            std::fs::write(category.join(name), b"data").unwrap();
+        }
+        let (removed, bytes, _) = crate::wallpaper_storage::cleanup_stale_part_files().unwrap();
+        assert_eq!((removed, bytes), (1, 4));
+        assert!(!category.join("unused.jpg.part").exists());
+        for name in ["原图.png.part", "原图.png.resume.json", "原图.png.resume.tmp", "active.mp4.part", "next.jpg.part"] {
+            assert!(category.join(name).exists(), "{name}");
+        }
+        cancel_task("active").unwrap();
+        assert!(remove_task_record("active").is_err());
+        assert!(register("replacement", "active.mp4", "downloading").is_err());
+        assert_eq!(clear_finished_tasks().unwrap().tasks.len(), 3);
+        finish_task("active", "error", None, None, None, Some("stopped".into()));
+        assert_eq!(find_task_by_id("active").unwrap().status, "canceled");
+        assert!(!category.join("active.mp4.part").exists());
+        register("replacement", "active.mp4", "downloading").unwrap();
+        std::fs::write(category.join("active.mp4.part"), b"new").unwrap();
+        let _ = cancel_task("active");
+        assert_eq!(std::fs::read(category.join("active.mp4.part")).unwrap(), b"new");
+        assert_eq!(clear_finished_tasks().unwrap().tasks.len(), 3);
+        let control = center_state().unwrap().controls["replacement"].clone();
+        control.bind_target(&category.join("active.webm")).unwrap();
+        let saved = load_persisted_tasks().unwrap();
+        let bound = saved.iter().find(|task| task.id == "replacement").unwrap();
+        assert_eq!(Path::new(&bound.target_path), category.join("active.webm"));
+        assert!(register("duplicate", "ACTIVE.MP4", "downloading").is_err());
+        pause_task("replacement").unwrap();
+        finish_task("replacement", "error", None, None, None, Some("stopped".into()));
+        assert_eq!(find_task_by_id("replacement").unwrap().status, "paused");
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/cloud.jpg", listener.local_addr().unwrap());
+        let item = |id: &str, name: &str| serde_json::json!({
+            "id":id, "category":"游戏", "fileName":name, "url":url,
+        });
+        let manifest = [item("blocked", "active.jpg"), item("free", "cloud.jpg")];
+        std::fs::write(root.join("library/manifest.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();
+        assert!(crate::wallpaper_storage::start_cloud_download("blocked", false).is_err());
+        assert!(crate::wallpaper_storage::start_cloud_download("free", false).unwrap().active);
+        assert!(register("cloud", "cloud.png", "downloading").is_err());
+        std::fs::write(category.join("cloud.png.part"), b"reserved").unwrap();
+        crate::wallpaper_storage::cleanup_stale_part_files().unwrap();
+        assert!(category.join("cloud.png.part").exists());
+        listener.set_nonblocking(true).unwrap();
+        let start = Instant::now();
+        loop {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let _ = parse_request_headers(&mut stream);
+                stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: 4\r\nConnection: close\r\n\r\ndata").unwrap();
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(8));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        while crate::wallpaper_storage::cloud_uses_target(&category.join("cloud.png")).unwrap() {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let result = crate::wallpaper_storage::load_cloud_snapshot().download;
+        assert_eq!(result.status, "done", "{}", result.error);
+        assert_eq!(Path::new(&result.target_path), category.join("cloud.png"));
+        assert_eq!(std::fs::read(result.target_path).unwrap(), b"data");
     }
 
     fn parse_request_headers(stream: &mut std::net::TcpStream) -> (String, Option<(u64, u64)>) {

@@ -612,7 +612,7 @@ impl StudioBridge {
             }
         };
 
-        let (autostart_effective, autostart_registered, autostart_disabled_by_windows) =
+        let (autostart_effective, autostart_registered, autostart_disabled_by_windows, autostart_mismatch) =
             read_autostart_status(prefs.autostart);
 
         json!({
@@ -640,6 +640,7 @@ impl StudioBridge {
                 "autostart": autostart_effective,
                 "autostartRegistered": autostart_registered,
                 "autostartDisabledByWindows": autostart_disabled_by_windows,
+                "autostartCommandMismatch": autostart_mismatch,
                 "balancedMode": prefs.balanced_mode,
                 "desktopScene": shell_state.desktop_scene,
                 "gameMode": prefs.game_mode,
@@ -835,26 +836,52 @@ impl StudioBridge {
                 }
             }
             "restoreSystemDesktop" => {
-                crate::close_all_organizer_widgets();
-                let icons = crate::desktop_tools::restore_desktop_icons_for_shutdown();
-                let taskbar = crate::desktop_tools::restore_taskbar_default();
-                crate::stop_live_wallpaper_for_shutdown();
-                let wallpaper = crate::static_wallpaper::restore_session();
+                let show = req.payload["showSystemItems"].as_bool() == Some(true);
                 let preferences = harbor_app_preferences::shell_state::update_in_env(|state| {
                     state.minimal_beauty_enabled = false;
                     state.desktop_icons_auto_hide = false;
                     state.desktop_icons_double_click = false;
                     state.desktop_icons_manual_hidden = false;
+                    state.organizer_hide_icons_on_restore = false;
                     state.static_wallpaper_path.clear();
                     state.live_wallpaper_path.clear();
                 });
-                let errors = [icons, taskbar.map(|_| ()), wallpaper, preferences.map(|_| ())]
-                    .into_iter().filter_map(Result::err).collect::<Vec<_>>();
-                if errors.is_empty() {
-                    (None, json!({"type":"result", "replyTo":id, "ok":true,
-                        "toast":"已恢复系统任务栏、桌面图标和壁纸，并关闭对应的启动设置", "state":self.full_state_json()}))
+                let widgets = crate::close_all_organizer_widgets();
+                crate::stop_live_wallpaper_for_shutdown();
+                let taskbar = crate::desktop_tools::reset_taskbar(show);
+                let wallpaper = crate::static_wallpaper::restore_session();
+                let icons = if show {
+                    crate::desktop_tools::set_desktop_icons_hidden(false).map(|_| ())
                 } else {
-                    (None, json!({"type":"result", "replyTo":id, "ok":false, "error":errors.join("；"), "state":self.full_state_json()}))
+                    crate::desktop_tools::restore_desktop_icons_for_shutdown()
+                };
+                let mut errors = [icons, taskbar.map(|_| ()), wallpaper, preferences.map(|_| ()), widgets.map(|_| ())]
+                    .into_iter().filter_map(Result::err).collect::<Vec<_>>();
+                let state = self.full_state_json();
+                let taskbar_ready = state["taskbar"]["systemAutoHide"].is_boolean();
+                let still_hidden = state["taskbar"]["systemAutoHide"] == true
+                    || (taskbar_ready && state["taskbar"]["systemVisible"] == false)
+                    || state["desktopIcons"]["hidden"] == true || state["desktopIcons"]["systemHidden"] == true;
+                if errors.is_empty() && state["desktopIcons"]["shellReady"] != true {
+                    errors.push("桌面尚未就绪，请在资源管理器启动后重试".into());
+                }
+                if show && still_hidden && errors.is_empty() {
+                    errors.push("Windows 仍有隐藏设置，请等桌面就绪后重试".into());
+                }
+                if errors.is_empty() {
+                    let toast = if still_hidden {
+                        "已关闭美化，Windows 仍有隐藏设置"
+                    } else if !taskbar_ready {
+                        "已关闭美化并恢复桌面图标。暂时读不到任务栏状态，请在资源管理器就绪后复查。"
+                    } else {
+                        "已恢复系统任务栏、桌面图标和壁纸，并关闭对应的启动设置"
+                    };
+                    (None, json!({"type":"result", "replyTo":id, "ok":true,
+                        "offerVisible":!show && still_hidden, "taskbarConfirmed":taskbar_ready,
+                        "toast":toast, "state":state}))
+                } else {
+                    (None, json!({"type":"result", "replyTo":id, "ok":false, "offerVisible":!show && still_hidden,
+                        "error":errors.join("；"), "state":state}))
                 }
             }
             "getState" | "refreshDesktopItems" => {
@@ -2328,7 +2355,13 @@ impl StudioBridge {
                     ),
                 }
             }
-            "resetTaskbar" => match crate::desktop_tools::restore_taskbar_default() {
+            "resetTaskbar" => match crate::desktop_tools::reset_taskbar(true).and_then(|status| {
+                if status.system_auto_hide == Some(false) && status.system_visible {
+                    Ok(())
+                } else {
+                    Err("无法确认任务栏常显，请在 Windows 资源管理器就绪后重试".into())
+                }
+            }) {
                 Ok(_) => (
                     None,
                     json!({
@@ -3003,61 +3036,10 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                 ),
             },
-            "rescanWallpaperLibrary" => {
-                let scan = crate::wallpaper_storage::scan_wallpaper_library_now();
-                let mut msg = format!(
-                    "已扫描壁纸目录：共发现 {} 张壁纸（动态 {} · 静态 {}）",
-                    scan.total_count, scan.live_count, scan.static_count
-                );
-                if scan.stale_part_files > 0 {
-                    msg.push_str(&format!("，另有 {} 个未完成下载分片", scan.stale_part_files));
-                }
-                (
-                    None,
-                    json!({
-                        "type": "result",
-                        "replyTo": id,
-                        "ok": true,
-                        "message": msg,
-                        "scan": scan,
-                        "state": self.full_state_json(),
-                    }),
-                )
-            }
-            "cleanupStaleWallpaperParts" => {
-                let (removed, reclaimed, scan) =
-                    crate::wallpaper_storage::cleanup_stale_part_files();
-                let mb = (reclaimed as f64) / (1024.0 * 1024.0);
-                let msg = if removed > 0 {
-                    if scan.stale_part_files > 0 {
-                        format!(
-                            "已清理 {removed} 个残留分片（释放 {mb:.1} MB）；另有 {} 个正在下载或已暂停的分片已保留",
-                            scan.stale_part_files
-                        )
-                    } else {
-                        format!("已清理 {removed} 个未完成残留分片，释放 {mb:.1} MB 空间")
-                    }
-                } else if scan.stale_part_files > 0 {
-                    format!(
-                        "当前 {} 个分片均属于下载中心进行中或已暂停任务，如需删除请先在下载中心取消任务",
-                        scan.stale_part_files
-                    )
-                } else {
-                    "壁纸目录很干净，没有需要清理的残留分片".to_string()
-                };
-                (
-                    None,
-                    json!({
-                        "type": "result",
-                        "replyTo": id,
-                        "ok": true,
-                        "removedCount": removed,
-                        "reclaimedBytes": reclaimed,
-                        "message": msg,
-                        "scan": scan,
-                        "state": self.full_state_json(),
-                    }),
-                )
+            "rescanWallpaperLibrary" | "cleanupStaleWallpaperParts" => {
+                let mut reply = wallpaper_maintenance_reply(json!(id), req.action == "cleanupStaleWallpaperParts");
+                reply["state"] = self.full_state_json();
+                (None, reply)
             }
             "toggleHomeCarouselWallpaper" => {
                 let path = req
@@ -3885,8 +3867,10 @@ impl StudioBridge {
                 )
             }
             "toggleDesktopOrganizer" if crate::is_any_organizer_running() => {
-                crate::close_all_organizer_widgets();
-                let _ = crate::desktop_tools::restore_organizer_icons();
+                let closed = crate::close_all_organizer_widgets();
+                if let Err(error) = closed.and(crate::desktop_tools::restore_organizer_icons()) {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error,"state":self.full_state_json()}));
+                }
                 (None, json!({
                     "type": "result", "replyTo": id, "ok": true, "running": false,
                     "toast": "已关闭桌面收纳盒并恢复原桌面图标", "state": self.full_state_json(),
@@ -3894,7 +3878,9 @@ impl StudioBridge {
             }
             "toggleDesktopOrganizer" | "autoOrganizeDesktop" => {
                 let organize = req.action == "autoOrganizeDesktop";
-                let hide_desktop = req.payload["hideDesktopIcons"].as_bool().unwrap_or(true)
+                let hide_desktop = req.payload["hideDesktopIcons"].as_bool().unwrap_or_else(|| {
+                    harbor_app_preferences::shell_state::load_from_env().organizer_hide_icons_on_restore
+                })
                     && !harbor_app_preferences::trial::active();
                 let current = crate::widget_store::load();
                 let saved = if organize || current.organizer_boxes.is_empty() {
@@ -3916,6 +3902,11 @@ impl StudioBridge {
                     }
                     if hide_desktop {
                         crate::desktop_tools::hide_organizer_icons()?;
+                    } else if !harbor_app_preferences::trial::active() {
+                        harbor_app_preferences::shell_state::update_in_env(|state| {
+                            state.organizer_hide_icons_on_restore = false;
+                        })?;
+                        crate::desktop_tools::restore_organizer_icons()?;
                     }
                     Ok(())
                 });
@@ -4515,7 +4506,7 @@ fn apply_minimal_beauty() -> Result<(), String> {
         Ok(())
     })();
     if result.is_err() {
-        if !had_organizer { crate::close_all_organizer_widgets(); }
+        if !had_organizer { let _ = crate::close_all_organizer_widgets(); }
         let _ = crate::widget_store::update(|d| {
             d.organizer_boxes = previous_widgets.organizer_boxes;
             d.auto_restore_widgets = previous_widgets.auto_restore_widgets;
@@ -4746,7 +4737,7 @@ fn dock_startup_store() -> Option<StartupStore> {
     StartupStore::open_in(dir.join("Dock")).ok()
 }
 
-fn read_autostart_status(fallback: bool) -> (bool, bool, bool) {
+fn read_autostart_status(fallback: bool) -> (bool, bool, bool, bool) {
     #[cfg(windows)]
     {
         use harbor_app_preferences::{
@@ -4760,12 +4751,13 @@ fn read_autostart_status(fallback: bool) -> (bool, bool, bool) {
                         obs.effective(&expected_cmd),
                         obs.registered(&expected_cmd),
                         obs.disabled_by_windows,
+                        obs.entry.bytes.is_some() && !obs.registered(&expected_cmd),
                     );
                 }
             }
         }
     }
-    (fallback, fallback, false)
+    (fallback, fallback, false, false)
 }
 
 pub(crate) fn pick_game_program(id: Value) -> Value {
@@ -5056,6 +5048,40 @@ pub(crate) fn load_local_image_data_url(path: &str) -> Result<String, String> {
         "data:{mime};base64,{}",
         crate::apps::base64_encode(&bytes)
     ))
+}
+
+pub(crate) fn wallpaper_maintenance_reply(id: Value, cleanup: bool) -> Value {
+    static MAINTENANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let Ok(_guard) = MAINTENANCE.try_lock() else {
+        return json!({"type":"result","replyTo":id,"ok":false,"error":"壁纸库正在处理其他操作，请稍后重试"});
+    };
+    if cleanup {
+        let (removed, reclaimed, scan) = match crate::wallpaper_storage::cleanup_stale_part_files() {
+            Ok(result) => result,
+            Err(error) => return json!({"type":"result","replyTo":id,"ok":false,"error":error}),
+        };
+        let mut message = if removed == 0 && reclaimed == 0 {
+            "没有可清理的残留分片".to_string()
+        } else {
+            format!("已清理 {removed} 个残留分片，释放 {:.1} MiB", reclaimed as f64 / 1048576.0)
+        };
+        if scan.stale_part_files > 0 {
+            message.push_str(&format!("，保留 {} 个分片", scan.stale_part_files));
+        }
+        return json!({
+            "type":"result","replyTo":id,"ok":true,"message":message,"scan":scan,
+            "removedCount":removed,"reclaimedBytes":reclaimed,
+        });
+    }
+    let scan = crate::wallpaper_storage::scan_wallpaper_library_now();
+    let mut message = format!(
+        "已扫描壁纸目录：共发现 {} 张壁纸（动态 {} · 静态 {}）",
+        scan.total_count, scan.live_count, scan.static_count
+    );
+    if scan.stale_part_files > 0 {
+        message.push_str(&format!("，另有 {} 个未完成下载分片", scan.stale_part_files));
+    }
+    json!({"type":"result","replyTo":id,"ok":true,"message":message,"scan":scan})
 }
 
 pub(crate) fn wallpaper_reply(id: Value, page: bool, payload: Value) -> Value {

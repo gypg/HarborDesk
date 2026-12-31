@@ -3,7 +3,7 @@ use harbor_app_preferences::{
     runtime_log,
     shell_state::{self, IconHideSource, ShellState},
 };
-use std::sync::{atomic::{AtomicBool, Ordering}, Mutex, MutexGuard};
+use std::sync::{atomic::{AtomicBool, Ordering}, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 use windows_sys::Win32::{
     Foundation::HWND,
@@ -51,6 +51,25 @@ impl Resume {
 static PENDING: Mutex<Option<(HWND, Resume)>> = Mutex::new(None);
 static CLOSING: AtomicBool = AtomicBool::new(false);
 static RECOVERY_NEEDED: AtomicBool = AtomicBool::new(false);
+static STARTUP: OnceLock<serde_json::Value> = OnceLock::new();
+
+pub fn capture_startup() {
+    if harbor_app_preferences::trial::active() {
+        return;
+    }
+    STARTUP.get_or_init(|| {
+        let startup = serde_json::json!({
+            "taskbar": super::read_taskbar_status(),
+            "desktopIcons": super::read_desktop_icons_status(),
+        });
+        runtime_log::info("desktop-session", format!("启动前：{startup}"));
+        startup
+    });
+}
+
+pub(crate) fn startup() -> Option<&'static serde_json::Value> {
+    STARTUP.get()
+}
 
 fn pending() -> MutexGuard<'static, Option<(HWND, Resume)>> {
     PENDING.lock().unwrap_or_else(|error| error.into_inner())
@@ -78,26 +97,26 @@ fn restore(delays: &[u64], wallpaper: bool) -> Result<(), String> {
     if harbor_app_preferences::trial::active() {
         return Ok(());
     }
-    let mut icons = super::restore_desktop_icons_for_shutdown();
     let mut taskbar = super::restore_taskbar_for_shutdown();
     let mut background = if wallpaper {
         crate::static_wallpaper::restore_session()
     } else {
         Ok(())
     };
+    let mut icons = super::restore_desktop_icons_for_shutdown();
     for &delay in delays {
         if icons.is_ok() && taskbar.is_ok() && background.is_ok() {
             return Ok(());
         }
         std::thread::sleep(Duration::from_millis(delay));
-        if icons.is_err() {
-            icons = super::restore_desktop_icons_for_shutdown();
-        }
         if taskbar.is_err() {
             taskbar = super::restore_taskbar_for_shutdown();
         }
         if background.is_err() {
             background = crate::static_wallpaper::restore_session();
+        }
+        if icons.is_err() {
+            icons = super::restore_desktop_icons_for_shutdown();
         }
     }
     let failures = [icons, taskbar, background].into_iter().filter_map(Result::err).collect::<Vec<_>>();
@@ -110,13 +129,20 @@ pub fn recover_abandoned() -> Result<(), String> {
 
 fn finish(hwnd: HWND) -> Result<(), String> {
     icon_policy::stop(hwnd);
+    if !harbor_app_preferences::trial::active() {
+        crate::stop_live_wallpaper_for_shutdown();
+    }
     let result = restore(&[60, 140, 240], true);
     RECOVERY_NEEDED.store(result.is_err(), Ordering::Release);
     if let Err(error) = &result {
         runtime_log::error("desktop-recovery", format!("退出时仍有待恢复项：{error}"));
-    }
-    if !harbor_app_preferences::trial::active() {
-        crate::stop_live_wallpaper_for_shutdown();
+    } else {
+        let icons = super::read_desktop_icons_status();
+        let taskbar = super::read_taskbar_status();
+        runtime_log::info("desktop-session", format!(
+            "退出后：图标窗口隐藏={} 系统隐藏={:?} 桌面就绪={} 任务栏自动隐藏={:?} 任务栏数={}",
+            icons.hidden, icons.system_hidden, icons.shell_ready, taskbar.system_auto_hide, taskbar.taskbar_count
+        ));
     }
     result
 }
@@ -125,7 +151,10 @@ pub fn release(hwnd: HWND) -> Result<(), String> {
     if harbor_app_preferences::trial::active() {
         return Ok(());
     }
-    CLOSING.store(true, Ordering::Release);
+    if CLOSING.swap(true, Ordering::AcqRel) && !recovery_needed() {
+        icon_policy::stop(hwnd);
+        return Ok(());
+    }
     finish(hwnd)
 }
 
@@ -156,10 +185,11 @@ pub fn handle(hwnd: HWND, message: u32, ending: bool, monitor_icons: bool) -> is
     }
     if ending {
         pending().get_or_insert_with(|| (hwnd, Resume::default()));
-        let _ = finish(hwnd);
+        let _ = release(hwnd);
     } else {
         let resume = pending().take_if(|(owner, _)| *owner == hwnd);
         if let Some((_, resume)) = resume {
+            CLOSING.store(false, Ordering::Release);
             resume.apply();
             if monitor_icons {
                 icon_policy::refresh(hwnd);

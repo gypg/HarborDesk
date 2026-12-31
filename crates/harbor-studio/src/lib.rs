@@ -191,14 +191,14 @@ pub fn is_any_organizer_running() -> bool {
     }
 }
 
-pub fn close_all_organizer_widgets() -> usize {
+pub fn close_all_organizer_widgets() -> Result<usize, String> {
     #[cfg(windows)]
     {
         host::close_all_organizer_widgets()
     }
     #[cfg(not(windows))]
     {
-        0
+        Ok(0)
     }
 }
 
@@ -243,19 +243,27 @@ pub fn restore_saved_glass_widgets() {
         if !data.auto_restore_widgets || data.open_widgets.is_empty() {
             return;
         }
-        let kinds = data.restore_keys();
         let _ = std::thread::Builder::new()
             .name("harbor-widgets-restore".to_string())
             .spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(750));
-                for kind in kinds {
+                let current = widget_store::load();
+                if !current.auto_restore_widgets {
+                    return;
+                }
+                for kind in current.restore_keys() {
                     if desktop_tools::session::paused() {
                         break;
                     }
                     if widget_store::is_organizer_kind(&kind) {
-                        match quick_setup::open_organizer(&kind) {
-                            Ok(()) => { let _ = desktop_tools::hide_organizer_icons(); }
-                            Err(error) => harbor_app_preferences::runtime_log::error("organizer", error),
+                        let saved = widget_store::load();
+                        if !saved.auto_restore_widgets || !saved.open_widgets.contains(&kind) {
+                            continue;
+                        }
+                        if let Err(error) = quick_setup::open_organizer(&kind)
+                            .and_then(|()| desktop_tools::icon_policy::reopen_organizer())
+                        {
+                            harbor_app_preferences::runtime_log::error("organizer", error);
                         }
                         continue;
                     }

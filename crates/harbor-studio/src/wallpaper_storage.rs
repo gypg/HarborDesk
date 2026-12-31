@@ -183,6 +183,11 @@ fn download_state() -> &'static Mutex<CloudDownloadStatus> {
     })
 }
 
+pub(super) fn cloud_uses_target(target: &Path) -> Result<bool, String> {
+    let state = download_state().lock().map_err(|_| "无法确认云端下载状态")?;
+    Ok(state.active && crate::wallpaper_downloader::same_download_target(target, &state.target_path))
+}
+
 struct MpvInstallRuntime {
     status: MpvInstallStatus,
     control: Option<Arc<crate::wallpaper_downloader::DownloadControl>>,
@@ -1069,11 +1074,17 @@ fn drive_space_bytes(_path: &Path) -> (u64, u64) {
     (0, 0)
 }
 
+fn rank_libraries(mut choices: Vec<(bool, u64, PathBuf)>) -> Vec<PathBuf> {
+    choices.retain(|(_, available, _)| *available > 0);
+    choices.sort_by_key(|(exists, available, _)| std::cmp::Reverse((*exists, *available)));
+    choices.into_iter().map(|(_, _, path)| path).collect()
+}
+
 #[cfg(windows)]
-fn find_largest_non_system_drive() -> Option<PathBuf> {
+fn non_system_libraries() -> Vec<PathBuf> {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
 
     const DRIVE_FIXED: u32 = 3;
     let sys_letter = std::env::var("SystemDrive")
@@ -1082,10 +1093,10 @@ fn find_largest_non_system_drive() -> Option<PathBuf> {
         .unwrap_or('C')
         .to_ascii_uppercase();
 
-    let mut best: Option<(u64, PathBuf)> = None;
-    let mut existing_best: Option<(u64, PathBuf)> = None;
-    for letter in 'D'..='Z' {
-        if letter == sys_letter {
+    let mut choices = Vec::new();
+    let drives = unsafe { GetLogicalDrives() };
+    for (index, letter) in ('A'..='Z').enumerate() {
+        if letter == sys_letter || drives & (1 << index) == 0 {
             continue;
         }
         let root_str = format!("{letter}:\\");
@@ -1097,37 +1108,18 @@ fn find_largest_non_system_drive() -> Option<PathBuf> {
         let root_path = PathBuf::from(&root_str);
         let (avail, _) = drive_space_bytes(&root_path);
         let candidate = root_path.join(folders::LIBRARY);
-        if folders::can_walk(&candidate)
-            && existing_best
-                .as_ref()
-                .map(|(best_avail, _)| avail > *best_avail)
-                .unwrap_or(true)
-        {
-            existing_best = Some((avail, candidate.clone()));
-        }
-        if avail > 0 && best.as_ref().map(|(b, _)| avail > *b).unwrap_or(true) {
-            best = Some((avail, candidate));
-        }
+        choices.push((folders::can_walk(&candidate), avail, candidate));
     }
-    existing_best.or(best).map(|(_, path)| path)
+    rank_libraries(choices)
 }
 
 #[cfg(not(windows))]
-fn find_largest_non_system_drive() -> Option<PathBuf> {
-    None
+fn non_system_libraries() -> Vec<PathBuf> {
+    Vec::new()
 }
 
-fn discover_existing_library_from_base(base: &Path, max_ascend: usize) -> Option<PathBuf> {
-    let mut current = Some(base);
-    for _ in 0..=max_ascend {
-        let dir = current?;
-        let candidate = dir.join(folders::LIBRARY);
-        if folders::can_walk(&candidate) {
-            return Some(candidate);
-        }
-        current = dir.parent();
-    }
-    None
+fn nearby_libraries(base: &Path, max_ascend: usize) -> Vec<PathBuf> {
+    base.ancestors().take(max_ascend + 1).map(|dir| dir.join(folders::LIBRARY)).collect()
 }
 
 fn discover_library_from_imported_paths(paths: &[String]) -> Option<PathBuf> {
@@ -1156,12 +1148,6 @@ fn discover_library_from_imported_store() -> Option<PathBuf> {
     discover_library_from_imported_paths(&imported)
 }
 
-/// Lume-inspired storage resolution:
-/// 1) User-picked folder in storage_config.json wins
-/// 2) HARBORDOCK_WALLPAPER_LIBRARY env var
-/// 3) Existing HarborDock-壁纸库 beside/above the executable (on user's data/HDD drive)
-/// 4) Largest writable non-system fixed drive (avoids C: SSD by default)
-/// 5) Fallback to per-user app data only if no non-system drive exists
 pub fn resolve_storage_dir() -> PathBuf {
     resolve_library(&load_config()).0
 }
@@ -1171,12 +1157,20 @@ fn resolve_library(cfg: &WallpaperStorageConfig) -> (PathBuf, Option<String>) {
         let root = harbor_app_preferences::resolve_wallpaper_root_from_env().expect("trial profile initialized");
         return (root, None);
     }
-    static AUTO: OnceLock<PathBuf> = OnceLock::new();
+    static AUTO: Mutex<Option<PathBuf>> = Mutex::new(None);
     let env_dir = std::env::var("HARBORDOCK_WALLPAPER_LIBRARY").unwrap_or_default();
-    let chosen = [cfg.storage_dir.trim(), env_dir.trim()].into_iter()
-        .find(|path| !path.is_empty()).map(PathBuf::from)
-        .unwrap_or_else(|| AUTO.get_or_init(discover_library).clone());
-    let dir = match folders::library_path(&chosen) {
+    if let Some(chosen) = [cfg.storage_dir.trim(), env_dir.trim()].into_iter().find(|path| !path.is_empty()) {
+        return prepare_library(Path::new(chosen));
+    }
+    let mut cached = AUTO.lock().unwrap_or_else(|error| error.into_inner());
+    select_library(&mut cached, discover_libraries, || {
+        harbor_app_preferences::resolve_wallpaper_root_from_env()
+            .unwrap_or_else(|| std::env::temp_dir().join("HarborDock-Wallpapers"))
+    })
+}
+
+fn prepare_library(chosen: &Path) -> (PathBuf, Option<String>) {
+    let dir = match folders::library_path(chosen) {
         Ok(path) => path,
         Err(error) => return (chosen.join(folders::LIBRARY), Some(error)),
     };
@@ -1184,27 +1178,41 @@ fn resolve_library(cfg: &WallpaperStorageConfig) -> (PathBuf, Option<String>) {
     (dir, error)
 }
 
-fn discover_library() -> PathBuf {
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(exe_dir) = exe.parent() {
-            if let Some(found) = discover_existing_library_from_base(exe_dir, 2) {
-                return found;
-            }
+fn discover_libraries() -> impl Iterator<Item = PathBuf> {
+    let near_exe = std::env::current_exe().ok()
+        .and_then(|path| path.parent().map(|dir| nearby_libraries(dir, 2))).unwrap_or_default();
+    let near_cwd = std::env::current_dir().ok().map(|dir| nearby_libraries(&dir, 1)).unwrap_or_default();
+    near_exe.into_iter().chain(near_cwd)
+        .filter(|path| folders::can_walk(path))
+        .chain(std::iter::once_with(discover_library_from_imported_store).flatten())
+        .chain(std::iter::once_with(non_system_libraries).flatten())
+}
+
+fn select_library<Choices: IntoIterator<Item = PathBuf>>(
+    cached: &mut Option<PathBuf>,
+    discover: impl FnOnce() -> Choices,
+    fallback: impl FnOnce() -> PathBuf,
+) -> (PathBuf, Option<String>) {
+    if let Some(path) = cached.as_ref() {
+        if folders::prepare(path, false).is_ok() {
+            return (path.clone(), None);
         }
     }
-    if let Ok(cwd) = std::env::current_dir() {
-        if let Some(found) = discover_existing_library_from_base(&cwd, 1) {
-            return found;
+    let mut tried = cached.take().into_iter().collect::<HashSet<_>>();
+    for candidate in discover() {
+        if !tried.insert(candidate.clone()) {
+            continue;
+        }
+        if folders::prepare(&candidate, false).is_ok() {
+            *cached = Some(candidate.clone());
+            return (candidate, None);
         }
     }
-    if let Some(found) = discover_library_from_imported_store() {
-        return found;
+    let (path, error) = prepare_library(&fallback());
+    if error.is_none() {
+        *cached = Some(path.clone());
     }
-    if let Some(non_sys) = find_largest_non_system_drive() {
-        return non_sys;
-    }
-    harbor_app_preferences::resolve_wallpaper_root_from_env()
-        .unwrap_or_else(|| std::env::temp_dir().join("HarborDock-Wallpapers"))
+    (path, error)
 }
 
 pub fn storage_info() -> WallpaperStorageInfo {
@@ -1673,21 +1681,12 @@ pub(crate) mod win_net {
     pub fn http_download_to_file<F: FnMut(u64, u64) + Send>(
         url: &str,
         dest: &Path,
-        on_progress: F,
-    ) -> Result<(), String> {
-        http_download_to_file_ex(url, None, dest, on_progress).map(|_| ())
-    }
-
-    pub fn http_download_to_file_ex<F: FnMut(u64, u64) + Send>(
-        url: &str,
-        referer: Option<&str>,
-        dest: &Path,
         mut on_progress: F,
     ) -> Result<PathBuf, String> {
-        let ctrl = crate::wallpaper_downloader::DownloadControl::new();
+        let ctrl = crate::wallpaper_downloader::DownloadControl::for_cloud();
         match crate::wallpaper_downloader::download_file_accelerated(
             url,
-            referer,
+            None,
             dest,
             &ctrl,
             |prog| on_progress(prog.received_bytes, prog.total_bytes),
@@ -1751,38 +1750,33 @@ fn collect_scan_roots() -> (PathBuf, Vec<PathBuf>) {
     (primary, roots)
 }
 
-fn collect_active_protected_part_paths() -> HashSet<String> {
-    let mut protected = HashSet::new();
-    let snap = crate::wallpaper_downloader::download_center_snapshot();
-    for task in snap.tasks {
-        if !matches!(task.status.as_str(), "downloading" | "queued" | "paused") {
-            continue;
-        }
-        let trimmed = task.target_path.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let dest = Path::new(trimmed);
-        for candidate in [
-            crate::wallpaper_downloader::part_path_for(dest),
-            crate::wallpaper_downloader::resume_meta_path_for(dest),
-            crate::wallpaper_downloader::resume_meta_path_for(dest).with_extension("resume.tmp"),
-        ] {
-            let norm = std::fs::canonicalize(&candidate)
-                .unwrap_or(candidate)
-                .to_string_lossy()
-                .trim_start_matches(r"\\?\")
-                .to_ascii_lowercase();
-            protected.insert(norm);
-        }
+fn part_target(path: &Path) -> Option<PathBuf> {
+    let name = path.file_name()?.to_str()?;
+    let lower = name.to_ascii_lowercase();
+    let base = [".part", ".resume.json", ".resume.resume.tmp", ".resume.tmp"]
+        .iter()
+        .find_map(|suffix| lower.strip_suffix(suffix))?;
+    if !is_supported_wallpaper_ext(Path::new(base).extension()?.to_str()?) {
+        return None;
     }
-    protected
+    Some(path.with_file_name(&name[..base.len()]))
+}
+
+fn remove_unclaimed_part(path: &Path, target: &Path) -> bool {
+    crate::wallpaper_downloader::with_unclaimed_target(target, || {
+        if !path.parent().is_some_and(folders::can_walk)
+            || !folders::plain_metadata(path).is_some_and(|meta| meta.is_file())
+        {
+            return Err("壁纸分片路径已变化".into());
+        }
+        std::fs::remove_file(path).map_err(|error| error.to_string())
+    }).is_ok()
 }
 
 fn remove_orphan_part_files_in_dir(
     dir: &Path,
     depth: u8,
-    protected: &HashSet<String>,
+    remove: &impl Fn(&Path, &Path) -> bool,
     removed_count: &mut usize,
     reclaimed_bytes: &mut u64,
 ) {
@@ -1799,60 +1793,38 @@ fn remove_orphan_part_files_in_dir(
             remove_orphan_part_files_in_dir(
                 &path,
                 depth + 1,
-                protected,
+                remove,
                 removed_count,
                 reclaimed_bytes,
             );
         } else if metadata.is_file() {
-            let name_low = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            let is_part_artifact = [".part", ".resume.json", ".resume.tmp"].iter()
-                .filter_map(|suffix| name_low.strip_suffix(suffix))
-                .any(|name| Path::new(name).extension().and_then(|ext| ext.to_str())
-                    .is_some_and(is_supported_wallpaper_ext));
-            if !is_part_artifact {
-                continue;
-            }
-            let norm = std::fs::canonicalize(&path)
-                .unwrap_or_else(|_| path.clone())
-                .to_string_lossy()
-                .trim_start_matches(r"\\?\")
-                .to_ascii_lowercase();
-            if protected.contains(&norm) {
-                continue;
-            }
-            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-            if std::fs::remove_file(&path).is_ok() {
-                if name_low.ends_with(".part") {
+            let Some(target) = part_target(&path) else { continue };
+            if remove(&path, &target) {
+                if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("part")) {
                     *removed_count += 1;
                 }
-                *reclaimed_bytes = reclaimed_bytes.saturating_add(size);
+                *reclaimed_bytes = reclaimed_bytes.saturating_add(metadata.len());
             }
         }
     }
 }
 
-/// Deletes orphan `.part` / `.resume.json` download artifacts that are not owned by
-/// any active or paused Download Center task, then refreshes the library scan status.
-pub fn cleanup_stale_part_files() -> (usize, u64, WallpaperLibraryScanStatus) {
+pub fn cleanup_stale_part_files() -> Result<(usize, u64, WallpaperLibraryScanStatus), String> {
+    crate::wallpaper_downloader::ensure_tasks_loaded()?;
     let (_primary, roots) = collect_scan_roots();
-    let protected = collect_active_protected_part_paths();
     let mut removed_count = 0usize;
     let mut reclaimed_bytes = 0u64;
     for root in &roots {
         remove_orphan_part_files_in_dir(
             root,
             0,
-            &protected,
+            &remove_unclaimed_part,
             &mut removed_count,
             &mut reclaimed_bytes,
         );
     }
     let status = scan_wallpaper_library_now();
-    (removed_count, reclaimed_bytes, status)
+    Ok((removed_count, reclaimed_bytes, status))
 }
 
 pub fn refresh_cloud_manifest(override_url: Option<&str>) -> Result<CloudCatalogSnapshot, String> {
@@ -1910,7 +1882,7 @@ pub fn start_cloud_download(item_id: &str, auto_apply: bool) -> Result<CloudDown
         });
     }
 
-    {
+    crate::wallpaper_downloader::with_unclaimed_target(&dest, || {
         let mut st = download_state()
             .lock()
             .map_err(|_| "下载状态锁异常".to_string())?;
@@ -1927,7 +1899,8 @@ pub fn start_cloud_download(item_id: &str, auto_apply: bool) -> Result<CloudDown
             target_path: dest.to_string_lossy().to_string(),
             error: String::new(),
         };
-    }
+        Ok(())
+    })?;
     crate::notify_studio_state_changed();
 
     #[cfg(windows)]
@@ -1950,8 +1923,8 @@ pub fn start_cloud_download(item_id: &str, auto_apply: bool) -> Result<CloudDown
                     }
                 });
                 match res {
-                    Ok(()) => {
-                        let final_path = dest_clone.to_string_lossy().to_string();
+                    Ok(saved_path) => {
+                        let final_path = saved_path.to_string_lossy().to_string();
                         remember_downloaded_wallpaper(&final_path);
                         let apply_error = crate::static_wallpaper::apply_download(&final_path, auto_apply);
                         if let Ok(mut st) = download_state().lock() {
@@ -1971,7 +1944,16 @@ pub fn start_cloud_download(item_id: &str, auto_apply: bool) -> Result<CloudDown
                 }
                 crate::notify_studio_state_changed();
             })
-            .map_err(|e| format!("启动云端壁纸下载线程失败：{e}"))?;
+            .map_err(|error| {
+                let message = format!("启动云端壁纸下载线程失败：{error}");
+                if let Ok(mut state) = download_state().lock() {
+                    state.active = false;
+                    state.status = "error".into();
+                    state.error = message.clone();
+                }
+                crate::notify_studio_state_changed();
+                message
+            })?;
     }
 
     Ok(download_state()
@@ -2144,8 +2126,49 @@ mod tests {
             sample.to_string_lossy().to_string(),
         ];
         assert_eq!(discover_library_from_imported_paths(&imported), Some(library.clone()));
-        assert_eq!(discover_existing_library_from_base(&root, 0), Some(library));
+        assert_eq!(nearby_libraries(&root, 0), vec![library]);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn automatic_library_skips_failed_choices_and_rechecks_the_cached_root() {
+        let root = std::env::temp_dir().join(format!("harbor-auto-library-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let conflict = root.join("blocked");
+        let existing = root.join("existing");
+        let fresh = root.join("fresh");
+        let fallback = root.join("profile");
+        std::fs::create_dir(&conflict).unwrap();
+        std::fs::write(conflict.join("游戏"), b"keep").unwrap();
+        std::fs::create_dir(&existing).unwrap();
+        let choices = rank_libraries(vec![
+            (false, 100, fresh.clone()), (true, 10, existing.clone()),
+            (true, 50, conflict.clone()), (true, 0, root.join("full")),
+        ]);
+        assert_eq!(choices, [conflict.clone(), existing.clone(), fresh.clone()]);
+        let mut cached = None;
+        let selected = select_library(&mut cached, || choices.clone(), || panic!("unnecessary fallback"));
+        assert_eq!(selected, (existing.clone(), None));
+        assert!(CATEGORIES.iter().all(|name| existing.join(name).is_dir()));
+        assert!(!fresh.exists());
+        let hit = select_library(&mut cached, || -> Vec<PathBuf> { panic!("repeated discovery") }, || panic!());
+        assert_eq!(hit, selected);
+        std::fs::rename(&existing, root.join("old")).unwrap();
+        std::fs::write(&existing, b"keep").unwrap();
+        assert_eq!(select_library(&mut cached, || choices, || panic!()), (fresh, None));
+        let custom = WallpaperStorageConfig {
+            storage_dir: conflict.to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+        let (selected, error) = resolve_library(&custom);
+        assert_eq!(selected, conflict);
+        assert!(error.is_some());
+        assert_eq!(std::fs::read(conflict.join("游戏")).unwrap(), b"keep");
+        let mut empty = None;
+        assert!(select_library(&mut empty, || [conflict.clone()], || existing.clone()).1.is_some());
+        assert!(empty.is_none());
+        assert_eq!(select_library(&mut empty, || [conflict], || fallback.clone()), (fallback, None));
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
@@ -2209,22 +2232,24 @@ mod tests {
         std::fs::write(&orphan_resume, b"{}").unwrap();
         std::fs::write(&active_part, vec![2u8; 2048]).unwrap();
 
-        let mut protected = HashSet::new();
-        let active_norm = std::fs::canonicalize(&active_part)
-            .unwrap_or_else(|_| active_part.clone())
-            .to_string_lossy()
-            .trim_start_matches(r"\\?\")
-            .to_ascii_lowercase();
-        protected.insert(active_norm);
+        let unrelated = nested.join("文档.txt.part");
+        std::fs::write(&unrelated, b"original").unwrap();
+        let old_tmp = nested.join("Orphan.jpg.resume.resume.tmp");
+        std::fs::write(&old_tmp, b"{}").unwrap();
+        let remove = |path: &Path, target: &Path| {
+            target != nested.join("active.mp4") && std::fs::remove_file(path).is_ok()
+        };
 
         let mut removed = 0usize;
         let mut reclaimed = 0u64;
-        remove_orphan_part_files_in_dir(&base, 0, &protected, &mut removed, &mut reclaimed);
+        remove_orphan_part_files_in_dir(&base, 0, &remove, &mut removed, &mut reclaimed);
 
         assert_eq!(removed, 1);
-        assert!(reclaimed >= 4096);
+        assert_eq!(reclaimed, 4100);
         assert!(real_mp4.exists());
         assert!(active_part.exists());
+        assert!(unrelated.exists());
+        assert!(!old_tmp.exists());
         assert!(!orphan_part.exists());
         assert!(!orphan_resume.exists());
         let _ = std::fs::remove_dir_all(&base);

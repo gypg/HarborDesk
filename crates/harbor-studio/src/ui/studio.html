@@ -3020,7 +3020,7 @@ svg { display: block; }
   let onlineQueryState = { source: 'all', mediaType: 'all', query: '', category: 'all', resolution: '2k', sort: 'popular', page: 1 };
   let favoriteMediaType = 'all';
   let onlineAutoLoaded = false;
-  let wpRescanBusy = false;
+  let wpMaintenance = '';
   let previewOnlineItem = null;
   let previewLocalItem = null;
   let heroBgSlot = 0;
@@ -4571,6 +4571,8 @@ svg { display: block; }
     const grid = document.getElementById('wallpaperGrid');
     const curBar = document.getElementById('wpCurrentBar');
     if (!S?.wallpapers || activeTab !== 'wallpapers' || activeDetail || document.hidden) return;
+    const maintenanceDisabled = wpMaintenance ? 'disabled' : '';
+    const cleaning = wpMaintenance === 'cleanupStaleWallpaperParts';
     const isLocalTab = ['all', 'live', 'static'].includes(wpFilter);
     const homeCarouselPaths = S.wallpapers.homeCarouselPaths || [];
     if (!homeCarouselPaths.length) wpCarouselOnly = false;
@@ -4826,8 +4828,8 @@ svg { display: block; }
       const staleParts = Number((S.wallpapers.scan && S.wallpapers.scan.stalePartFiles) || 0);
       const stalePartsBanner = (staleParts > 0 && ['all', 'live', 'static', 'downloads'].includes(wpFilter)) ? `
         <div class="setting-row" style="padding:7px 12px;margin-top:6px;border-radius:12px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.28);gap:10px;flex-wrap:wrap;">
-          <div style="font-size:12.5px;color:#fcd34d;flex:1;min-width:220px;">壁纸目录检测到 ${staleParts} 个未完成下载分片残留（不影响已下载壁纸，清理会自动保留进行中/已暂停任务的分片）</div>
-          <button class="action-pill primary" data-cleanup-stale-parts="1">一键清理残留分片</button>
+          <div style="font-size:12.5px;color:#fcd34d;flex:1;min-width:220px;">检测到 ${staleParts} 个分片。清理会保留下载中、排队和已暂停任务的分片。</div>
+          <button class="action-pill primary" data-cleanup-stale-parts="1" ${maintenanceDisabled}>${cleaning ? '清理中…' : '一键清理残留分片'}</button>
         </div>` : '';
       curBar.innerHTML = `
         <div class="setting-row" style="flex-wrap:wrap;gap:10px;">
@@ -4870,7 +4872,7 @@ svg { display: block; }
         <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;">
           <div style="font-size:12.5px;color:var(--text-2);">按文件大小自动分段，最多 8 路并发 · 支持暂停、断点续传和重启恢复 · 下载目录：${esc(storage.path || '自动分配')}</div>
           <div style="display:flex;gap:8px;">
-            ${staleParts > 0 ? `<button class="action-pill" data-cleanup-stale-parts="1">清理残留分片 (${staleParts})</button>` : ''}
+            ${staleParts > 0 ? `<button class="action-pill" data-cleanup-stale-parts="1" ${maintenanceDisabled}>${cleaning ? '清理中…' : `清理残留分片 (${staleParts})`}</button>` : ''}
             ${dlTasks.some(t => !['downloading','queued','paused'].includes(t.status)) ? `<button class="action-pill" data-dl-clear-done="1">清空已结束记录</button>` : ''}
           </div>
         </div>`;
@@ -5071,13 +5073,13 @@ svg { display: block; }
     });
     const scanPathLabel = storage.path || scanInfo.storageDir || '默认壁纸目录';
     const scanCard = (wpFilter === 'all' || wpFilter === 'live' || wpFilter === 'static') ? `
-      <button type="button" class="wp-card wp-scan-card${wpRescanBusy ? ' scanning' : ''}" data-rescan-wp="1" title="${esc(scanPathLabel)}">
-        ${scanInfo.stalePartFiles > 0 ? `<span class="wp-scan-warn" role="button" tabindex="0" data-cleanup-stale-parts="1" title="点击一键清理未完成残留分片">${scanInfo.stalePartFiles} 个未完成分片 · 点击清理</span>` : ''}
+      <button type="button" class="wp-card wp-scan-card${wpMaintenance ? ' scanning' : ''}" data-rescan-wp="1" ${maintenanceDisabled} title="${esc(scanPathLabel)}">
+        ${!wpMaintenance && scanInfo.stalePartFiles > 0 ? `<span class="wp-scan-warn" role="button" tabindex="0" data-cleanup-stale-parts="1" title="点击一键清理未完成残留分片">${scanInfo.stalePartFiles} 个分片 · 点击清理</span>` : ''}
         <span class="wp-scan-ico" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
         </span>
-        <div class="wp-scan-title">${wpRescanBusy ? '正在扫描壁纸目录…' : '重新扫描壁纸目录'}</div>
-        <div class="wp-scan-sub">${esc(wpRescanBusy ? '正在同步存放目录与本地索引...' : scanPathLabel)}</div>
+        <div class="wp-scan-title">${cleaning ? '正在清理残留分片…' : wpMaintenance ? '正在扫描壁纸目录…' : '重新扫描壁纸目录'}</div>
+        <div class="wp-scan-sub">${esc(wpMaintenance ? '正在同步存放目录与本地索引…' : scanPathLabel)}</div>
       </button>` : '';
     const pager = pageCount > 1 ? `<nav class="wp-pager" aria-label="本地壁纸分页">
       <button class="seg-btn" data-wp-page="0" ${wpPageNumber === 0 ? 'disabled' : ''}>首页</button>
@@ -5209,7 +5211,7 @@ svg { display: block; }
             </div>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">${uiText('开机自动启动','開機自動啟動','Launch at sign-in')}</div><div class="row-desc">${a.autostartDisabledByWindows ? uiText('请在 Windows 启动应用或任务管理器中重新启用','請在 Windows 啟動應用程式中重新啟用','Re-enable HarborDock in Windows Startup Apps.') : uiText('登录 Windows 后自动在后台运行 HarborDock','登入 Windows 後在背景執行 HarborDock','Run HarborDock in the background when you sign in.')}</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('开机自动启动','開機自動啟動','Launch at sign-in')}</div><div class="row-desc">${a.autostartDisabledByWindows ? uiText('请在 Windows 启动应用或任务管理器中重新启用','請在 Windows 啟動應用程式中重新啟用','Re-enable HarborDock in Windows Startup Apps.') : a.autostartCommandMismatch ? uiText('启动命令与当前程序不一致，请在任务管理器「启动应用」中核对','啟動命令與目前程式不一致，請在工作管理員中核對','The startup command differs from this copy. Check Startup Apps in Task Manager.') : uiText('登录 Windows 后自动在后台运行 HarborDock','登入 Windows 後在背景執行 HarborDock','Run HarborDock in the background when you sign in.')}</div></div>
             <button class="lume-switch" role="switch" aria-checked="${!!a.autostart}" data-pref-toggle="autostart" ${a.coexist?'disabled':''}></button>
           </div>
           <div class="setting-row">
@@ -6401,7 +6403,7 @@ svg { display: block; }
       if (activeDetailSub === 0) {
         const effectLabel = { transparent: '全透明', blur: '磨砂玻璃', acrylic: '亚克力', default: '系统默认' }[tb.effect] || '全透明';
         const statusLine = !tb.enabled
-          ? `当前为 Windows 默认任务栏 · 检测到 ${tb.taskbarCount || 1} 块屏幕任务栏`
+          ? (tb.systemAutoHide == null ? 'Windows 任务栏尚未就绪' : `Windows 任务栏${tb.systemAutoHide ? '已开启系统自动隐藏' : '使用系统设置'} · 检测到 ${tb.taskbarCount || 0} 块屏幕任务栏`)
           : (tb.fullyHidden
             ? '已完全隐藏 Windows 任务栏 · 适合搭配 macOS 经典 Dock 单独使用'
             : `已启用「${effectLabel}」${tb.autoHide ? ' · 已开启自动隐藏' : ''} · 系统版本 Build ${tb.windowsBuild || '--'}`);
@@ -6435,7 +6437,7 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title">完全隐藏系统任务栏</div>
-                <div class="row-desc">鼠标触边也不弹出。开启后替代自动隐藏，退出 HarborDock 时恢复</div>
+                <div class="row-desc">只在 HarborDock 运行时隐藏，不开启 Windows 自动隐藏。最大化窗口可能保留任务栏区域。</div>
               </div>
               <button class="lume-switch" role="switch" aria-checked="${!!tb.fullyHidden}" data-tb-toggle="fullyHidden"></button>
             </div>
@@ -6445,7 +6447,7 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title">恢复系统默认任务栏</div>
-                <div class="row-desc">立即关闭透明与隐藏策略，将任务栏恢复为 Windows 原生可见状态</div>
+                <div class="row-desc">关闭美化和 Windows 自动隐藏，让任务栏保持可见</div>
               </div>
               <button class="action-pill" data-tb-reset="1">一键恢复默认</button>
             </div>
@@ -6461,7 +6463,7 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title">隐藏桌面图标</div>
-                <div class="row-desc">${di.hidden ? '桌面图标当前已隐藏，呈现纯净壁纸视野' : '桌面图标当前正常显示 · 开启后一键隐藏全部桌面图标'}</div>
+                <div class="row-desc">${di.systemHidden ? 'Windows 保存了隐藏图标的设置。点击下方「立即显示图标」可一并修复。' : di.hidden ? '桌面图标当前已隐藏' : '开启后隐藏桌面图标，退出时恢复'}</div>
               </div>
               <button class="lume-switch" role="switch" aria-checked="${!!di.hidden}" data-di-toggle="hidden"></button>
             </div>
@@ -6494,7 +6496,7 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title">恢复显示桌面图标</div>
-                <div class="row-desc">确保 Explorer 桌面图标层处于可见状态</div>
+                <div class="row-desc">显示图标，并取消下次启动时的手动隐藏和收纳盒自动隐藏</div>
               </div>
               <button class="action-pill" data-di-show="1">立即显示图标</button>
             </div>
@@ -7242,6 +7244,9 @@ svg { display: block; }
   function syncState(state) {
     if (!state) return;
     const firstLoad = !S;
+    if (firstLoad || S.desktopIcons?.organizerHideOnRestore !== state.desktopIcons?.organizerHideOnRestore) {
+      orgHideDesktopCheck = state.desktopIcons?.organizerHideOnRestore !== false;
+    }
     const changedLanguage = firstLoad || S.app.language !== state.app.language;
     if (S && (state.desktopStyle !== S.desktopStyle || state.dock?.edge !== S.dock?.edge)) {
       ++dockSaveId;
@@ -7697,6 +7702,30 @@ svg { display: block; }
     try {
       const res = await rpc('restoreSystemDesktop');
       if (res.state) syncState(res.state);
+      if (res.offerVisible) {
+        const dialog = organizerDialog(uiText('要让任务栏和图标都显示吗？','要讓工作列和圖示都顯示嗎？','Show the taskbar and desktop icons?'),
+          `<div class="row-desc">${uiText('已关闭桌面美化。Windows 自身仍有隐藏设置。选择「全部显示」会关闭系统任务栏自动隐藏，并开启桌面图标，下次登录也生效。','已關閉桌面美化。選擇「全部顯示」會關閉系統工作列自動隱藏，並開啟桌面圖示，下次登入也生效。','Desktop effects are off. Windows still hides some items. Show both turns off taskbar auto-hide and enables desktop icons, including at next sign-in.')}</div>`);
+        dialog.querySelector('[data-org-cancel]').textContent = uiText('保留系统设置','保留系統設定','Keep Windows settings');
+        if (res.error) dialog.querySelector('#orgDialogError').textContent = res.error;
+        const show = document.createElement('button');
+        show.className = 'action-pill pill-btn';
+        show.textContent = uiText('全部显示','全部顯示','Show both');
+        show.onclick = async () => {
+          show.disabled = true;
+          const fixed = await rpc('restoreSystemDesktop', {showSystemItems:true});
+          if (fixed.state) syncState(fixed.state);
+          if (fixed.ok) {
+            dialog.close();
+            toast(fixed.toast);
+          } else {
+            dialog.querySelector('#orgDialogError').textContent = fixed.error;
+            show.disabled = false;
+          }
+        };
+        dialog.querySelector('.org-dialog-actions').append(show);
+        dialog.showModal();
+        return;
+      }
       toast(res.toast || res.error);
     } finally { document.getElementById('homeRestoreDesktop').disabled = false; }
   });
@@ -8169,7 +8198,7 @@ svg { display: block; }
       return;
     }
     if (e.target.closest('[data-toggle-organizer]')) {
-      const res = await rpc('toggleDesktopOrganizer');
+      const res = await rpc('toggleDesktopOrganizer', { hideDesktopIcons: !!orgHideDesktopCheck });
       if (res && res.state) syncState(res.state);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
       setTimeout(async () => {
@@ -8275,27 +8304,18 @@ svg { display: block; }
       return;
     }
     const cleanPartsBtn = e.target.closest('[data-cleanup-stale-parts]');
-    if (cleanPartsBtn) {
+    if (cleanPartsBtn || e.target.closest('[data-rescan-wp]')) {
       e.preventDefault();
       e.stopPropagation();
-      if (cleanPartsBtn.dataset.busy === '1') return;
-      cleanPartsBtn.dataset.busy = '1';
-      cleanPartsBtn.textContent = '清理中…';
-      const res = await rpc('cleanupStaleWallpaperParts');
-      if (res && res.state) syncState(res.state);
-      if (res && (res.message || res.error)) toast(res.message || res.error);
-      return;
-    }
-    if (e.target.closest('[data-rescan-wp]')) {
-      if (wpRescanBusy) return;
-      wpRescanBusy = true;
-      renderWallpaperGrid();
+      if (wpMaintenance) return;
+      wpMaintenance = cleanPartsBtn ? 'cleanupStaleWallpaperParts' : 'rescanWallpaperLibrary';
       try {
-        const res = await rpc('rescanWallpaperLibrary');
+        renderWallpaperGrid();
+        const res = await rpc(wpMaintenance);
         if (res && res.state) syncState(res.state);
         if (res.message || res.error) toast(res.message || res.error);
       } finally {
-        wpRescanBusy = false;
+        wpMaintenance = '';
         renderWallpaperGrid();
       }
       return;

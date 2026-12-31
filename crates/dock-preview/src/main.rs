@@ -299,6 +299,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
         return write_stdout_line("PASS released recorded desktop changes");
     }
     if is_dock_host && verified_dock_window()? == 0 {
+        harbor_studio::desktop_tools::session::capture_startup();
         if let Err(error) = harbor_studio::desktop_tools::session::recover_abandoned() {
             harbor_app_preferences::runtime_log::error("desktop-recovery", error);
         }

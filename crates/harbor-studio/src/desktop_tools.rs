@@ -19,9 +19,9 @@ mod taskbar_visibility;
 #[cfg(windows)]
 pub use taskbar_visibility::taskbar_needs_repair;
 
-static TASKBAR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static TASKBAR_LOCK: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
 
-fn restore_lock(lock: &std::sync::Mutex<()>) -> Result<std::sync::MutexGuard<'_, ()>, String> {
+fn restore_lock<Value>(lock: &std::sync::Mutex<Value>) -> Result<std::sync::MutexGuard<'_, Value>, String> {
     #[cfg(windows)]
     if session::paused() {
         return match lock.try_lock() {
@@ -52,17 +52,16 @@ pub fn restore_taskbar_for_shutdown() -> Result<(), String> {
     if harbor_app_preferences::trial::active() {
         return Ok(());
     }
-    let _guard = restore_lock(&TASKBAR_LOCK)?;
+    let mut live = restore_lock(&TASKBAR_LOCK)?;
     let saved = shell_state::load_from_env();
-    if !should_restore_taskbar_on_shutdown(&saved) {
-        #[cfg(windows)]
-        release_taskbar_visuals(None)?;
-        return Ok(());
+    let original = live.or(saved.owned_taskbar_original_auto_hide);
+    release_taskbar_visuals(original)?;
+    if original.is_some() {
+        shell_state::update_in_env(|state| {
+            state.owned_taskbar_original_auto_hide = None;
+        })?;
+        *live = None;
     }
-    release_taskbar_visuals(saved.owned_taskbar_original_auto_hide)?;
-    shell_state::update_in_env(|state| {
-        state.owned_taskbar_original_auto_hide = None;
-    })?;
     Ok(())
 }
 
@@ -99,7 +98,8 @@ pub struct TaskbarStatus {
     pub effect: String,
     pub auto_hide: bool,
     pub fully_hidden: bool,
-    pub system_auto_hide: bool,
+    pub system_auto_hide: Option<bool>,
+    pub original_auto_hide: Option<bool>,
     pub system_visible: bool,
     pub taskbar_count: usize,
     pub windows_build: u32,
@@ -109,6 +109,11 @@ pub struct TaskbarStatus {
 #[serde(rename_all = "camelCase")]
 pub struct DesktopIconsStatus {
     pub hidden: bool,
+    pub system_hidden: Option<bool>,
+    pub original_system_hidden: Option<bool>,
+    pub organizer_hide_on_restore: bool,
+    pub manual_hidden: bool,
+    pub managed_by: Option<&'static str>,
     pub double_click_hide: bool,
     pub auto_hide_idle: bool,
     pub idle_seconds: u16,
@@ -146,15 +151,15 @@ mod win_impl {
                 VK_MEDIA_PREV_TRACK,
             },
             Shell::{
-                SHAppBarMessage, ShellExecuteW, ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE,
-                APPBARDATA,
+                SHAppBarMessage, SHGetSetSettings, ShellExecuteW, ABM_GETSTATE, ABM_SETSTATE,
+                ABS_AUTOHIDE, APPBARDATA, SHELLSTATEA, SSF_HIDEICONS,
             },
             WindowsAndMessaging::{
-                EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetShellWindow,
-                GetWindowThreadProcessId, IsWindow, IsWindowVisible,
+                EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW,
+                GetParent, GetShellWindow, GetWindowThreadProcessId, IsChild, IsWindow, IsWindowVisible,
                 SendMessageTimeoutW, ShowWindowAsync, SystemParametersInfoW, SMTO_ABORTIFHUNG,
                 SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_GETDESKWALLPAPER, SPI_SETDESKWALLPAPER,
-                SW_HIDE, SW_SHOWNORMAL, SW_SHOWNOACTIVATE, WM_COMMAND,
+                SW_HIDE, SW_SHOWNA, SW_SHOWNORMAL, WM_COMMAND,
             },
         },
     };
@@ -314,12 +319,15 @@ mod win_impl {
         }
     }
 
+    unsafe fn primary_taskbar() -> Option<HWND> {
+        let primary = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
+        let shell_pid = window_pid(GetShellWindow());
+        (shell_pid != 0 && window_pid(primary) == shell_pid).then_some(primary)
+    }
+
     fn read_system_taskbar_auto_hide() -> Option<bool> {
         unsafe {
-            let primary = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
-            if primary == 0 {
-                return None;
-            }
+            let primary = primary_taskbar()?;
             let mut abd: APPBARDATA = zeroed();
             abd.cbSize = size_of::<APPBARDATA>() as u32;
             abd.hWnd = primary;
@@ -331,10 +339,7 @@ mod win_impl {
     pub fn set_system_taskbar_auto_hide(enable: bool) -> Result<(), String> {
         harbor_app_preferences::trial::require_daily()?;
         unsafe {
-            let primary = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
-            if primary == 0 {
-                return Err("未找到 Windows 系统任务栏".into());
-            }
+            let primary = primary_taskbar().ok_or("未找到 Windows 系统任务栏")?;
             let mut abd: APPBARDATA = zeroed();
             abd.cbSize = size_of::<APPBARDATA>() as u32;
             abd.hWnd = primary;
@@ -355,14 +360,14 @@ mod win_impl {
     pub fn read_taskbar_status() -> TaskbarStatus {
         let saved = shell_state::load_from_env();
         let handles = find_taskbar_windows();
-        let system_visible = handles.is_empty()
-            || handles.iter().any(|&hwnd| unsafe { IsWindowVisible(hwnd) != 0 });
+        let system_visible = unsafe { primary_taskbar().is_some_and(|primary| IsWindowVisible(primary) != 0) };
         TaskbarStatus {
             enabled: saved.taskbar_enabled,
             effect: saved.taskbar_effect,
             auto_hide: saved.taskbar_auto_hide,
             fully_hidden: saved.taskbar_fully_hidden,
-            system_auto_hide: read_system_taskbar_auto_hide().unwrap_or(false),
+            system_auto_hide: read_system_taskbar_auto_hide(),
+            original_auto_hide: saved.owned_taskbar_original_auto_hide,
             system_visible,
             taskbar_count: handles.len(),
             windows_build: windows_build_number(),
@@ -376,7 +381,7 @@ mod win_impl {
         fully_hidden: bool,
     ) -> Result<TaskbarStatus, String> {
         harbor_app_preferences::trial::require_daily()?;
-        let _guard = restore_lock(&TASKBAR_LOCK)?;
+        let mut live = restore_lock(&TASKBAR_LOCK)?;
         if session::paused() {
             return Err("Windows 正在结束会话，已暂停任务栏设置".into());
         }
@@ -390,23 +395,27 @@ mod win_impl {
             return Err("未检测到 Windows 系统任务栏窗口".into());
         }
 
-        let original = saved.owned_taskbar_original_auto_hide
+        let previous = live.or(saved.owned_taskbar_original_auto_hide);
+        let original = previous
             .or_else(read_system_taskbar_auto_hide)
             .ok_or("无法读取 Windows 任务栏原有设置")?;
         if enabled && saved.owned_taskbar_original_auto_hide.is_none() {
             shell_state::update_in_env(|state| state.owned_taskbar_original_auto_hide = Some(original))?;
         }
+        if enabled {
+            *live = Some(original);
+        }
         let apply = |enabled: bool, effect: &str, auto_hide: bool, fully_hidden: bool| {
             if !enabled {
                 return release_taskbar_visuals(Some(original));
             }
-            let release_work_area = auto_hide || fully_hidden;
             if fully_hidden {
                 for &hwnd in &handles {
                     taskbar_visibility::remember(hwnd)?;
                 }
             }
-            set_system_taskbar_auto_hide(release_work_area)?;
+            let target = system_auto_hide_target(original, auto_hide, fully_hidden);
+            set_system_taskbar_auto_hide(target)?;
             if fully_hidden {
                 for &hwnd in &handles {
                     taskbar_visibility::hide(hwnd)?;
@@ -427,25 +436,36 @@ mod win_impl {
             })
         });
         if let Err(error) = result {
-            if saved.owned_taskbar_original_auto_hide.is_some() {
+            if previous.is_some() {
                 apply(saved.taskbar_enabled, &saved.taskbar_effect, saved.taskbar_auto_hide, saved.taskbar_fully_hidden)?;
             } else {
                 release_taskbar_visuals(Some(original))?;
                 shell_state::update_in_env(|state| state.owned_taskbar_original_auto_hide = None)?;
+                *live = None;
             }
             return Err(error);
         }
-
+        *live = enabled.then_some(original);
         Ok(read_taskbar_status())
     }
 
+    pub(super) fn system_auto_hide_target(original: bool, auto_hide: bool, fully_hidden: bool) -> bool {
+        original || (auto_hide && !fully_hidden)
+    }
+
     pub(super) fn verify_auto_hide(original: bool, mut read: impl FnMut() -> Option<bool>) -> Result<(), String> {
+        let mut matches = 0;
         for attempt in 0..=8 {
             if attempt > 0 {
                 std::thread::sleep(std::time::Duration::from_millis(15));
             }
             if read().ok_or("Windows 任务栏已退出，无法确认自动隐藏设置")? == original {
-                return Ok(());
+                matches += 1;
+                if matches == 5 {
+                    return Ok(());
+                }
+            } else {
+                matches = 0;
             }
         }
         Err("Windows 尚未恢复任务栏自动隐藏设置".into())
@@ -460,10 +480,9 @@ mod win_impl {
         if handles.is_empty() {
             return Err("未检测到 Windows 系统任务栏窗口".into());
         }
-        let auto_hide = set_system_taskbar_auto_hide(original);
         let visibility = taskbar_visibility::restore_all(&handles);
         let _ = apply_taskbar_accent_handles(&handles, "default");
-        auto_hide?;
+        set_system_taskbar_auto_hide(original)?;
         verify_auto_hide(original, read_system_taskbar_auto_hide)?;
         visibility
     }
@@ -491,60 +510,154 @@ mod win_impl {
         }
     }
 
-    pub fn restore_taskbar_default() -> Result<TaskbarStatus, String> {
+    pub(super) fn reset_target(original: Option<bool>, current: Option<bool>, show: bool) -> Option<bool> {
+        if !show || current.is_none() {
+            return original;
+        }
+        (original.is_some() || current == Some(true)).then_some(false)
+    }
+
+    pub fn reset_taskbar(show: bool) -> Result<TaskbarStatus, String> {
         harbor_app_preferences::trial::require_daily()?;
-        let _guard = restore_lock(&TASKBAR_LOCK)?;
-        let original = shell_state::load_from_env().owned_taskbar_original_auto_hide;
+        let mut live = restore_lock(&TASKBAR_LOCK)?;
+        let original = live.or(shell_state::load_from_env().owned_taskbar_original_auto_hide);
+        let target = reset_target(original, read_system_taskbar_auto_hide(), show);
         shell_state::update_in_env(|state| {
             state.taskbar_enabled = false;
             state.taskbar_effect = "default".into();
             state.taskbar_auto_hide = false;
             state.taskbar_fully_hidden = false;
+            state.owned_taskbar_original_auto_hide = target;
         })?;
-        release_taskbar_visuals(original)?;
-        if original.is_some() {
+        *live = target;
+        release_taskbar_visuals(target)?;
+        if show {
+            if let Some(primary) = unsafe { primary_taskbar() } {
+                taskbar_visibility::ensure_visible(primary)?;
+                if target.is_none() {
+                    verify_auto_hide(false, read_system_taskbar_auto_hide)?;
+                }
+            }
+        }
+        if target.is_some() {
             shell_state::update_in_env(|state| state.owned_taskbar_original_auto_hide = None)?;
+            *live = None;
         }
         Ok(read_taskbar_status())
     }
 
+    unsafe fn window_pid(window: HWND) -> u32 {
+        let mut pid = 0;
+        GetWindowThreadProcessId(window, &mut pid);
+        pid
+    }
+
+    unsafe fn desktop_pair(host: HWND, shell_pid: u32) -> Option<(HWND, HWND)> {
+        unsafe extern "system" fn find_list(child: HWND, data: LPARAM) -> BOOL {
+            if window_class(child) == "SysListView32" {
+                *(data as *mut HWND) = child;
+                return 0;
+            }
+            1
+        }
+        let pid = window_pid(host);
+        if pid == 0 || (shell_pid != 0 && pid != shell_pid) {
+            return None;
+        }
+        let view = FindWindowExW(host, 0, wide("SHELLDLL_DefView").as_ptr(), null());
+        if view == 0 || window_pid(view) != pid {
+            return None;
+        }
+        let mut list = FindWindowExW(view, 0, wide("SysListView32").as_ptr(), null());
+        if list == 0 {
+            EnumChildWindows(view, Some(find_list), (&mut list as *mut HWND) as LPARAM);
+        }
+        (list != 0 && window_pid(list) == pid && IsChild(view, list) != 0).then_some((view, list))
+    }
+
     pub(super) fn find_desktop_shell_handles() -> Option<(HWND, HWND)> {
+        struct Found {
+            shell_pid: u32,
+            pair: Option<(HWND, HWND)>,
+        }
+        unsafe extern "system" fn enum_worker(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            if window_class(hwnd) == "WorkerW" {
+                let found = &mut *(lparam as *mut Found);
+                found.pair = desktop_pair(hwnd, found.shell_pid);
+                if found.pair.is_some() {
+                    return 0;
+                }
+            }
+            1
+        }
         unsafe {
-            let defview_cls = wide("SHELLDLL_DefView");
-            let listview_cls = wide("SysListView32");
+            let shell_pid = window_pid(GetShellWindow());
             let progman = FindWindowW(wide("Progman").as_ptr(), null());
-            if progman != 0 {
-                let defview = FindWindowExW(progman, 0, defview_cls.as_ptr(), null());
-                if defview != 0 {
-                    let listview = FindWindowExW(defview, 0, listview_cls.as_ptr(), null());
-                    if listview != 0 {
-                        return Some((defview, listview));
-                    }
-                }
+            if let Some(pair) = desktop_pair(progman, shell_pid) {
+                return Some(pair);
             }
-            struct Found {
-                pair: Option<(HWND, HWND)>,
-            }
-            unsafe extern "system" fn enum_worker(hwnd: HWND, lparam: LPARAM) -> BOOL {
-                let cls = window_class(hwnd);
-                if cls == "WorkerW" {
-                    let defview = FindWindowExW(hwnd, 0, wide("SHELLDLL_DefView").as_ptr(), null());
-                    if defview != 0 {
-                        let listview =
-                            FindWindowExW(defview, 0, wide("SysListView32").as_ptr(), null());
-                        if listview != 0 {
-                            let found = &mut *(lparam as *mut Found);
-                            found.pair = Some((defview, listview));
-                            return 0;
-                        }
-                    }
-                }
-                1
-            }
-            let mut found = Found { pair: None };
+            let mut found = Found { shell_pid, pair: None };
             EnumWindows(Some(enum_worker), (&mut found as *mut Found) as LPARAM);
             found.pair
         }
+    }
+
+    pub(super) fn registered_shell() -> bool {
+        unsafe { GetShellWindow() != 0 }
+    }
+
+    pub(super) fn system_icons_hidden() -> Option<bool> {
+        use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+        use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+        unsafe {
+            if !registered_shell() {
+                return None;
+            }
+            let mut value = 0u32;
+            let mut size = size_of::<u32>() as u32;
+            match RegGetValueW(
+                HKEY_CURRENT_USER,
+                windows_sys::core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"),
+                windows_sys::core::w!("HideIcons"), RRF_RT_REG_DWORD, std::ptr::null_mut(),
+                (&mut value as *mut u32).cast(), &mut size,
+            ) {
+                ERROR_SUCCESS => Some(value != 0),
+                ERROR_FILE_NOT_FOUND => Some(false),
+                _ => None,
+            }
+        }
+    }
+
+    pub(super) fn ensure_visible_setting(
+        mut read: impl FnMut() -> Option<bool>,
+        write: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), String> {
+        if !read().ok_or("无法读取 Windows 桌面图标设置，稍后重试")? {
+            return Ok(());
+        }
+        write()?;
+        for _ in 0..10 {
+            if read() == Some(false) {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        Err("Windows 仍保存着隐藏桌面图标的设置，请在桌面右键菜单的「查看」中勾选「显示桌面图标」".into())
+    }
+
+    fn show_system_icons(view: HWND, list: HWND) -> Result<(), String> {
+        ensure_visible_setting(system_icons_hidden, || {
+            if !registered_shell() || find_desktop_shell_handles() != Some((view, list))
+                || unsafe { window_pid(view) != window_pid(GetShellWindow()) }
+            {
+                return Err("Explorer 桌面已切换，稍后重试恢复图标".into());
+            }
+            unsafe {
+                let mut visible: SHELLSTATEA = zeroed();
+                SHGetSetSettings(&mut visible, SSF_HIDEICONS, 1);
+            }
+            Ok(())
+        })
     }
 
     pub fn read_desktop_icons_status() -> DesktopIconsStatus {
@@ -555,6 +668,15 @@ mod win_impl {
         };
         DesktopIconsStatus {
             hidden,
+            system_hidden: system_icons_hidden(),
+            original_system_hidden: saved.owned_desktop_icons_system_hidden,
+            organizer_hide_on_restore: saved.organizer_hide_icons_on_restore,
+            manual_hidden: saved.desktop_icons_manual_hidden,
+            managed_by: should_restore_icons_on_shutdown(&saved).then_some(match saved.desktop_icons_hide_source {
+                shell_state::IconHideSource::Manual => "manual",
+                shell_state::IconHideSource::Organizer => "organizer",
+                shell_state::IconHideSource::Idle { .. } => "idle",
+            }),
             double_click_hide: saved.desktop_icons_double_click,
             auto_hide_idle: saved.desktop_icons_auto_hide,
             idle_seconds: saved.desktop_icons_idle_seconds,
@@ -571,25 +693,64 @@ mod win_impl {
         Ok(read_desktop_icons_status())
     }
 
-    pub(super) fn change_icons(defview: HWND, listview: HWND, hide: bool, explicit: bool) -> Result<(), String> {
-        unsafe { ShowWindowAsync(listview, if hide { SW_HIDE } else { SW_SHOWNOACTIVATE }); }
-        for _ in 0..10 {
-            if unsafe { IsWindow(listview) != 0 && (IsWindowVisible(listview) == 0) == hide } {
-                return Ok(());
+    fn confirm_icons(view: HWND, list: HWND, hide: bool) -> Result<bool, String> {
+        use std::time::Duration;
+        for _ in 0..20 {
+            if unsafe { IsWindow(list) == 0 || IsChild(view, list) == 0 } {
+                return Err("Explorer 正在重建桌面图标窗口".into());
             }
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            if unsafe { IsWindowVisible(list) == 0 } == hide {
+                if !hide {
+                    std::thread::sleep(Duration::from_millis(90));
+                }
+                if find_desktop_shell_handles() == Some((view, list))
+                    && unsafe { IsWindowVisible(list) == 0 } == hide
+                {
+                    return Ok(true);
+                }
+                return Err("Explorer 桌面图标状态尚未稳定".into());
+            }
+            std::thread::sleep(Duration::from_millis(10));
         }
-        if explicit && !hide && find_desktop_shell_handles() == Some((defview, listview)) {
+        Ok(false)
+    }
+
+    pub(super) fn change_icons(view: HWND, list: HWND, hide: bool, sync_system: bool) -> Result<(), String> {
+        use std::sync::atomic::{AtomicIsize, Ordering};
+        static LAST_TOGGLE: AtomicIsize = AtomicIsize::new(0);
+        if unsafe { IsWindowVisible(list) == 0 } != hide {
+            unsafe { ShowWindowAsync(list, if hide { SW_HIDE } else { SW_SHOWNA }); }
+        }
+        if !hide && sync_system {
+            show_system_icons(view, list)?;
+        }
+        if confirm_icons(view, list, hide)? {
+            if !hide && sync_system && system_icons_hidden() != Some(false) {
+                return Err("无法确认 Windows 已保存显示图标的设置，稍后重试".into());
+            }
+            LAST_TOGGLE.store(0, Ordering::Release);
+            return Ok(());
+        }
+        if !hide && find_desktop_shell_handles() == Some((view, list))
+            && unsafe { IsWindowVisible(GetParent(list)) != 0 && IsWindowVisible(list) == 0 }
+            && (sync_system || !registered_shell())
+            && LAST_TOGGLE.swap(list, Ordering::AcqRel) != list
+        {
             let mut result = 0;
             unsafe {
-                SendMessageTimeoutW(defview, WM_COMMAND, IDM_SHOWDESKTOPICONS as WPARAM,
-                    0, SMTO_ABORTIFHUNG, 600, &mut result);
-                if IsWindowVisible(listview) != 0 {
-                    return Ok(());
-                }
+                SendMessageTimeoutW(view, WM_COMMAND, IDM_SHOWDESKTOPICONS as WPARAM,
+                    0, SMTO_ABORTIFHUNG, 200, &mut result);
+            }
+            if sync_system {
+                show_system_icons(view, list)?;
+            }
+            if confirm_icons(view, list, false)? && (!sync_system || system_icons_hidden() == Some(false)) {
+                LAST_TOGGLE.store(0, Ordering::Release);
+                harbor_app_preferences::runtime_log::info("desktop-icons", "通过 Explorer 显示命令恢复图标并确认可见");
+                return Ok(());
             }
         }
-        Err("桌面图标状态未改变，请重试".into())
+        Err("未能确认 Explorer 桌面图标显隐状态".into())
     }
 
     pub fn current_system_wallpaper() -> String {
@@ -874,8 +1035,9 @@ mod win_impl {
             effect: saved.taskbar_effect,
             auto_hide: saved.taskbar_auto_hide,
             fully_hidden: saved.taskbar_fully_hidden,
-            system_auto_hide: false,
-            system_visible: true,
+            system_auto_hide: None,
+            original_auto_hide: None,
+            system_visible: false,
             taskbar_count: 0,
             windows_build: 0,
         }
@@ -893,7 +1055,7 @@ mod win_impl {
 
     pub fn keep_taskbar_effect_alive() {}
 
-    pub fn restore_taskbar_default() -> Result<TaskbarStatus, String> {
+    pub fn reset_taskbar(_show: bool) -> Result<TaskbarStatus, String> {
         Err("仅支持 Windows".into())
     }
 
@@ -904,6 +1066,11 @@ mod win_impl {
     pub fn read_desktop_icons_status() -> DesktopIconsStatus {
         DesktopIconsStatus {
             hidden: false,
+            system_hidden: None,
+            original_system_hidden: None,
+            organizer_hide_on_restore: false,
+            manual_hidden: false,
+            managed_by: None,
             double_click_hide: false,
             auto_hide_idle: false,
             idle_seconds: 15,
@@ -956,7 +1123,7 @@ pub use win_impl::{
     apply_taskbar_policy, apply_wallpaper_file, current_system_wallpaper,
     keep_taskbar_effect_alive, load_wallpaper_thumbnail_data_url, open_shell_uri_or_path,
     pick_backup_file_dialog, pick_wallpaper_file_dialog, read_desktop_icons_status, read_taskbar_status,
-    restore_taskbar_default, reveal_in_explorer, send_media_key, set_desktop_icons_hidden,
+    reset_taskbar, reveal_in_explorer, send_media_key, set_desktop_icons_hidden,
 };
 use win_impl::release_taskbar_visuals;
 
@@ -1238,9 +1405,50 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    fn icon_setting_requires_a_confirmed_read_and_only_writes_if_hidden() {
+        let never_write = || panic!("unexpected settings change");
+        win_impl::ensure_visible_setting(|| Some(false), never_write).unwrap();
+        assert!(win_impl::ensure_visible_setting(|| None, never_write).is_err());
+        let mut states = [Some(true), None, Some(true), Some(false)].into_iter();
+        let mut written = false;
+        win_impl::ensure_visible_setting(|| states.next().unwrap(), || {
+            written = true;
+            Ok(())
+        }).unwrap();
+        assert!(written && states.len() == 0);
+        assert!(win_impl::ensure_visible_setting(|| Some(true), || Ok(())).is_err());
+        assert!(win_impl::ensure_visible_setting(|| Some(true), || Err("desktop replaced".into())).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn full_hiding_never_enables_windows_auto_hide() {
+        for original in [true, false] {
+            assert_eq!(win_impl::system_auto_hide_target(original, false, true), original);
+            assert_eq!(win_impl::system_auto_hide_target(original, true, true), original);
+            assert_eq!(win_impl::system_auto_hide_target(original, false, false), original);
+            assert!(win_impl::system_auto_hide_target(original, true, false));
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn taskbar_reset_only_changes_a_known_setting_or_releases_an_existing_claim() {
+        for original in [None, Some(false), Some(true)] {
+            for current in [None, Some(false), Some(true)] {
+                assert_eq!(win_impl::reset_target(original, current, false), original);
+            }
+            assert_eq!(win_impl::reset_target(original, None, true), original);
+            assert_eq!(win_impl::reset_target(original, Some(true), true), Some(false));
+            assert_eq!(win_impl::reset_target(original, Some(false), true), original.map(|_| false));
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn taskbar_restore_needs_a_live_shell_and_confirmed_original_state() {
         for original in [true, false] {
-            let mut states = [!original, original].into_iter();
+            let mut states = [original, original, !original, original, original, original, original, original].into_iter();
             win_impl::verify_auto_hide(original, || states.next()).unwrap();
             assert_eq!(states.len(), 0);
             assert!(win_impl::verify_auto_hide(original, || None).is_err());

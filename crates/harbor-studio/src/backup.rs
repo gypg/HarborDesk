@@ -137,6 +137,7 @@ pub fn export(local: &Path, target: &Path) -> Result<(), String> {
             let mut shell: harbor_app_preferences::ShellState =
                 serde_json::from_str(&content).map_err(|err| err.to_string())?;
             shell.owned_desktop_icons_original_hidden = None;
+            shell.owned_desktop_icons_system_hidden = None;
             shell.owned_taskbar_original_auto_hide = None;
             shell.desktop_icons_hide_source = Default::default();
             content = serde_json::to_string(&shell).map_err(|err| err.to_string())?;
@@ -271,6 +272,7 @@ mod tests {
                 state.set_desktop_style(classic);
                 state.desktop_scene = DesktopScene::Work;
                 state.owned_desktop_icons_original_hidden = Some(false);
+                state.owned_desktop_icons_system_hidden = Some(false);
                 state.owned_taskbar_original_auto_hide = Some(true);
             })
             .unwrap();
@@ -281,6 +283,8 @@ mod tests {
         }
         let archive = local.join("日常备份.hdbak");
         export(&local, &archive).unwrap();
+        let package: Package = serde_json::from_slice(&fs::read(&archive).unwrap()).unwrap();
+        assert!(!package.files["shell-state.json"].contains("ownedDesktopIconsSystemHidden"));
         let copy = local.join("recovered");
         let recovered = restore(&archive, &copy).unwrap();
         for (classic, suffix, preset) in profiles.into_iter().rev() {
@@ -293,6 +297,7 @@ mod tests {
             );
             assert_eq!(saved.desktop_scene, DesktopScene::Work);
             assert_eq!(saved.owned_desktop_icons_original_hidden, None);
+            assert_eq!(saved.owned_desktop_icons_system_hidden, None);
             assert_eq!(saved.owned_taskbar_original_auto_hide, None);
             let appearance = Store::open_in(recovered.join("Appearance").join(suffix)).unwrap();
             assert_eq!(appearance.prefs(), Some(Preferences(preset)));
