@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position=0)]
@@ -762,7 +762,24 @@ function Get-ActiveExecutablePath($Locations, $State) {
 }
 
 function Format-StartupCommand([string]$ExePath) {
-    return '"' + $ExePath + '"'
+    $command = '"' + $ExePath + '"'
+    $version = [IO.Path]::GetFileName([IO.Path]::GetDirectoryName($ExePath))
+    if ($version -match '^\d+\.\d+\.\d+$' -and [version]$version -ge [version]'1.0.9' -and $command.Length -le 249) {
+        return $command + ' --startup'
+    }
+    if ($command.Length -gt 259) { throw 'Startup command exceeds the Windows Run limit' }
+    return $command
+}
+
+function Test-InstalledStartup($Locations, $State, [string]$Command) {
+    if (-not $Command) { return $false }
+    foreach ($record in $State.Versions) {
+        $exe = Join-Path (Join-Path $Locations.Versions $record.Version) 'HarborDock.exe'
+        if ($Command -ieq ('"' + $exe + '"') -or $Command -ieq ('"' + $exe + '" --startup')) {
+            return $true
+        }
+    }
+    return $false
 }
 
 function Format-ProtocolCommand([string]$ExePath) {
@@ -978,13 +995,33 @@ function Sync-IntegrationsForState($Locations, $State, $RegScope, [bool]$WantSta
     }
     $effectiveScope = Get-RegistryScope $effectivePrefix
     $activeExe = Get-ActiveExecutablePath $Locations $State
+    $clearedStartup = $false
+    if ($Action -in @('Upgrade', 'Rollback')) {
+        $existingRun = Read-HkcuStringValue $effectiveScope.RunSubKey $script:StartupValueName
+        if (Test-InstalledStartup $Locations $State $existingRun) {
+            $WantStartup = $true
+        } elseif (-not $WantStartup -and $null -eq $existingRun) {
+            if ($integrations.StartupOwned -or -not [string]::IsNullOrWhiteSpace($integrations.StartupCommand)) {
+                $integrations.StartupOwned = $false
+                $integrations.StartupCommand = ''
+                $clearedStartup = $true
+            }
+        } elseif ($integrations.StartupOwned -or $WantStartup) {
+            if ($null -ne $existingRun) { throw 'Unrecognized startup command; original retained' }
+        }
+    }
     $null = Assert-StartupRegistrationAllowed $Locations $effectiveScope $integrations $WantStartup -AllowRepairDrift:$AllowRepairDrift
     $null = Assert-ProtocolRegistrationAllowed $Locations $effectiveScope $integrations $WantProtocol -AllowRepairDrift:$AllowRepairDrift
     $startupState = Sync-StartupRegistration $Locations $effectiveScope $integrations $activeExe $WantStartup -AllowRepairDrift:$AllowRepairDrift
     $protocolState = Sync-ProtocolRegistration $Locations $effectiveScope $integrations $activeExe $WantProtocol -AllowRepairDrift:$AllowRepairDrift
-    if ($integrations.StartupOwned -or $integrations.ProtocolOwned) {
-        $integrations.RegistryPrefix = $effectiveScope.Prefix
+    if ($clearedStartup -or $integrations.StartupOwned -or $integrations.ProtocolOwned) {
+        if ($integrations.StartupOwned -or $integrations.ProtocolOwned) {
+            $integrations.RegistryPrefix = $effectiveScope.Prefix
+        }
         Set-StateIntegrations $State $integrations
+    }
+    if ($clearedStartup -and $startupState -eq 'unmanaged') {
+        $startupState = 'cleared'
     }
     return [pscustomobject]@{
         Startup = $startupState
@@ -1010,7 +1047,7 @@ function Install-OrUpgrade($Locations, $State, [string]$Operation, [string]$Pack
             $changed = $true
         }
         $sync = Sync-IntegrationsForState $Locations $State $RegScope $WantStartup $WantProtocol
-        if ($changed -or $WantStartup -or $WantProtocol -or $sync.Startup -eq 'registered' -or $sync.Protocol -eq 'registered') {
+        if ($changed -or $WantStartup -or $WantProtocol -or $sync.Startup -in @('registered', 'cleared') -or $sync.Protocol -eq 'registered') {
             Write-State $Locations.State $State
         }
         return [pscustomobject]@{ State = $State; Integrations = $sync }

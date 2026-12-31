@@ -18,8 +18,14 @@ function topSurface(state) {
   };
 }
 
+function desktopStyleName(style) {
+  if (style === 'smooth') return uiText('Smooth 分区', 'Smooth 分區', 'Smooth');
+  if (style === 'macos') return uiText('macOS 经典', 'macOS 經典', 'macOS Classic');
+  return uiText('海港融合', '海港融合', 'Harbor Fusion');
+}
+
 function dockReflectionVisible(state) {
-  return state?.desktopStyle !== 'macos' && state?.dock?.reflection !== false;
+  return (state?.desktopStyle || 'fusion') === 'fusion' && state?.dock?.reflection !== false;
 }
 
 function matchesOrganizerQuery(item, query) {

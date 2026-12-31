@@ -8,16 +8,17 @@ pub const APPLY_SAVED_MENUBAR: usize = 199;
 
 fn layouts() -> impl Iterator<Item = (&'static str, &'static str, DesktopLayout)> {
     [
-        ("fusion", "海港融合", "bottom", false),
-        ("macos", "macOS 经典", "bottom", true),
-        ("left", "左侧 Dock", "left", false),
-        ("right", "右侧 Dock", "right", true),
-    ].into_iter().map(|(key, title, edge, menubar)| {
+        ("fusion", "海港融合", "bottom", "fusion"),
+        ("macos", "macOS 经典", "bottom", "macos"),
+        ("smooth", "Smooth 分区", "bottom", "smooth"),
+        ("left", "左侧 Dock", "left", "fusion"),
+        ("right", "右侧 Dock", "right", "macos"),
+    ].into_iter().map(|(key, title, edge, style)| {
         let layout = DesktopLayout {
-            style: if menubar { "macos" } else { "fusion" }.into(),
+            style: style.into(),
             edge: edge.into(),
-            menubar,
-            island: !menubar,
+            menubar: style == "macos",
+            island: style == "fusion",
         };
         (key, title, layout)
     })
@@ -68,8 +69,8 @@ pub fn configure_minimal_shell(state: &mut ShellState) {
     state.minimal_beauty_enabled = true;
     let macos = state.desktop_style == "macos";
     state.menubar_enabled = macos;
-    state.island_enabled = !macos;
-    if !macos {
+    state.island_enabled = state.desktop_style == "fusion";
+    if state.island_enabled {
         state.island_auto_hide = false;
     }
     state.taskbar_enabled = true;
@@ -238,7 +239,7 @@ mod tests {
                 for (label, actual, expected) in [
                     ("dock.running", state["dock"]["running"].as_bool(), true),
                     ("dock.visible", state["dock"]["visible"].as_bool(), true),
-                    ("island.running", state["activityIsland"]["running"].as_bool(), before.desktop_style != "macos"),
+                    ("island.running", state["activityIsland"]["running"].as_bool(), before.desktop_style == "fusion"),
                     ("menuBar.running", state["menuBar"]["running"].as_bool(), before.desktop_style == "macos"),
                     ("taskbar.hidden", state["taskbar"]["systemVisible"].as_bool(), false),
                     ("icons.hidden", state["desktopIcons"]["hidden"].as_bool(), true),

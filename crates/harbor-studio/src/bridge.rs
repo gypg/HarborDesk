@@ -510,14 +510,14 @@ impl StudioBridge {
             .unwrap_or_default();
 
         let shell_state = harbor_app_preferences::shell_state::load_from_env();
-        let alternate = shell_state.alternate_dock_profile();
-        let saved_material = DockAppearanceStore::open_profile(alternate)
+        let profile = shell_state.dock_profile();
+        let saved_material = DockAppearanceStore::open_profile(profile)
             .ok()
             .and_then(|store| store.prefs())
             .map(|p| dock_preset_key(p.0))
             .unwrap_or("liquid");
 
-        let saved_dock_theme = DockThemeStore::open_profile(alternate)
+        let saved_dock_theme = DockThemeStore::open_profile(profile)
             .ok()
             .and_then(|store| store.prefs())
             .map(|p| match p.0 {
@@ -612,8 +612,7 @@ impl StudioBridge {
             }
         };
 
-        let (autostart_effective, autostart_registered, autostart_disabled_by_windows, autostart_mismatch) =
-            read_autostart_status(prefs.autostart);
+        let startup = read_autostart_status();
 
         json!({
             "type": "state",
@@ -637,10 +636,14 @@ impl StudioBridge {
                 "prefDark": palette.dark,
                 "highContrast": palette.high_contrast,
                 "interfaceScale": prefs.interface_scale,
-                "autostart": autostart_effective,
-                "autostartRegistered": autostart_registered,
-                "autostartDisabledByWindows": autostart_disabled_by_windows,
-                "autostartCommandMismatch": autostart_mismatch,
+                "autostart": startup.registered && !startup.disabled,
+                "autostartRequested": prefs.autostart,
+                "autostartKnown": startup.known,
+                "autostartRegistered": startup.registered,
+                "autostartDisabledByWindows": startup.disabled,
+                "autostartCommandMismatch": startup.mismatch,
+                "autostartLegacy": startup.legacy,
+                "startupEntry": std::env::args_os().nth(1).is_some_and(|flag| flag == "--startup"),
                 "balancedMode": prefs.balanced_mode,
                 "desktopScene": shell_state.desktop_scene,
                 "gameMode": prefs.game_mode,
@@ -853,7 +856,7 @@ impl StudioBridge {
                 let icons = if show {
                     crate::desktop_tools::set_desktop_icons_hidden(false).map(|_| ())
                 } else {
-                    crate::desktop_tools::restore_desktop_icons_for_shutdown()
+                    crate::desktop_tools::reset_desktop_icons()
                 };
                 let mut errors = [icons, taskbar.map(|_| ()), wallpaper, preferences.map(|_| ()), widgets.map(|_| ())]
                     .into_iter().filter_map(Result::err).collect::<Vec<_>>();
@@ -944,8 +947,8 @@ impl StudioBridge {
                     Some((preset, cmd_id)) => {
                         let mut err_msg = None;
                         if persist {
-                            let alternate = harbor_app_preferences::shell_state::load_from_env().alternate_dock_profile();
-                            match DockAppearanceStore::open_profile(alternate)
+                            let profile = harbor_app_preferences::shell_state::load_from_env().dock_profile();
+                            match DockAppearanceStore::open_profile(profile)
                                 .and_then(|mut s| s.save(DockAppearancePrefs(preset)))
                             {
                                 Ok(()) => {
@@ -997,26 +1000,24 @@ impl StudioBridge {
                 }
             }
             "previewDockSize" | "setDockSize" => {
-                use harbor_app_preferences::shell_state::{save_dock_size, DockSize};
+                use harbor_app_preferences::shell_state::{save_dock_size, DockSize, DockStyle};
                 let preview = req.action == "previewDockSize";
                 if preview && req.payload["cancel"] == true {
                     post_dock_command(PREVIEW_DOCK_SIZE, 0);
                     return (None, json!({"type":"result","replyTo":id,"ok":true}));
                 }
-                let classic = match req.payload["style"].as_str() {
-                    Some("macos") => true,
-                    Some("fusion") => false,
-                    _ => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"未知的桌面风格"})),
+                let Some(style) = req.payload["style"].as_str().and_then(DockStyle::parse) else {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"未知的桌面风格"}));
                 };
                 let Some(size) = serde_json::from_value::<DockSize>(req.payload["size"].clone()).ok()
-                    .filter(|value| *value == value.constrained(classic)) else {
+                    .filter(|value| *value == value.constrained(style == DockStyle::Classic)) else {
                     return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"Dock 尺寸无效"}));
                 };
                 if preview {
-                    post_dock_command(PREVIEW_DOCK_SIZE, size.preview_code(classic) as isize);
+                    post_dock_command(PREVIEW_DOCK_SIZE, size.preview_code(style) as isize);
                     return (None, json!({"type":"result","replyTo":id,"ok":true}));
                 }
-                let saved = save_dock_size(classic, size);
+                let saved = save_dock_size(style, size);
                 send_dock_command(SYNC_DOCK_SIZE);
                 match saved {
                     Ok(()) => (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()})),
@@ -1036,7 +1037,7 @@ impl StudioBridge {
                 ) else {
                     return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请指定风格、动效及开关状态"}));
                 };
-                if !matches!(kind, "launch" | "attention" | "edge" | "reduced") || !matches!(style, "fusion" | "macos") {
+                if !matches!(kind, "launch" | "attention" | "edge" | "reduced") || !matches!(style, "fusion" | "macos" | "smooth") {
                     return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"未知的风格或动效"}));
                 }
                 let saved = harbor_app_preferences::shell_state::update_in_env(|shell| {
@@ -1125,8 +1126,8 @@ impl StudioBridge {
             }
             "toggleDockReflection" => {
                 let shell = harbor_app_preferences::shell_state::load_from_env();
-                if shell.desktop_style == "macos" {
-                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"macOS 经典不使用图标倒影"}));
+                if shell.desktop_style != "fusion" {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"当前风格不使用图标倒影"}));
                 }
                 let next = !shell.dock_reflection;
                 if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|state| {
@@ -1143,7 +1144,7 @@ impl StudioBridge {
             }
             "setDockWallpaperTint" | "setDockRecycleBin" => {
                 let recycle_bin = req.action == "setDockRecycleBin";
-                let (Some(style @ ("fusion" | "macos")), Some(enabled)) = (
+                let (Some(style @ ("fusion" | "macos" | "smooth")), Some(enabled)) = (
                     req.payload["style"].as_str(), req.payload["enabled"].as_bool()
                 ) else {
                     return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请选择桌面风格和开关状态"}));
@@ -1450,23 +1451,17 @@ impl StudioBridge {
                 }
             }
             "setDesktopStyle" => {
-                let style = req
-                    .payload
-                    .get("style")
-                    .and_then(Value::as_str)
-                    .unwrap_or("fusion");
+                use harbor_app_preferences::shell_state::DockStyle;
+                let Some(style) = req.payload["style"].as_str().and_then(DockStyle::parse) else {
+                    return (None, json!({ "type":"result", "replyTo":id, "ok":false, "error":"不支持的桌面风格" }));
+                };
                 let toast = match style {
-                    "macos" => "已切换为 macOS 经典风格（顶部状态栏 + Dock）",
-                    "fusion" => "已切换为海港融合风格（灵动岛 + Dock）",
-                    _ => {
-                        return (
-                            None,
-                            json!({ "type": "result", "replyTo": id, "ok": false, "error": "不支持的桌面风格" }),
-                        );
-                    }
+                    DockStyle::Classic => "已切换为 macOS 经典风格（顶部状态栏 + Dock）",
+                    DockStyle::Fusion => "已切换为海港融合风格（灵动岛 + Dock）",
+                    DockStyle::Smooth => "已切换为 Smooth 分区，点击时钟查看活动",
                 };
                 if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|state| {
-                    state.set_desktop_style(style == "macos");
+                    state.set_dock_style(style);
                 }) {
                     return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
                 }
@@ -3866,20 +3861,39 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": true, "places": hits }),
                 )
             }
-            "toggleDesktopOrganizer" if crate::is_any_organizer_running() => {
-                let closed = crate::close_all_organizer_widgets();
-                if let Err(error) = closed.and(crate::desktop_tools::restore_organizer_icons()) {
+            "setOrganizerIconPreference" => {
+                let result = req.payload["hideDesktopIcons"].as_bool()
+                    .ok_or_else(|| "请选择收纳时是否隐藏原桌面图标".to_string())
+                    .and_then(|hide| crate::desktop_tools::set_organizer_icon_preference(hide, crate::is_any_organizer_running()));
+                (None, json!({"type":"result", "replyTo":id, "ok":result.is_ok(),
+                    "error":result.err(), "state":self.full_state_json()}))
+            }
+            "closeDesktopOrganizer" | "toggleDesktopOrganizer"
+                if req.action == "closeDesktopOrganizer" || crate::is_any_organizer_running() => {
+                let show = req.action == "closeDesktopOrganizer" && !harbor_app_preferences::trial::active();
+                let result = crate::close_all_organizer_widgets().and_then(|_| {
+                    if show {
+                        let icons = crate::desktop_tools::set_desktop_icons_hidden(false)?;
+                        if !icons.shell_ready || icons.hidden || icons.system_hidden == Some(true) {
+                            return Err("已关闭收纳盒，Windows 尚未确认图标可见，请稍后重试显示".into());
+                        }
+                        Ok(())
+                    } else {
+                        crate::desktop_tools::restore_organizer_icons()
+                    }
+                });
+                if let Err(error) = result {
                     return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error,"state":self.full_state_json()}));
                 }
                 (None, json!({
                     "type": "result", "replyTo": id, "ok": true, "running": false,
-                    "toast": "已关闭桌面收纳盒并恢复原桌面图标", "state": self.full_state_json(),
+                    "toast": if show { "已关闭收纳盒，桌面图标已显示" } else { "已关闭收纳盒" }, "state": self.full_state_json(),
                 }))
             }
             "toggleDesktopOrganizer" | "autoOrganizeDesktop" => {
                 let organize = req.action == "autoOrganizeDesktop";
                 let hide_desktop = req.payload["hideDesktopIcons"].as_bool().unwrap_or_else(|| {
-                    harbor_app_preferences::shell_state::load_from_env().organizer_hide_icons_on_restore
+                    harbor_app_preferences::shell_state::load_from_env().organizer_hide_icons_on_open
                 })
                     && !harbor_app_preferences::trial::active();
                 let current = crate::widget_store::load();
@@ -3896,17 +3910,13 @@ impl StudioBridge {
                 let result = saved.and_then(|saved| {
                     if crate::is_any_organizer_running() {
                         crate::broadcast_glass_widgets_refresh();
+                        return Ok(());
                     } else {
                         let first = saved.organizer_boxes.first().ok_or("无法创建桌面收纳分类")?;
                         crate::quick_setup::open_organizer(&format!("organizer:{}", first.id))?;
                     }
-                    if hide_desktop {
-                        crate::desktop_tools::hide_organizer_icons()?;
-                    } else if !harbor_app_preferences::trial::active() {
-                        harbor_app_preferences::shell_state::update_in_env(|state| {
-                            state.organizer_hide_icons_on_restore = false;
-                        })?;
-                        crate::desktop_tools::restore_organizer_icons()?;
+                    if !harbor_app_preferences::trial::active() {
+                        crate::desktop_tools::set_organizer_icon_preference(hide_desktop, true)?;
                     }
                     Ok(())
                 });
@@ -3928,7 +3938,7 @@ impl StudioBridge {
                     }
                     Err(e) => (
                         None,
-                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "state":self.full_state_json() }),
                     ),
                 }
             }
@@ -4213,7 +4223,14 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": true, "update": upd }),
                 )
             }
-            "downloadAppUpdate" => match crate::updater::start_download() {
+            "selectAppRollback" | "downloadAppRollback" | "downloadAppUpdate" => {
+                let version = req.payload["version"].as_str().unwrap_or_default();
+                let result = match req.action.as_str() {
+                    "selectAppRollback" => crate::updater::select_rollback(version),
+                    "downloadAppRollback" => crate::updater::download_rollback(version),
+                    _ => crate::updater::start_download(),
+                };
+                match result {
                 Ok(upd) => (
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": true, "update": upd }),
@@ -4222,7 +4239,8 @@ impl StudioBridge {
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
                 ),
-            },
+                }
+            }
             "cancelAppUpdateDownload" => {
                 let upd = crate::updater::cancel_download();
                 (
@@ -4233,6 +4251,7 @@ impl StudioBridge {
             "installAppUpdate" => match crate::updater::install_staged_update(
                 req.payload["version"].as_str().unwrap_or_default(),
                 req.payload["target"].as_str().unwrap_or_default(),
+                req.payload["rollback"].as_bool().unwrap_or(false),
             ) {
                 Ok(msg) => (
                     Some(WindowCommand::Close),
@@ -4488,16 +4507,20 @@ fn apply_minimal_beauty() -> Result<(), String> {
         send_dock_command(192); // Show and ensure edge mode; repeated requests are safe.
         let macos = previous.desktop_style == "macos";
         send_dock_command(crate::quick_setup::APPLY_SAVED_LAYOUT);
-        let top_ready = || if macos { is_menubar_running() } else { is_activity_island_running() };
+        let top_ready = || match previous.desktop_style.as_str() {
+            "smooth" => true,
+            "macos" => is_menubar_running(),
+            _ => is_activity_island_running(),
+        };
         for _ in 0..150 {
             if top_ready() && is_dock_visible() { break; }
             std::thread::sleep(Duration::from_millis(20));
         }
         if !top_ready() || !is_dock_visible() {
-            let label = if macos { "macOS 顶栏" } else { "灵动岛" };
-            return Err(format!("Dock 或{label}尚未就绪，已保留系统桌面入口，请重试"));
+            let label = if !is_dock_visible() { "Dock" } else if macos { "macOS 顶栏" } else { "灵动岛" };
+            return Err(format!("{label}尚未就绪，已保留系统桌面入口，请重试"));
         }
-        if !macos {
+        if previous.desktop_style == "fusion" {
             send_island_command(7456);
         }
         crate::quick_setup::open_organizer(&key)?;
@@ -4540,7 +4563,7 @@ impl BridgeRequest {
             "downloadCloudWallpaper" | "downloadOnlineWallpaper" => self.payload["autoApply"] != false,
             "applyMinimalBeauty" | "restoreSystemDesktop" | "setHotCorner" | "setGlobalHotkeysEnabled"
             | "setTaskbarPolicy" | "toggleTaskbarQuick" | "resetTaskbar" | "toggleDesktopIcons"
-            | "setDesktopIconsHidden" | "saveDesktopIconsPrefs" | "applyWallpaperFile"
+            | "setDesktopIconsHidden" | "setOrganizerIconPreference" | "saveDesktopIconsPrefs" | "applyWallpaperFile"
             | "previewWallpaperFile" | "cancelWallpaperPreview" | "pickWallpaperFile"
             | "applyWallpaperScene" | "pickWallpaperStorageDir" => true,
             _ => false,
@@ -4675,8 +4698,8 @@ fn metrics_to_payload(m: &Metrics) -> TelemetryPayload {
 }
 
 fn save_dock_theme(name: &str) -> Result<(), String> {
-    let alternate = harbor_app_preferences::shell_state::load_from_env().alternate_dock_profile();
-    let mut store = DockThemeStore::open_profile(alternate).map_err(|error| error.to_string())?;
+    let profile = harbor_app_preferences::shell_state::load_from_env().dock_profile();
+    let mut store = DockThemeStore::open_profile(profile).map_err(|error| error.to_string())?;
     match name {
         "dark_violet" => store.save(DockThemePrefs(DockThemePreset::DarkViolet)),
         "light_blue" => store.save(DockThemePrefs(DockThemePreset::LightBlue)),
@@ -4737,27 +4760,36 @@ fn dock_startup_store() -> Option<StartupStore> {
     StartupStore::open_in(dir.join("Dock")).ok()
 }
 
-fn read_autostart_status(fallback: bool) -> (bool, bool, bool, bool) {
-    #[cfg(windows)]
-    {
-        use harbor_app_preferences::{
-            registry::WindowsStartup,
-            startup::{command, StartupBackend},
-        };
-        if let Ok(exe) = std::env::current_exe() {
-            if let Ok(expected_cmd) = command(&exe) {
-                if let Ok(obs) = WindowsStartup::production().read() {
-                    return (
-                        obs.effective(&expected_cmd),
-                        obs.registered(&expected_cmd),
-                        obs.disabled_by_windows,
-                        obs.entry.bytes.is_some() && !obs.registered(&expected_cmd),
-                    );
-                }
-            }
-        }
+#[derive(Default)]
+struct StartupStatus {
+    known: bool,
+    registered: bool,
+    disabled: bool,
+    mismatch: bool,
+    legacy: bool,
+}
+
+fn startup_status(exe: &std::path::Path, backend: &dyn harbor_app_preferences::startup::StartupBackend) -> StartupStatus {
+    use harbor_app_preferences::startup::{command, legacy_command, same_command};
+    let (Ok(expected), Ok(observed)) = (command(exe), backend.read()) else {
+        return StartupStatus::default();
+    };
+    let registered = observed.registered(&expected);
+    StartupStatus {
+        known: true,
+        registered,
+        disabled: observed.disabled_by_windows,
+        mismatch: observed.entry.bytes.is_some() && !registered,
+        legacy: registered && legacy_command(exe).is_ok_and(|legacy| same_command(&observed.entry, &legacy)),
     }
-    (fallback, fallback, false, false)
+}
+
+fn read_autostart_status() -> StartupStatus {
+    #[cfg(windows)]
+    if let Ok(exe) = std::env::current_exe() {
+        return startup_status(&exe, &harbor_app_preferences::registry::WindowsStartup::production());
+    }
+    StartupStatus::default()
 }
 
 pub(crate) fn pick_game_program(id: Value) -> Value {
@@ -5177,7 +5209,7 @@ enum CornerEdit {
 
 impl CornerEdit {
     fn parse(payload: &Value) -> Option<Self> {
-        if !matches!(payload["style"].as_str(), Some("fusion" | "macos")) {
+        if !matches!(payload["style"].as_str(), Some("fusion" | "macos" | "smooth")) {
             return None;
         }
         match (payload.get("corner"), payload.get("action"), payload.get("dwellMs")) {
@@ -5262,6 +5294,17 @@ fn launch_allowlisted_panel(flag: &str, extra: Option<&str>) -> Result<(), Strin
 fn dock_window() -> windows_sys::Win32::Foundation::HWND {
     use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
     unsafe { FindWindowW(windows_sys::core::w!("HarborDesk.IndependentDock.Interactive"), std::ptr::null()) }
+}
+
+#[cfg(windows)]
+pub const REANCHOR_DOCK: u32 = windows_sys::Win32::UI::WindowsAndMessaging::WM_APP + 351;
+
+#[cfg(windows)]
+pub(crate) fn reanchor_dock() {
+    let dock = dock_window();
+    if dock != 0 {
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(dock, REANCHOR_DOCK, 0, 0); }
+    }
 }
 
 #[cfg(windows)]
@@ -5893,6 +5936,16 @@ mod tests {
         .unwrap();
         assert_eq!(qa_key.owned().unwrap(), expected_cmd);
         assert!(PrefStore::open_in(&root).unwrap().preferences().autostart);
+        let status = startup_status(&exe, &qa_key.backend());
+        assert!(status.registered && status.known && !status.legacy);
+        assert!(startup_status(&exe.with_file_name("Other.exe"), &qa_key.backend()).mismatch);
+        use harbor_app_preferences::startup::prepare_legacy_startup;
+        assert!(!prepare_legacy_startup(&exe.with_file_name("Other.exe"), &mut qa_key.backend()).unwrap());
+        assert!(prepare_legacy_startup(&exe, &mut qa_key.backend()).unwrap());
+        assert!(startup_status(&exe, &qa_key.backend()).legacy);
+        assert!(!prepare_legacy_startup(&exe, &mut qa_key.backend()).unwrap());
+        apply_preferences_patch_with_backend(&root, &exe, &json!({"autostart":true}), || Box::new(qa_key.backend())).unwrap();
+        assert_eq!(qa_key.owned().unwrap(), expected_cmd);
 
         apply_preferences_patch_with_backend(
             &root,

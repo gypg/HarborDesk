@@ -49,7 +49,27 @@ impl NativeShell {
             _thread: PhantomData,
         })
     }
+    pub fn show_desktop_icons(expected_view: u64, deadline: std::time::Instant) -> Result<bool, ViewError> {
+        let shell = Self::connect().map_err(ViewError::Unavailable)?;
+        let (folder, before) = shell.resolve_view(Some(expected_view)).map_err(ViewError::Unavailable)?;
+        if !before.hidden() {
+            return Ok(false);
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err(ViewError::NotRestored("Explorer 桌面视图响应超时".into()));
+        }
+        unsafe { folder.SetCurrentFolderFlags(NO_ICONS, 0) }
+            .map_err(|error| ViewError::NotRestored(format!("无法清除 Explorer 的图标隐藏标记：{error}")))?;
+        let (_, after) = shell.resolve_view(Some(expected_view)).map_err(ViewError::NotRestored)?;
+        if after.target != before.target || after.flags != (before.flags & !NO_ICONS) {
+            return Err(ViewError::NotRestored("Explorer 未确认桌面图标已恢复".into()));
+        }
+        Ok(true)
+    }
     fn resolve(&self) -> Result<(IFolderView2, Snapshot), String> {
+        self.resolve_view(None)
+    }
+    fn resolve_view(&self, expected_view: Option<u64>) -> Result<(IFolderView2, Snapshot), String> {
         unsafe {
             let shell = GetShellWindow();
             if shell == 0 || IsWindow(shell) == 0 {
@@ -88,9 +108,10 @@ impl NativeShell {
             let view = browser.QueryActiveShellView().map_err(|e| e.to_string())?;
             let hwnd = view.GetWindow().map_err(|e| e.to_string())?.0 as isize;
             let mut view_pid = 0;
-            if hwnd == 0
-                || GetWindowThreadProcessId(hwnd, &mut view_pid) != thread
-                || view_pid != pid
+            let view_thread = GetWindowThreadProcessId(hwnd, &mut view_pid);
+            if hwnd == 0 || view_thread == 0 || view_pid != pid
+                || expected_view.map_or(view_thread != thread, |expected| expected != hwnd as u64)
+                || desktop_name(view_thread)? != desktop
             {
                 return Err("桌面视图身份不匹配".into());
             }
@@ -125,6 +146,11 @@ impl NativeShell {
         }
     }
 }
+pub enum ViewError {
+    Unavailable(String),
+    NotRestored(String),
+}
+
 impl Drop for NativeShell {
     fn drop(&mut self) {
         unsafe { CoUninitialize() };

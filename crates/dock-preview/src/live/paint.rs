@@ -1,3 +1,4 @@
+mod smooth;
 use super::{bitmap, Back};
 use crate::{
     chrome::{Chrome, View, BUTTONS},
@@ -630,7 +631,10 @@ impl Painter {
             let pb = p.plate & 0xff;
             (pr + pg + pb) / 3 > 160
         });
-        if v.edge {
+        if c.scene.smooth.is_some() {
+            self.ctx.Clear(Some(&color(0x152134, if v.edge { 0. } else { 1. })));
+            self.smooth_plates(&c, is_light);
+        } else if v.edge {
             // True per-pixel alpha transparent canvas: GPU anti-aliased glass pill, zero jagged edges
             self.ctx.Clear(Some(&D2D1_COLOR_F {
                 r: 0.0,
@@ -946,6 +950,9 @@ impl Painter {
             c.palette.map_or(fallback, field)
         };
         let to_rect = |r: [f32; 4]| rect(r[0], r[1], r[2], r[3]);
+        if c.scene.smooth.is_some() {
+            self.smooth_controls(v, &c)?;
+        }
         if !v.edge {
             let badge = to_rect(v.dip_rect(20., 16., 169., 41.));
             self.rounded(badge, 10., themed(0x274454, |p| p.button), 1.);

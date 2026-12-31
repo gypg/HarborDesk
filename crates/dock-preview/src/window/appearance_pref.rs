@@ -11,7 +11,7 @@ const SAVE_LABEL: &str = "将当前材质用于下次启动";
 const CLEAR_LABEL: &str = "清除启动材质";
 
 enum Source {
-    Profile(bool),
+    Profile(harbor_app_preferences::shell_state::DockProfile),
     #[cfg(test)]
     Isolated(std::path::PathBuf),
 }
@@ -64,8 +64,8 @@ impl State {
     }
 }
 
-pub(super) fn open(alternate: bool) -> State {
-    State::from_source(Source::Profile(alternate))
+pub(super) fn open(profile: harbor_app_preferences::shell_state::DockProfile) -> State {
+    State::from_source(Source::Profile(profile))
 }
 
 pub(super) fn refresh(state: &mut State) {

@@ -15,6 +15,7 @@ pub(crate) use install::signal_ready;
 #[cfg(windows)]
 pub mod island;
 mod portable;
+mod rollback;
 mod segments;
 #[cfg(all(windows, target_env = "msvc"))]
 pub(crate) use install::check_running_version;
@@ -212,6 +213,7 @@ struct UpdaterRuntime {
     checked_at: String,
     latest: Option<ReleaseInfo>,
     update_available: bool,
+    rollback: bool,
     downloaded_bytes: u64,
     total_bytes: u64,
     percent: u8,
@@ -234,6 +236,7 @@ impl Default for UpdaterRuntime {
             checked_at: String::new(),
             latest: None,
             update_available: false,
+            rollback: false,
             downloaded_bytes: 0,
             total_bytes: 0,
             percent: 0,
@@ -289,6 +292,7 @@ impl UpdaterRuntime {
     }
 
     fn record_release(&mut self, mut latest: Option<ReleaseInfo>) {
+        self.rollback = false;
         let same_package = latest.as_mut().zip(self.latest.as_ref())
             .is_some_and(|(incoming, known)| incoming.reuse_same_package(known));
         if !same_package {
@@ -313,15 +317,24 @@ impl UpdaterRuntime {
     }
 
     fn ready_package(&self) -> Option<&StagedPackage> {
-        self.newer_release()?;
-        self.staged.as_ref().filter(|package| self.status == "ready" && package.required_files_present())
+        let selected = self.selected_release()?;
+        let package = self.staged.as_ref().filter(|package| self.status == "ready" && package.required_files_present())?;
+        if self.rollback {
+            let pinned = selected.official_checksums.as_ref()?;
+            if package.package_sha256 != pinned.package
+                || pinned.executable.as_ref() != Some(&package.executable_sha256)
+            {
+                return None;
+            }
+        }
+        Some(package)
     }
 
     fn confirm_install(&self, version: &str, target: &str, actual: &str) -> Result<&StagedPackage, String> {
         if target.is_empty() || target != actual {
             return Err("更新目标与运行中的程序不一致，请重新确认路径".into());
         }
-        if self.newer_release().is_none_or(|release| release.version != version) {
+        if self.selected_release().is_none_or(|release| release.version != version) {
             return Err("更新版本已变化，请重新检查更新".into());
         }
         self.ready_package().ok_or_else(|| "更新包尚未就绪，请重新下载".into())
@@ -509,7 +522,7 @@ pub fn state_json() -> Value {
         .latest
         .as_ref()
         .is_some_and(|r| !ui.skipped_version.is_empty() && ui.skipped_version == r.version);
-    let should_auto_prompt = !startup_managed && st.update_available && !missing
+    let should_auto_prompt = !startup_managed && !st.rollback && st.update_available && !missing
         && matches!(st.status.as_str(), "available" | "ready")
         && !skipped
         && ui.last_prompt_day != today;
@@ -521,6 +534,8 @@ pub fn state_json() -> Value {
         "status": if missing { "error" } else { &st.status },
         "checkedAt": st.checked_at,
         "updateAvailable": st.update_available,
+        "rollback": st.rollback,
+        "rollbackVersions": if harbor_app_preferences::trial::active() { Vec::new() } else { rollback::options(cur) },
         "latest": st.latest,
         "canResolvePackage": st.newer_release().is_some_and(ReleaseInfo::can_resolve_package),
         "downloadedBytes": st.downloaded_bytes,
@@ -1279,6 +1294,9 @@ fn check_with(
             drop(st);
             return state_json();
         }
+        if st.rollback {
+            st.record_release(None);
+        }
         st.status = "checking".to_string();
         st.current_version = current.clone();
         st.error.clear();
@@ -1334,8 +1352,28 @@ pub fn start_download() -> Result<Value, String> {
     download_with(None, perform_download_and_stage)
 }
 
+pub fn select_rollback(version: &str) -> Result<Value, String> {
+    harbor_app_preferences::trial::require_daily()?;
+    runtime().lock().unwrap_or_else(|error| error.into_inner()).select_rollback(version)?;
+    wake_island(false);
+    Ok(state_json())
+}
+
+pub fn download_rollback(version: &str) -> Result<Value, String> {
+    harbor_app_preferences::trial::require_daily()?;
+    transfer_selection(Some(version), true, perform_download_and_stage)
+}
+
 fn download_with(
     expected_version: Option<&str>,
+    transfer: impl FnOnce(&mut ReleaseInfo, &Arc<AtomicBool>) -> Result<StagedPackage, String> + Send + 'static,
+) -> Result<Value, String> {
+    transfer_selection(expected_version, false, transfer)
+}
+
+fn transfer_selection(
+    expected_version: Option<&str>,
+    rollback: bool,
     transfer: impl FnOnce(&mut ReleaseInfo, &Arc<AtomicBool>) -> Result<StagedPackage, String> + Send + 'static,
 ) -> Result<Value, String> {
     let (mut release, cancel) = {
@@ -1347,12 +1385,15 @@ fn download_with(
         if st.probe.running {
             return Err("更新线路正在测速，请稍后下载".into());
         }
-        let Some(rel) = st.newer_release().cloned() else {
+        if rollback != st.rollback {
+            return Err("版本选择已变化，请重新确认升级或回退".into());
+        }
+        let Some(rel) = st.selected_release().cloned() else {
             return Err("没有比当前程序更新的版本，请重新检查更新".into());
         };
-        if expected_version.is_some_and(|version| rel.version != version
-            || !matches!(st.status.as_str(), "available" | "error"))
-        {
+        let downloadable = matches!(st.status.as_str(), "available" | "error")
+            || (st.status == "ready" && st.ready_package().is_none());
+        if expected_version.is_some_and(|version| rel.version != version || !downloadable) {
             return Err("更新状态已变化，请查看当前版本".into());
         }
         if !rel.has_download() && !rel.can_resolve_package() {
@@ -1422,10 +1463,16 @@ pub fn cancel_download() -> Value {
 }
 
 /// Launches the detached self-replacement script and returns Ok so the caller can exit cleanly.
-pub fn install_staged_update(version: &str, target: &str) -> Result<String, String> {
+pub fn install_staged_update(version: &str, target: &str, rollback: bool) -> Result<String, String> {
+    if rollback {
+        harbor_app_preferences::trial::require_daily()?;
+    }
     let build = crate::build_info();
     let package = {
         let mut state = runtime().lock().unwrap_or_else(|error| error.into_inner());
+        if state.rollback != rollback {
+            return Err("版本选择已变化，请重新确认升级或回退".into());
+        }
         let package = state.confirm_install(version, target, &build.executable_path)?.clone();
         state.status = "installing".into();
         package
@@ -1439,7 +1486,8 @@ pub fn install_staged_update(version: &str, target: &str) -> Result<String, Stri
         wake_island(false);
         return Err(error);
     }
-    Ok(format!("正在安装 HarborDock v{version} 并自动重启…"))
+    let action = if rollback { "回退至" } else { "安装" };
+    Ok(format!("正在{action} HarborDock v{version} 并自动重启…"))
 }
 
 fn updates_dir() -> Result<PathBuf, String> {
@@ -1857,7 +1905,7 @@ fn perform_download_and_stage(
         }
         let url = asset.sha256_url.as_deref().ok_or("发布页缺少 SHA-256 校验清单")?;
         let sources = build_checksum_candidates(url, &state);
-        let pinned = asset.official_checksums.as_ref().filter(|sums| sums.delta.is_some());
+        let pinned = asset.official_checksums.as_ref();
         download_from_candidates(asset, cancel, automatic, candidates, sources, pinned.cloned().or_else(|| recovered.clone()), managed)
     })
 }
@@ -4884,6 +4932,63 @@ mod tests {
 
         let _ = fs::remove_dir_all(&tmp_dir);
         let _ = server.join();
+    }
+
+    #[test]
+    fn rollback_allows_redownload_when_ready_package_disappears() {
+        let mut initial = UpdaterRuntime {
+            current_version: "1.0.9".into(),
+            ..Default::default()
+        };
+        initial.select_rollback("1.0.7").unwrap();
+        let pinned = initial
+            .selected_release()
+            .unwrap()
+            .official_checksums
+            .clone()
+            .unwrap();
+        initial.status = "ready".into();
+        initial.staged = None;
+        let previous = {
+            let mut guard = runtime().lock().unwrap_or_else(|error| error.into_inner());
+            std::mem::replace(&mut *guard, initial)
+        };
+        let result = (|| {
+            let snapshot = state_json();
+            assert_eq!(snapshot["status"], "error");
+            assert_eq!(snapshot["readyToInstall"], false);
+            let package = StagedPackage {
+                executable: std::env::current_exe().unwrap(),
+                archive: None,
+                managed: false,
+                package_sha256: pinned.package,
+                executable_sha256: pinned.executable.unwrap(),
+            };
+            let (done_tx, done_rx) = std::sync::mpsc::channel();
+            transfer_selection(Some("1.0.7"), true, move |_, _| {
+                let _ = done_tx.send(());
+                Ok(package)
+            })
+            .unwrap();
+            done_rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+            let deadline = Instant::now() + std::time::Duration::from_secs(10);
+            loop {
+                let ready = {
+                    let guard = runtime().lock().unwrap_or_else(|error| error.into_inner());
+                    guard.cancel_flag.is_none() && guard.status == "ready"
+                };
+                if ready {
+                    break;
+                }
+                assert!(Instant::now() < deadline, "rollback redownload did not finish");
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            assert_eq!(state_json()["status"], "ready");
+            assert_eq!(state_json()["readyToInstall"], true);
+            assert!(transfer_selection(Some("1.0.7"), true, |_, _| Err("should not run".into())).is_err());
+        })();
+        *runtime().lock().unwrap_or_else(|error| error.into_inner()) = previous;
+        result
     }
 
     #[cfg(windows)]

@@ -166,7 +166,7 @@ fn parse_edge_dock_args(rest: &[OsString]) -> Result<(Edge, Option<Mode>), Strin
 fn is_dock_host_args(args: &[OsString]) -> bool {
     match args {
         [] => true,
-        [a] if a == "--windowed" || a == "--edge-dock" => true,
+        [a] if a == "--windowed" || a == "--edge-dock" || a == "--startup" => true,
         [a, rest @ ..] if a == "--edge-dock" => parse_edge_dock_args(rest).is_ok(),
         _ => false,
     }
@@ -277,7 +277,19 @@ fn run(args: &[OsString]) -> Result<(), String> {
             parse_edge_dock_args(rest)?;
         }
     }
+    let login = matches!(args, [flag] if flag == "--startup");
+    if login || args.is_empty() {
+        harbor_app_preferences::runtime_log::info("desktop-session", format!("收到启动请求：登录入口={login} 版本={VERSION}"));
+    }
+    if login {
+        trial::require_daily()?;
+        if verified_dock_window()? != 0 {
+            return Ok(());
+        }
+        harbor_studio::desktop_tools::session::wait_at_login();
+    }
     match args {
+        [flag] if flag == "--startup" && verified_dock_window()? != 0 => return Ok(()),
         [] if forward_to_running_dock(191)? => return Ok(()),
         [a] if a == "--edge-dock" && forward_to_running_dock(192)? => return Ok(()),
         [flag] if flag == "--windowed" => { verified_dock_window()?; }
@@ -305,13 +317,18 @@ fn run(args: &[OsString]) -> Result<(), String> {
         }
     }
     let _reminder_background = if is_dock_host {
-        Some(reminders::background()?)
+        reminders::background().inspect_err(|error| {
+            harbor_app_preferences::runtime_log::warn("reminders", error);
+        }).ok()
     } else { None };
     if let Some(result)=widget_monitor::entry(args){return result;}
     let _browser_sessions = if is_dock_host {
-        browser::start_service()?
+        browser::start_service().unwrap_or_else(|error| {
+            harbor_app_preferences::runtime_log::warn("browser-sessions", error);
+            None
+        })
     } else { None };
-    match args {
+    match if login { &[][..] } else { args } {
         [a, rest @ ..] if a == "--account" => {
             harbor_account_panel::run(rest).map_err(|e| e.to_string())
         }
@@ -935,6 +952,8 @@ mod entry_tests {
 
         assert!(is_dock_host_args(&os(&[])));
         assert!(is_dock_host_args(&os(&["--windowed"])));
+        assert!(is_dock_host_args(&os(&["--startup"])));
+        assert!(!is_dock_host_args(&os(&["--startup", "extra"])));
         assert!(is_dock_host_args(&os(&["--edge-dock"])));
         assert!(is_dock_host_args(&os(&["--edge-dock", "--edge", "top", "--mode", "liquid"])));
         assert!(!is_dock_host_args(&os(&["--edge-dock", "--edge", "bogus"])));

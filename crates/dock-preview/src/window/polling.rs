@@ -17,7 +17,12 @@ pub(super) fn covered() -> bool {
 }
 
 unsafe fn schedule(dock: HWND, mode: Mode) {
-    with(|ui| ui.polling = mode);
+    with(|ui| {
+        ui.polling = mode;
+        if mode != Mode::Idle {
+            ui.smooth_feed = None;
+        }
+    });
     KillTimer(dock, RUNNING_POLL_TIMER);
     KillTimer(dock, EDGE_SUMMON_TIMER);
     match mode {

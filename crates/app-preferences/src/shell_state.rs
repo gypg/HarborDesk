@@ -227,6 +227,63 @@ pub fn normalize_update_mirror_url(raw: &str) -> Result<String, String> {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum DockStyle {
+    #[default]
+    Fusion,
+    Classic,
+    Smooth,
+}
+
+impl DockStyle {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "fusion" => Some(Self::Fusion),
+            "macos" => Some(Self::Classic),
+            "smooth" => Some(Self::Smooth),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fusion => "fusion",
+            Self::Classic => "macos",
+            Self::Smooth => "smooth",
+        }
+    }
+}
+
+impl From<bool> for DockStyle {
+    fn from(classic: bool) -> Self {
+        if classic { Self::Classic } else { Self::Fusion }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DockProfile {
+    Original,
+    Alternate,
+    Smooth,
+}
+
+impl DockProfile {
+    pub fn directory(self, root: PathBuf) -> PathBuf {
+        match self {
+            Self::Original => root,
+            Self::Alternate => root.join("Alternate"),
+            Self::Smooth => root.join("Smooth"),
+        }
+    }
+}
+
+impl From<bool> for DockProfile {
+    fn from(alternate: bool) -> Self {
+        if alternate { Self::Alternate } else { Self::Original }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DockSize {
@@ -258,14 +315,15 @@ impl DockSize {
         }
     }
 
-    pub fn preview_code(self, classic: bool) -> usize {
-        u32::from_le_bytes([self.scale, self.length, self.thickness, u8::from(classic)]) as usize
+    pub fn preview_code(self, style: impl Into<DockStyle>) -> usize {
+        u32::from_le_bytes([self.scale, self.length, self.thickness, style.into() as u8]) as usize
     }
 
-    pub fn from_preview(code: usize, classic: bool) -> Option<Self> {
+    pub fn from_preview(code: usize, expected: impl Into<DockStyle>) -> Option<Self> {
+        let expected = expected.into();
         let [scale, length, thickness, style] = u32::try_from(code).ok()?.to_le_bytes();
         let size = Self { scale, length, thickness };
-        (style == u8::from(classic) && size == size.constrained(classic)).then_some(size)
+        (style == expected as u8 && size == size.constrained(expected == DockStyle::Classic)).then_some(size)
     }
 }
 
@@ -388,9 +446,13 @@ pub struct ShellState {
     #[serde(deserialize_with = "optional_setting")]
     pub classic_recycle_bin: bool,
     #[serde(deserialize_with = "optional_setting")]
+    pub smooth_recycle_bin: bool,
+    #[serde(deserialize_with = "optional_setting")]
     pub fusion_corners: HotCorners,
     #[serde(deserialize_with = "optional_setting")]
     pub classic_corners: HotCorners,
+    #[serde(deserialize_with = "optional_setting")]
+    pub smooth_corners: HotCorners,
     pub dock_edge: String,
     pub dock_reflection: bool,
     #[serde(deserialize_with = "optional_setting")]
@@ -400,13 +462,19 @@ pub struct ShellState {
     #[serde(deserialize_with = "optional_setting")]
     pub classic_wallpaper_tint: bool,
     #[serde(deserialize_with = "optional_setting")]
+    pub smooth_wallpaper_tint: bool,
+    #[serde(deserialize_with = "optional_setting")]
     pub fusion_dock_size: DockSize,
     #[serde(deserialize_with = "optional_setting")]
     pub classic_dock_size: DockSize,
     #[serde(deserialize_with = "optional_setting")]
+    pub smooth_dock_size: DockSize,
+    #[serde(deserialize_with = "optional_setting")]
     pub fusion_motion: DockMotion,
     #[serde(deserialize_with = "optional_setting")]
     pub classic_motion: DockMotion,
+    #[serde(deserialize_with = "optional_setting")]
+    pub smooth_motion: DockMotion,
     pub island_enabled: bool,
     pub island_topmost: bool,
     pub island_auto_hide: bool,
@@ -434,6 +502,7 @@ pub struct ShellState {
     pub owned_desktop_icons_system_hidden: Option<bool>,
     pub desktop_icons_hide_source: IconHideSource,
     pub desktop_icons_manual_hidden: bool,
+    pub organizer_hide_icons_on_open: bool,
     pub organizer_hide_icons_on_restore: bool,
     pub static_wallpaper_path: String,
     pub live_wallpaper_path: String,
@@ -479,17 +548,22 @@ impl Default for ShellState {
             dock_recent_apps: true,
             fusion_recycle_bin: false,
             classic_recycle_bin: true,
+            smooth_recycle_bin: false,
             fusion_corners: HotCorners::default(),
             classic_corners: HotCorners::default(),
+            smooth_corners: HotCorners::default(),
             dock_edge: "bottom".to_string(),
             dock_reflection: true,
             dock_original_macos: None,
             fusion_wallpaper_tint: false,
             classic_wallpaper_tint: false,
+            smooth_wallpaper_tint: false,
             fusion_dock_size: DockSize::default(),
             classic_dock_size: DockSize::default(),
+            smooth_dock_size: DockSize::default(),
             fusion_motion: DockMotion::default(),
             classic_motion: DockMotion::default(),
+            smooth_motion: DockMotion::default(),
             island_enabled: true,
             island_topmost: false,
             island_auto_hide: true,
@@ -516,6 +590,7 @@ impl Default for ShellState {
             owned_desktop_icons_system_hidden: None,
             desktop_icons_hide_source: IconHideSource::Manual,
             desktop_icons_manual_hidden: false,
+            organizer_hide_icons_on_open: true,
             organizer_hide_icons_on_restore: true,
             static_wallpaper_path: String::new(),
             live_wallpaper_path: String::new(),
@@ -536,11 +611,23 @@ impl ShellState {
             .is_some_and(|original| original != (self.desktop_style == "macos"))
     }
 
-    pub fn dock_recycle_bin(&self) -> bool {
-        if self.desktop_style == "macos" {
-            self.classic_recycle_bin
+    pub fn dock_style(&self) -> DockStyle {
+        DockStyle::parse(&self.desktop_style).unwrap_or_default()
+    }
+
+    pub fn dock_profile(&self) -> DockProfile {
+        if self.dock_style() == DockStyle::Smooth {
+            DockProfile::Smooth
         } else {
-            self.fusion_recycle_bin
+            self.alternate_dock_profile().into()
+        }
+    }
+
+    pub fn dock_recycle_bin(&self) -> bool {
+        match self.dock_style() {
+            DockStyle::Classic => self.classic_recycle_bin,
+            DockStyle::Smooth => self.smooth_recycle_bin,
+            DockStyle::Fusion => self.fusion_recycle_bin,
         }
     }
 
@@ -549,16 +636,17 @@ impl ShellState {
             match style {
                 "fusion" => self.fusion_recycle_bin = enabled,
                 "macos" => self.classic_recycle_bin = enabled,
+                "smooth" => self.smooth_recycle_bin = enabled,
                 _ => {}
             }
         }
     }
 
     pub fn dock_wallpaper_tint(&self) -> bool {
-        if self.desktop_style == "macos" {
-            self.classic_wallpaper_tint
-        } else {
-            self.fusion_wallpaper_tint
+        match self.dock_style() {
+            DockStyle::Classic => self.classic_wallpaper_tint,
+            DockStyle::Smooth => self.smooth_wallpaper_tint,
+            DockStyle::Fusion => self.fusion_wallpaper_tint,
         }
     }
 
@@ -567,56 +655,61 @@ impl ShellState {
             match style {
                 "macos" => self.classic_wallpaper_tint = enabled,
                 "fusion" => self.fusion_wallpaper_tint = enabled,
+                "smooth" => self.smooth_wallpaper_tint = enabled,
                 _ => {}
             }
         }
     }
 
     pub fn dock_size(&self) -> DockSize {
-        if self.desktop_style == "macos" {
-            self.classic_dock_size
-        } else {
-            self.fusion_dock_size
+        match self.dock_style() {
+            DockStyle::Classic => self.classic_dock_size,
+            DockStyle::Smooth => self.smooth_dock_size,
+            DockStyle::Fusion => self.fusion_dock_size,
         }
     }
 
     pub fn dock_motion(&self) -> DockMotion {
-        if self.desktop_style == "macos" {
-            self.classic_motion
-        } else {
-            self.fusion_motion
+        match self.dock_style() {
+            DockStyle::Classic => self.classic_motion,
+            DockStyle::Smooth => self.smooth_motion,
+            DockStyle::Fusion => self.fusion_motion,
         }
     }
 
     pub fn hot_corners(&self) -> HotCorners {
-        if self.desktop_style == "macos" {
-            self.classic_corners
-        } else {
-            self.fusion_corners
+        match self.dock_style() {
+            DockStyle::Classic => self.classic_corners,
+            DockStyle::Smooth => self.smooth_corners,
+            DockStyle::Fusion => self.fusion_corners,
         }
     }
 
     pub fn update_hot_corners(&mut self) -> &mut HotCorners {
-        if self.desktop_style == "macos" {
-            &mut self.classic_corners
-        } else {
-            &mut self.fusion_corners
+        match self.dock_style() {
+            DockStyle::Classic => &mut self.classic_corners,
+            DockStyle::Smooth => &mut self.smooth_corners,
+            DockStyle::Fusion => &mut self.fusion_corners,
         }
     }
 
     pub fn update_dock_motion(&mut self) -> &mut DockMotion {
-        if self.desktop_style == "macos" {
-            &mut self.classic_motion
-        } else {
-            &mut self.fusion_motion
+        match self.dock_style() {
+            DockStyle::Classic => &mut self.classic_motion,
+            DockStyle::Smooth => &mut self.smooth_motion,
+            DockStyle::Fusion => &mut self.fusion_motion,
         }
     }
 
     pub fn set_desktop_style(&mut self, macos: bool) {
+        self.set_dock_style(macos.into());
+    }
+
+    pub fn set_dock_style(&mut self, style: DockStyle) {
         self.dock_original_macos.get_or_insert(self.desktop_style == "macos");
-        self.desktop_style = if macos { "macos" } else { "fusion" }.into();
-        self.menubar_enabled = macos;
-        self.island_enabled = !macos;
+        self.desktop_style = style.name().into();
+        self.menubar_enabled = style == DockStyle::Classic;
+        self.island_enabled = style == DockStyle::Fusion;
     }
 
     pub fn desktop_layout(&self) -> DesktopLayout {
@@ -639,6 +732,7 @@ impl ShellState {
     pub fn sanitized(mut self) -> Self {
         self.fusion_corners.normalize();
         self.classic_corners.normalize();
+        self.smooth_corners.normalize();
         self.menubar_layout.normalize();
         if let Some(layout) = &mut self.menubar_before_edit {
             layout.normalize();
@@ -693,13 +787,12 @@ impl ShellState {
             }
         }
         self.update_mirrors = clean_mirrors;
-        let normalized_style = match self.desktop_style.trim().to_ascii_lowercase().as_str() {
-            "macos" => "macos",
-            _ => "fusion",
-        };
+        let normalized_style = DockStyle::parse(&self.desktop_style.trim().to_ascii_lowercase())
+            .unwrap_or_default().name();
         self.desktop_style = normalized_style.to_string();
         self.fusion_dock_size = self.fusion_dock_size.constrained(false);
         self.classic_dock_size = self.classic_dock_size.constrained(true);
+        self.smooth_dock_size = self.smooth_dock_size.constrained(false);
         self.dock_original_macos.get_or_insert(normalized_style == "macos");
         let normalized_edge = match self.dock_edge.trim().to_ascii_lowercase().as_str() {
             "top" => "top",
@@ -709,7 +802,7 @@ impl ShellState {
         };
         self.dock_edge = normalized_edge.to_string();
         self.layout_before_presets = self.layout_before_presets.filter(|layout| {
-            matches!(layout.style.as_str(), "macos" | "fusion")
+            DockStyle::parse(&layout.style).is_some()
                 && matches!(layout.edge.as_str(), "bottom" | "top" | "left" | "right")
         });
         if !INTERFACE_SCALES.contains(&self.island_scale_percent) {
@@ -886,23 +979,23 @@ pub fn update_in_env(mutate: impl FnOnce(&mut ShellState)) -> Result<ShellState,
     update_in(&root, mutate)
 }
 
-pub fn save_dock_size(classic: bool, size: DockSize) -> Result<(), String> {
-    if size != size.constrained(classic) {
+pub fn save_dock_size(style: DockStyle, size: DockSize) -> Result<(), String> {
+    if size != size.constrained(style == DockStyle::Classic) {
         return Err("Dock 尺寸超出可调范围".into());
     }
     let root = local_app_data_from_env().ok_or("LOCALAPPDATA 未设置")?;
     let _guard = STATE_IO_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let mut current = load_in(&root);
-    if (current.desktop_style == "macos") != classic {
+    if current.dock_style() != style {
         return Err("桌面风格已切换，请重新调整尺寸".into());
     }
     if current.dock_size() == size {
         return Ok(());
     }
-    if classic {
-        current.classic_dock_size = size;
-    } else {
-        current.fusion_dock_size = size;
+    match style {
+        DockStyle::Classic => current.classic_dock_size = size,
+        DockStyle::Smooth => current.smooth_dock_size = size,
+        DockStyle::Fusion => current.fusion_dock_size = size,
     }
     save_in_locked(&root, &current)
 }
@@ -947,6 +1040,30 @@ fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn smooth_is_independent_from_both_existing_profiles_and_preview_messages() {
+        let mut state: ShellState = serde_json::from_str(r#"{"desktopStyle":"macos"}"#).unwrap();
+        state.set_dock_style(DockStyle::Smooth);
+        assert!(!state.menubar_enabled && !state.island_enabled);
+        state.smooth_dock_size.scale = 90;
+        state.set_dock_wallpaper_tint("smooth", true);
+        state.set_dock_recycle_bin("smooth", true);
+        state.update_dock_motion().reduced = true;
+        let mut saved = serde_json::from_str::<ShellState>(&serde_json::to_string(&state).unwrap()).unwrap().sanitized();
+        assert_eq!(saved.dock_profile(), DockProfile::Smooth);
+        assert!(saved.dock_wallpaper_tint() && saved.dock_recycle_bin() && saved.dock_motion().reduced);
+        assert_eq!(saved.dock_size().scale, 90);
+        let preview = saved.dock_size().preview_code(saved.dock_style());
+        assert_eq!(DockSize::from_preview(preview, DockStyle::Smooth), Some(saved.dock_size()));
+        for (style, profile) in [(DockStyle::Classic, DockProfile::Original), (DockStyle::Fusion, DockProfile::Alternate)] {
+            saved.set_dock_style(style);
+            assert_eq!(saved.dock_profile(), profile);
+            assert!(!saved.dock_wallpaper_tint());
+            assert_eq!(saved.dock_size(), DockSize::default());
+            assert_eq!(DockSize::from_preview(preview, style), None);
+        }
+    }
 
     #[test]
     fn dock_size_preserves_old_profiles_and_validates_style_and_ranges() {
@@ -1321,6 +1438,18 @@ mod tests {
         assert!(clean.update_mirrors[0].builtin);
         assert_eq!(clean.update_mirrors[1].url, "https://custom.mirror.example/gh/");
         assert!(!clean.update_mirrors[1].builtin);
+    }
+
+    #[test]
+    fn legacy_reset_does_not_disable_explicit_organizer_open() {
+        let legacy = r#"{"organizerHideIconsOnRestore":false,"desktopIconsManualHidden":false}"#;
+        let mut state: ShellState = serde_json::from_str(legacy).unwrap();
+        assert!(state.organizer_hide_icons_on_open);
+        assert!(!state.organizer_hide_icons_on_restore);
+        state.organizer_hide_icons_on_open = false;
+        let saved: ShellState = serde_json::from_value(serde_json::to_value(state).unwrap()).unwrap();
+        assert!(!saved.organizer_hide_icons_on_open);
+        assert!(!saved.organizer_hide_icons_on_restore);
     }
 
     #[test]

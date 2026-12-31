@@ -166,7 +166,7 @@ pub(super) unsafe fn reload(dock: HWND) {
     let shell = shell_state::load_from_env();
     let notify = with(|ui| {
         let old_scale = ui.dock_size.scale;
-        if ui.macos_style == (shell.desktop_style == "macos") {
+        if ui.scene.style() == shell.dock_style() {
             ui.dock_size = shell.dock_size();
         }
         ui.action_log.is_none() && old_scale != ui.dock_size.scale
@@ -188,7 +188,7 @@ pub(super) unsafe fn preview(dock: HWND, code: usize) {
         if ui.edge.is_none() || ui.pressed.is_some() || ui.sizing.dragging() {
             return None;
         }
-        let size = DockSize::from_preview(code, ui.macos_style)?;
+        let size = DockSize::from_preview(code, ui.scene.style())?;
         ui.scene.edit = None;
         Some(ui.sizing.draft.replace(size).is_none())
     })
@@ -242,15 +242,15 @@ unsafe fn point(dock: HWND, param: LPARAM) -> (Option<Grip>, POINT) {
 }
 
 unsafe fn commit(dock: HWND, size: DockSize) {
-    let Some((classic, interactive, before)) = with(|ui| {
+    let Some((style, interactive, before)) = with(|ui| {
         ui.sizing.draft = None;
-        (ui.macos_style, ui.action_log.is_none(), ui.dock_size)
+        (ui.scene.style(), ui.action_log.is_none(), ui.dock_size)
     }) else {
         return;
     };
     if size != before {
         let result = if interactive {
-            shell_state::save_dock_size(classic, size)
+            shell_state::save_dock_size(style, size)
         } else {
             Ok(())
         };

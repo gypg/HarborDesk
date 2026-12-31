@@ -18,8 +18,30 @@ use windows::Win32::{
 
 #[cfg(test)]
 type Part = [i32; 5]; // left, top, right, bottom, corner diameter (physical pixels)
-pub(super) const REANCHOR: u32 = WM_APP + 351;
+pub(super) const REANCHOR: u32 = harbor_studio::bridge::REANCHOR_DOCK;
 const SUMMON_KEEP_PAD: i32 = 22;
+
+fn dock_work(mon: RECT, mut work: RECT, hidden: &[RECT]) -> RECT {
+    for bar in hidden {
+        if bar.right <= bar.left || bar.bottom <= bar.top {
+            continue;
+        }
+        if bar.left <= work.left && bar.right >= work.right {
+            if bar.bottom == mon.bottom && bar.top == work.bottom {
+                work.bottom = mon.bottom;
+            } else if bar.top == mon.top && bar.bottom == work.top {
+                work.top = mon.top;
+            }
+        } else if bar.top <= work.top && bar.bottom >= work.bottom {
+            if bar.left == mon.left && bar.right == work.left {
+                work.left = mon.left;
+            } else if bar.right == mon.right && bar.left == work.right {
+                work.right = mon.right;
+            }
+        }
+    }
+    work
+}
 
 fn edge_occupied(mon: RECT, work: RECT, edge: Edge) -> bool {
     if work.right <= work.left || work.bottom <= work.top {
@@ -101,6 +123,7 @@ unsafe fn is_cursor_over_taskbar(pt: POINT) -> bool {
 pub(super) struct State {
     rect: RECT,
     work: RECT,
+    hidden_taskbars: Vec<RECT>,
     style: i32,
     ex: i32,
     menu: HMENU,
@@ -376,7 +399,8 @@ pub(super) unsafe fn poll_edge_summon(h: HWND) {
         return;
     }
     let mon = mon_info.rcMonitor;
-    let work = mon_info.rcWork;
+    let work = with(|ui| ui.edge.as_ref().map(|state| dock_work(mon, mon_info.rcWork, &state.hidden_taskbars)))
+        .flatten().unwrap_or(mon_info.rcWork);
     let mut dock_rc: RECT = zeroed();
     let _ = GetWindowRect(h, &mut dock_rc);
 
@@ -525,9 +549,11 @@ pub(super) unsafe fn anchor(h: HWND) -> Result<(), String> {
 }
 
 pub(super) unsafe fn position(h: HWND, resizing: bool) -> Result<(), String> {
-    let area = monitor_work(h)?;
+    let monitor = monitor_info(h)?;
     let dpi = GetDpiForWindow(h).max(96);
     let [x, y, w, ht] = with(|ui| {
+        let area = ui.edge.as_ref().map(|state| dock_work(monitor.rcMonitor, monitor.rcWork, &state.hidden_taskbars))
+            .unwrap_or(monitor.rcWork);
         let size = ui.sizing.draft.unwrap_or(ui.dock_size);
         let bounds = fit(area, dpi, ui.dock_edge, &mut ui.scene, size)?;
         sizing::publish_minimum(h, &ui.scene);
@@ -553,12 +579,16 @@ pub(super) unsafe fn position(h: HWND, resizing: bool) -> Result<(), String> {
 }
 
 unsafe fn monitor_work(h: HWND) -> Result<RECT, String> {
+    Ok(monitor_info(h)?.rcWork)
+}
+
+unsafe fn monitor_info(h: HWND) -> Result<MONITORINFO, String> {
     let mut info: MONITORINFO = zeroed();
     info.cbSize = size_of::<MONITORINFO>() as u32;
     if GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut info) == 0 {
         Err("读取 Dock 所在显示器工作区失败".into())
     } else {
-        Ok(info.rcWork)
+        Ok(info)
     }
 }
 
@@ -634,8 +664,10 @@ pub(super) unsafe fn fallback(h: HWND, reason: String) {
 
 pub(super) unsafe fn reanchor(h: HWND) {
     if active() {
+        let hidden_taskbars = harbor_studio::desktop_tools::hidden_taskbar_rects();
         with(|ui| {
             if let Some(state) = ui.edge.as_mut() {
+                state.hidden_taskbars = hidden_taskbars;
                 state.slide.advance(0.0, true, ui.macos_style);
             }
         });
@@ -732,6 +764,7 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
     let ex = GetWindowLongW(h, GWL_EXSTYLE);
     let old_menu = GetMenu(h);
     let work = monitor_work(h)?;
+    let hidden_taskbars = harbor_studio::desktop_tools::hidden_taskbar_rects();
     let events = fullscreen::Watch::new(h)?;
     quiet(h);
     let saved = harbor_app_preferences::shell_state::load_from_env();
@@ -739,6 +772,7 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
         u.edge = Some(State {
             rect,
             work,
+            hidden_taskbars,
             style,
             ex,
             menu: old_menu,
@@ -809,6 +843,28 @@ pub(super) unsafe fn check_desktop_auto_hide(dock: HWND, desktop: Option<Desktop
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn hidden_taskbar_releases_only_its_own_strip_for_placement_and_summon() {
+        let physical = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let work = RECT { top: 25, bottom: 1032, ..physical };
+        let taskbar = RECT { top: work.bottom, ..physical };
+        let cursor = POINT { x: 955, y: 1079 };
+        let adjusted = dock_work(physical, work, &[taskbar]);
+        assert_eq!(adjusted.top, 25);
+        assert_eq!(adjusted.bottom, 1080);
+        assert_eq!(bounds(adjusted, 96).unwrap()[1] - bounds(work, 96).unwrap()[1], 48);
+        assert!(cursor_at_summon_edge(cursor, physical, adjusted, adjusted, Edge::Bottom));
+        assert!(!cursor_at_summon_edge(cursor, physical, work, adjusted, Edge::Bottom));
+        assert_eq!(dock_work(physical, work, &[]).bottom, 1032);
+        let appbar = RECT { bottom: 1000, ..work };
+        assert_eq!(dock_work(physical, appbar, &[taskbar]).bottom, 1000);
+        let left = RECT { left: -1920, right: 0, ..physical };
+        let other = RECT { bottom: 1032, ..left };
+        assert_eq!(dock_work(left, other, &[taskbar]).bottom, 1032);
+        let side = RECT { right: -1872, ..left };
+        let inset = RECT { left: side.right, ..left };
+        assert_eq!(dock_work(left, inset, &[side]).left, -1920);
+    }
     #[test]
     fn sizing_fits_work_area_and_preserves_icon_shape_and_hits() {
         use crate::scene::sizing::EditMode;

@@ -399,13 +399,20 @@ pub fn close_all_glass_widgets() {
 }
 
 pub fn is_any_organizer_running() -> bool {
+    organizer_running_except(None)
+}
+
+fn organizer_running_except(closing: Option<&str>) -> bool {
     if let Ok(guard) = active_widgets().lock() {
         if guard.iter().any(|k| crate::widget_store::is_organizer_kind(k)) {
             return true;
         }
     }
     for kind in all_known_widget_keys() {
-        if crate::widget_store::is_organizer_kind(&kind) && is_glass_widget_running(&kind) {
+        if crate::widget_store::is_organizer_kind(&kind)
+            && closing != Some(crate::widget_store::canonical_widget_key(&kind).as_str())
+            && is_glass_widget_running(&kind)
+        {
             return true;
         }
     }
@@ -2076,7 +2083,7 @@ unsafe extern "system" fn wnd_proc(
             if let Some(ref closed_key) = closed_widget_kind {
                 if !was_shutting_down
                     && crate::widget_store::is_organizer_kind(closed_key)
-                    && !is_any_organizer_running()
+                    && !organizer_running_except(Some(closed_key))
                 {
                     let _ = crate::desktop_tools::restore_organizer_icons();
                 }

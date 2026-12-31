@@ -18,6 +18,8 @@ pub mod session;
 mod taskbar_visibility;
 #[cfg(windows)]
 pub use taskbar_visibility::taskbar_needs_repair;
+#[cfg(windows)]
+pub use win_impl::hidden_taskbar_rects;
 
 static TASKBAR_LOCK: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
 
@@ -71,6 +73,17 @@ pub fn restore_desktop_icons_for_shutdown() -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn reset_desktop_icons() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let status = read_desktop_icons_status();
+        if status.managed_by.is_none() && status.shell_ready && !status.hidden && status.system_hidden == Some(false) {
+            return icon_policy::show();
+        }
+    }
+    restore_desktop_icons_for_shutdown()
+}
+
 pub fn restore_organizer_icons() -> Result<(), String> {
     #[cfg(windows)]
     icon_policy::release(Some(shell_state::IconHideSource::Organizer))?;
@@ -80,6 +93,24 @@ pub fn restore_organizer_icons() -> Result<(), String> {
 pub fn hide_organizer_icons() -> Result<(), String> {
     #[cfg(windows)]
     icon_policy::hide(shell_state::IconHideSource::Organizer)?;
+    Ok(())
+}
+
+pub(crate) fn set_organizer_icon_preference(hide: bool, running: bool) -> Result<(), String> {
+    harbor_app_preferences::trial::require_daily()?;
+    if running {
+        if hide {
+            hide_organizer_icons()?;
+        } else {
+            restore_organizer_icons()?;
+        }
+    }
+    shell_state::update_in_env(|state| {
+        state.organizer_hide_icons_on_open = hide;
+        if running {
+            state.organizer_hide_icons_on_restore = hide;
+        }
+    })?;
     Ok(())
 }
 
@@ -111,6 +142,7 @@ pub struct DesktopIconsStatus {
     pub hidden: bool,
     pub system_hidden: Option<bool>,
     pub original_system_hidden: Option<bool>,
+    pub organizer_hide_on_open: bool,
     pub organizer_hide_on_restore: bool,
     pub manual_hidden: bool,
     pub managed_by: Option<&'static str>,
@@ -230,7 +262,7 @@ mod win_impl {
         }
     }
 
-    fn find_taskbar_windows() -> Vec<HWND> {
+    pub(super) fn find_taskbar_windows() -> Vec<HWND> {
         struct Collector {
             handles: Vec<HWND>,
             shell_pid: u32,
@@ -374,6 +406,20 @@ mod win_impl {
         }
     }
 
+    pub fn hidden_taskbar_rects() -> Vec<windows_sys::Win32::Foundation::RECT> {
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+        if harbor_app_preferences::trial::active() {
+            return Vec::new();
+        }
+        find_taskbar_windows().into_iter().filter_map(|hwnd| {
+            if !taskbar_visibility::is_owned(hwnd) || taskbar_visibility::taskbar_needs_repair(hwnd) {
+                return None;
+            }
+            let mut rect = unsafe { zeroed() };
+            (unsafe { GetWindowRect(hwnd, &mut rect) } != 0).then_some(rect)
+        }).collect()
+    }
+
     pub fn apply_taskbar_policy(
         enabled: bool,
         effect: &str,
@@ -446,6 +492,7 @@ mod win_impl {
             return Err(error);
         }
         *live = enabled.then_some(original);
+        crate::bridge::reanchor_dock();
         Ok(read_taskbar_status())
     }
 
@@ -500,8 +547,15 @@ mod win_impl {
             return;
         }
         if saved.taskbar_fully_hidden {
+            let mut repaired = false;
             for hwnd in find_taskbar_windows() {
-                let _ = taskbar_visibility::hide(hwnd);
+                let changed = !taskbar_visibility::is_owned(hwnd) || taskbar_visibility::taskbar_needs_repair(hwnd);
+                if taskbar_visibility::hide(hwnd).is_ok() && changed {
+                    repaired = true;
+                }
+            }
+            if repaired {
+                crate::bridge::reanchor_dock();
             }
             return;
         }
@@ -531,6 +585,7 @@ mod win_impl {
         })?;
         *live = target;
         release_taskbar_visuals(target)?;
+        crate::bridge::reanchor_dock();
         if show {
             if let Some(primary) = unsafe { primary_taskbar() } {
                 taskbar_visibility::ensure_visible(primary)?;
@@ -615,17 +670,25 @@ mod win_impl {
             }
             let mut value = 0u32;
             let mut size = size_of::<u32>() as u32;
-            match RegGetValueW(
+            let stored = match RegGetValueW(
                 HKEY_CURRENT_USER,
                 windows_sys::core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"),
                 windows_sys::core::w!("HideIcons"), RRF_RT_REG_DWORD, std::ptr::null_mut(),
                 (&mut value as *mut u32).cast(), &mut size,
             ) {
-                ERROR_SUCCESS => Some(value != 0),
-                ERROR_FILE_NOT_FOUND => Some(false),
-                _ => None,
-            }
+                ERROR_SUCCESS => value != 0,
+                ERROR_FILE_NOT_FOUND => false,
+                _ => return None,
+            };
+            let mut shell: SHELLSTATEA = zeroed();
+            SHGetSetSettings(&mut shell, SSF_HIDEICONS, 0);
+            Some(hidden_preference(stored, shell._bitfield1))
         }
+    }
+
+    pub(super) fn hidden_preference(stored: bool, shell_flags: i32) -> bool {
+        const SHELL_STATE_HIDE_ICONS: i32 = 1 << 12;
+        stored || shell_flags & SHELL_STATE_HIDE_ICONS != 0
     }
 
     pub(super) fn ensure_visible_setting(
@@ -660,6 +723,30 @@ mod win_impl {
         })
     }
 
+    fn restore_icon_view(view: HWND, list: HWND) -> Result<(), String> {
+        use harbor_desktop_icon_visibility::shell::{NativeShell, ViewError};
+        use std::time::{Duration, Instant};
+        if !registered_shell() || find_desktop_shell_handles() != Some((view, list)) {
+            return Err("桌面正在切换，无法确认 Explorer 图标设置".into());
+        }
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let deadline = Instant::now() + Duration::from_millis(450);
+        std::thread::Builder::new().name("harbor-icon-view".into()).spawn(move || {
+            let result = NativeShell::show_desktop_icons(view as u64, deadline);
+            let _ = sender.send(result);
+        }).map_err(|error| error.to_string())?;
+        match receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(Ok(true)) => harbor_app_preferences::runtime_log::info("desktop-icons", "已清除并复核 Explorer 桌面视图的隐藏标记"),
+            Ok(Ok(false)) => {}
+            Ok(Err(ViewError::Unavailable(error))) => harbor_app_preferences::runtime_log::warn(
+                "desktop-icons", format!("Explorer 视图不可读，改用窗口和系统设置双重确认：{error}")
+            ),
+            Ok(Err(ViewError::NotRestored(error))) => return Err(error),
+            Err(_) => return Err("Explorer 桌面视图响应超时".into()),
+        }
+        Ok(())
+    }
+
     pub fn read_desktop_icons_status() -> DesktopIconsStatus {
         let saved = shell_state::load_from_env();
         let (shell_ready, hidden) = match find_desktop_shell_handles() {
@@ -670,6 +757,7 @@ mod win_impl {
             hidden,
             system_hidden: system_icons_hidden(),
             original_system_hidden: saved.owned_desktop_icons_system_hidden,
+            organizer_hide_on_open: saved.organizer_hide_icons_on_open,
             organizer_hide_on_restore: saved.organizer_hide_icons_on_restore,
             manual_hidden: saved.desktop_icons_manual_hidden,
             managed_by: should_restore_icons_on_shutdown(&saved).then_some(match saved.desktop_icons_hide_source {
@@ -715,9 +803,19 @@ mod win_impl {
         Ok(false)
     }
 
-    pub(super) fn change_icons(view: HWND, list: HWND, hide: bool, sync_system: bool) -> Result<(), String> {
+    pub(super) fn change_icons(view: HWND, list: HWND, hide: bool, sync_system: bool, sync_view: bool) -> Result<(), String> {
         use std::sync::atomic::{AtomicIsize, Ordering};
         static LAST_TOGGLE: AtomicIsize = AtomicIsize::new(0);
+        let view_result = if !hide && sync_system && sync_view {
+            restore_icon_view(view, list).inspect_err(|error| {
+                harbor_app_preferences::runtime_log::error("desktop-icons", format!("视图复核失败：{error}"));
+            })
+        } else {
+            Ok(())
+        };
+        if find_desktop_shell_handles() != Some((view, list)) {
+            return Err("Explorer 正在重建桌面图标窗口".into());
+        }
         if unsafe { IsWindowVisible(list) == 0 } != hide {
             unsafe { ShowWindowAsync(list, if hide { SW_HIDE } else { SW_SHOWNA }); }
         }
@@ -729,7 +827,7 @@ mod win_impl {
                 return Err("无法确认 Windows 已保存显示图标的设置，稍后重试".into());
             }
             LAST_TOGGLE.store(0, Ordering::Release);
-            return Ok(());
+            return view_result;
         }
         if !hide && find_desktop_shell_handles() == Some((view, list))
             && unsafe { IsWindowVisible(GetParent(list)) != 0 && IsWindowVisible(list) == 0 }
@@ -747,7 +845,7 @@ mod win_impl {
             if confirm_icons(view, list, false)? && (!sync_system || system_icons_hidden() == Some(false)) {
                 LAST_TOGGLE.store(0, Ordering::Release);
                 harbor_app_preferences::runtime_log::info("desktop-icons", "通过 Explorer 显示命令恢复图标并确认可见");
-                return Ok(());
+                return if sync_view && sync_system { restore_icon_view(view, list) } else { Ok(()) };
             }
         }
         Err("未能确认 Explorer 桌面图标显隐状态".into())
@@ -1068,6 +1166,7 @@ mod win_impl {
             hidden: false,
             system_hidden: None,
             original_system_hidden: None,
+            organizer_hide_on_open: false,
             organizer_hide_on_restore: false,
             manual_hidden: false,
             managed_by: None,
@@ -1406,6 +1505,9 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn icon_setting_requires_a_confirmed_read_and_only_writes_if_hidden() {
+        assert!(win_impl::hidden_preference(false, 1 << 12));
+        assert!(win_impl::hidden_preference(true, 0));
+        assert!(!win_impl::hidden_preference(false, (1 << 13) | 1));
         let never_write = || panic!("unexpected settings change");
         win_impl::ensure_visible_setting(|| Some(false), never_write).unwrap();
         assert!(win_impl::ensure_visible_setting(|| None, never_write).is_err());

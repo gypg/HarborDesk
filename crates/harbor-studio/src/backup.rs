@@ -13,8 +13,10 @@ const FILES: &[&str] = &[
     "shell-state.json",
     "Appearance/dock-v1.json",
     "Appearance/Alternate/dock-v1.json",
+    "Appearance/Smooth/dock-v1.json",
     "Theme/dock-theme-v1.json",
     "Theme/Alternate/dock-theme-v1.json",
+    "Theme/Smooth/dock-theme-v1.json",
     "Dock/dock-startup-v1.json",
     "InteractiveDock/dock-pins-v3.json",
     "Studio/studio_theme.json",
@@ -86,7 +88,7 @@ fn validate_stores(root: &Path, active: &Path) -> Result<(), String> {
     harbor_todo_core::Store::open(active.join("Todo"))
         .and_then(|store| store.verify_snapshot())
         .map_err(|_| "任务或子任务存档无效")?;
-    for suffix in ["", "Alternate"] {
+    for suffix in ["", "Alternate", "Smooth"] {
         harbor_dock_appearance::Store::open_in(root.join("Appearance").join(suffix))
             .map_err(|_| "Dock 外观存档无效")?;
         harbor_dock_theme::Store::open_in(root.join("Theme").join(suffix))

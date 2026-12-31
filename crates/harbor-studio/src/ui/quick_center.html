@@ -191,6 +191,8 @@ html, body {
 }
 .seg-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .seg-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+#qc-style-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#qc-style-seg .seg { padding-inline: 2px; }
 .seg {
   padding: 7px 0; border-radius: 10px; border: 1px solid transparent;
   background: rgba(128,128,128,0.10); color: var(--muted);
@@ -495,6 +497,7 @@ html, body {
     <div class="seg-2" id="qc-style-seg">
       <button class="seg" data-style="fusion" onclick="send('setDesktopStyle',{style:'fusion'})">海港融合 · 灵动岛</button>
       <button class="seg" data-style="macos" onclick="send('setDesktopStyle',{style:'macos'})">macOS 经典 · 状态栏</button>
+      <button class="seg" data-style="smooth" onclick="send('setDesktopStyle',{style:'smooth'})">Smooth 分区</button>
     </div>
   </div>
 
@@ -1020,16 +1023,17 @@ function applyState(s) {
   const currentStyle = s.desktopStyle || 'fusion';
   document.querySelectorAll('#qc-style-seg .seg').forEach(b => b.classList.toggle('active', b.dataset.style === currentStyle));
   const styleLabel = document.getElementById('qc-style-label');
-  if (styleLabel) styleLabel.textContent = currentStyle === 'macos' ? uiText('macOS 经典（状态栏 + Dock）','macOS 經典（狀態列 + Dock）','macOS Classic') : uiText('海港融合（灵动岛 + Dock）','海港融合（動態島 + Dock）','Harbor Fusion');
+  if (styleLabel) styleLabel.textContent = currentStyle === 'smooth' ? uiText('搜索 · 应用 · 活动','搜尋 · 應用程式 · 活動','Search · Apps · Activity') : desktopStyleName(currentStyle);
   document.querySelectorAll('#qc-style-seg [data-style]').forEach(button => {
-    button.textContent = button.dataset.style === 'macos' ? uiText('macOS 经典','macOS 經典','macOS') : uiText('海港融合','海港融合','Fusion');
+    button.textContent = button.dataset.style === 'smooth' ? 'Smooth' : button.dataset.style === 'macos' ? uiText('macOS 经典','macOS 經典','macOS') : uiText('海港融合','海港融合','Fusion');
+    button.setAttribute('aria-pressed', String(button.dataset.style === currentStyle));
   });
   const reflBtn = document.getElementById('qc-refl');
   if (reflBtn) {
-    reflBtn.disabled = currentStyle === 'macos';
+    reflBtn.disabled = currentStyle !== 'fusion';
     reflBtn.style.cursor = reflBtn.disabled ? 'default' : 'pointer';
     reflBtn.setAttribute('aria-pressed', String(dockReflectionVisible(s)));
-    reflBtn.textContent = reflBtn.disabled ? uiText('macOS 无倒影','macOS 無倒影','No reflection')
+    reflBtn.textContent = reflBtn.disabled ? uiText('当前无倒影','目前無倒影','No reflection')
       : dockReflectionVisible(s) ? uiText('倒影：开启','倒影：開啟','Reflection on') : uiText('倒影：关闭','倒影：關閉','Reflection off');
   }
   const islBtn = document.getElementById('qc-island-btn');

@@ -1319,10 +1319,17 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
                 advice = msg.to_string();
             }
         }
-        if app["autostartCommandMismatch"] == true && app["autostartDisabledByWindows"] != true {
+        if app["autostartKnown"] == false || app["autostartDisabledByWindows"] == true {
+            st = worst_status(st, "warn");
+            let reason = if app["autostartKnown"] == false { "无法核实开机启动设置" } else { "Windows 已禁用开机启动" };
+            findings.push(("警告", reason.into(), "在 Windows 的「设置 → 应用 → 启动」中检查 HarborDock。".into()));
+        } else if app["autostartCommandMismatch"] == true {
             st = worst_status(st, "warn");
             findings.push(("警告", "开机启动命令与当前程序不一致".into(),
                 "请在任务管理器的「启动应用」中核对 HarborDock，确认登录时是否运行了另一份程序。".into()));
+        } else if app["autostartRequested"] == true && app["autostartRegistered"] == false {
+            st = worst_status(st, "warn");
+            findings.push(("警告", "已保存启动偏好，但启动项不存在".into(), "在应用设置中重新打开「开机自动启动」。".into()));
         }
         if errs > 0 {
             st = worst_status(st, "warn");
@@ -1890,6 +1897,10 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             "studioTheme": app["studioTheme"],
             "desktopStyle": state["desktopStyle"],
             "autostart": app["autostart"],
+            "autostartKnown": app["autostartKnown"],
+            "autostartRequested": app["autostartRequested"],
+            "autostartLegacy": app["autostartLegacy"],
+            "startupEntry": app["startupEntry"],
             "autostartRegistered": app["autostartRegistered"],
             "autostartDisabledByWindows": app["autostartDisabledByWindows"],
             "autostartCommandMismatch": app["autostartCommandMismatch"],

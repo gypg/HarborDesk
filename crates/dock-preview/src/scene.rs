@@ -1,5 +1,7 @@
 //! Bottom Dock geometry. Built-in artwork keeps its logical handle as items move visually.
 pub(crate) mod sizing;
+pub(crate) mod smooth;
+use harbor_app_preferences::shell_state::DockStyle;
 use crate::pin_art::PinArt;
 use crate::running_apps::{AppWindow, RunningApp, WindowGroups, WindowTarget, EDGE_GROUP};
 use harbor_dock_core::surface::{bottom_surface, Surface, SurfaceInput, HEADROOM};
@@ -56,6 +58,8 @@ pub struct Scene {
     pub hot: Option<usize>,
     pub drag_marker: Option<f32>,
     pub macos_style: bool,
+    pub(crate) smooth: Option<smooth::Status>,
+    pub(crate) smooth_hover: Option<smooth::Zone>,
     trash_id: Option<usize>,
     tray_id: Option<usize>,
     pub trash_count: u64,
@@ -70,10 +74,10 @@ impl Scene {
         self.density * self.full_icon_size()
     }
     fn gap_size(&self) -> f32 {
-        self.density * if self.macos_style { 7.0 } else { GAP }
+        self.density * if self.smooth.is_some() { 12. } else if self.macos_style { 7. } else { GAP }
     }
     fn pad_size(&self) -> f32 {
-        if self.macos_style { 12.0 } else { PADDING }
+        if self.smooth.is_some() { 15. } else if self.macos_style { 12. } else { PADDING }
     }
     pub(crate) fn bar_top(&self) -> f32 {
         HEADROOM + BAR_HEIGHT - self.bar_height()
@@ -82,7 +86,7 @@ impl Scene {
         self.icon_inset() + (self.full_icon_size() - self.icon_base()) * 0.5
     }
     fn max_scale(&self) -> f32 {
-        if self.macos_style { 1.56 } else { MAX_SCALE }
+        if self.smooth.is_some() { 1.18 } else if self.macos_style { 1.56 } else { MAX_SCALE }
     }
     fn tile_width(&self, tile: Tile, scale: f32) -> f32 {
         if tile == Tile::Separator {
@@ -131,10 +135,15 @@ impl Scene {
     fn fit_contents(&mut self, limit: f32) {
         self.density = 1.;
         let width = self.rest_width();
-        let content_canvas = self.strip.content_canvas(width, limit);
-        self.canvas_width = content_canvas.max(self.strip.requested_length());
         let fixed = 2. * self.pad_size() + self.kinds.iter().filter(|tile| **tile == Tile::Separator).count() as f32;
-        self.density = ((content_canvas - 120. - fixed) / (width - fixed).max(1.)).clamp(0.05, 1.);
+        let available = if self.smooth.is_some() {
+            self.fit_smooth(width)
+        } else {
+            let content_canvas = self.strip.content_canvas(width, limit);
+            self.canvas_width = content_canvas.max(self.strip.requested_length());
+            content_canvas - 120.
+        };
+        self.density = ((available - fixed) / (width - fixed).max(1.)).clamp(0.01, 1.);
         self.rebuild_rest();
         self.width = self.rest_width();
         self.left = self.rest_left();
@@ -147,11 +156,21 @@ impl Scene {
             }
         }
     }
+    pub(crate) fn style(&self) -> DockStyle {
+        if self.smooth.is_some() { DockStyle::Smooth } else { self.macos_style.into() }
+    }
+    #[cfg(test)]
     pub fn set_macos_style(&mut self, enabled: bool) {
-        if self.macos_style == enabled {
+        self.set_style(enabled.into());
+    }
+    pub(crate) fn set_style(&mut self, style: DockStyle) {
+        if self.style() == style {
             return;
         }
-        self.macos_style = enabled;
+        self.macos_style = style == DockStyle::Classic;
+        self.smooth = (style == DockStyle::Smooth).then(smooth::Status::default);
+        self.smooth_hover = None;
+        self.scales.fill(Spring::at(1.));
         self.refresh_folder_art();
         self.fit_contents(self.canvas_width);
         self.layout();
@@ -253,6 +272,8 @@ impl Scene {
             hot: None,
             drag_marker: None,
             macos_style: false,
+            smooth: None,
+            smooth_hover: None,
             trash_id: None,
             tray_id: None,
             trash_count: 0,
@@ -471,6 +492,8 @@ impl Scene {
         let cache = self.artwork_for(layout);
         let mut base = Self::from_cached_layout(layout, &cache);
         base.macos_style = was_macos;
+        base.smooth = self.smooth.take();
+        base.smooth_hover = self.smooth_hover;
         base.strip = self.strip;
         base.edit = self.edit;
 
@@ -672,10 +695,11 @@ impl Scene {
                 .zip(&self.kinds)
                 .map(|(&id, &k)| self.tile_width(k, self.scales[id].value))
                 .sum::<f32>();
-        self.left = self
-            .anchor
-            .value
-            .clamp(0., (self.canvas_width - self.width).max(0.));
+        self.left = if self.smooth.is_some() {
+            ((self.canvas_width - self.width) * 0.5).max(0.)
+        } else {
+            self.anchor.value.clamp(0., (self.canvas_width - self.width).max(0.))
+        };
         let mut x = pad;
         let mut gap_center = None;
         for (pos, (&i, k)) in self.order.iter().zip(&self.kinds).enumerate() {
@@ -752,7 +776,8 @@ impl Scene {
         })
     }
     pub fn pointer(&mut self, pos: Option<(f32, f32)>) -> bool {
-        let old = (self.pointer, self.hot);
+        let old = (self.pointer, self.hot, self.smooth_hover);
+        self.smooth_hover = pos.and_then(|(along, depth)| self.smooth_hit(along, depth));
         let bar_top = self.bar_top();
         let top_reach = bar_top - self.icon_base() * (self.max_scale() - 1.);
         self.pointer = pos.filter(|&(x, y)| {
@@ -765,7 +790,7 @@ impl Scene {
                     && x <= self.left + self.width)
         });
         self.hot = self.pointer.and_then(|(x, y)| self.hit(x, y));
-        old != (self.pointer, self.hot)
+        old != (self.pointer, self.hot, self.smooth_hover)
     }
     pub fn step(&mut self, dt: f32, reduced: bool) -> bool {
         let clamped_dt = dt.clamp(0.0005, 0.05);
@@ -782,8 +807,8 @@ impl Scene {
                 (_, Tile::Icon) if self.drag_source_id == Some(i) => 0.84,
                 (Some(x), Tile::Icon) => {
                     let dist = (x - slot.x - slot.width / 2.).abs();
-                    if macos {
-                        let t = dist / (icon_base + gap) / 2.6;
+                    if macos || self.smooth.is_some() {
+                        let t = dist / (icon_base + gap) / if macos { 2.6 } else { 1.6 };
                         if t >= 1.0 {
                             1.0
                         } else {

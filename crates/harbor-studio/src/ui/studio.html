@@ -1807,8 +1807,9 @@ svg { display: block; }
 .surface-editor .setting-row { gap: 8px; min-height: 52px; flex-wrap:wrap; padding: 8px 0; }
 .surface-editor .surface-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .surface-editor button:disabled { opacity:.4; cursor:default; }
-.surface-editor select { padding: 0 10px; max-width: 160px; color: var(--text); border:1px solid var(--border); background:var(--control-bg); height:32px; border-radius:10px; }
-.surface-editor option { color:CanvasText; background:Canvas; }
+.surface-editor select, #rollbackVersion { padding: 0 10px; max-width: 160px; color: var(--text); border:1px solid var(--border); background:var(--control-bg); height:32px; border-radius:10px; }
+.surface-editor option, #rollbackVersion option { color:CanvasText; background:Canvas; }
+.rollback-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .music-session .setting-row { gap: 12px; flex-wrap: wrap; }
 .music-session .row-copy { min-width: 0; flex: 1 1 190px; overflow-wrap: anywhere; }
 .music-session [hidden] { display: none; }
@@ -1829,7 +1830,8 @@ svg { display: block; }
 .surface-preview [data-zone="center"] { background:color-mix(in srgb,#36c795 24%,transparent); }
 .surface-preview [data-zone="right"] { background:color-mix(in srgb,#9c8afb 23%,transparent); }
 .surface-editor .surface-caption { margin: 0 0 12px; line-height:1.65; }
-.layout-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.layout-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@container (width < 680px) { .layout-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (width < 540px) { .layout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .layout-grid .mat-tile { min-width: 0; gap: 4px; padding: 8px; }
 .layout-grid .mat-name { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
@@ -1846,6 +1848,20 @@ svg { display: block; }
   border-radius: 9px; background: #172337; box-shadow: 0 1px 3px #0003;
 }
 .layout-screen.has-bar::before { top: 0; left: 0; width: 100%; height: 8px; border-radius: 0; background: #f5fcffba; }
+.layout-screen.smooth::before, .layout-screen.smooth::after {
+  content:''; position:absolute; top:auto; left:4%; bottom:5px; width:19%; height:10px; background:#162233eb; border-radius:8px;
+}
+.layout-screen.smooth::after { left:auto; right:4%; }
+.layout-screen.smooth .layout-strip { width:44%; justify-content:center; border-radius:12px; background:#162233eb; }
+.layout-screen.smooth .layout-strip i { flex-shrink:1; }
+.mc-dock.smooth { gap: 8px; }
+.mc-dock.smooth .mc-dock-shell { background: #121823e6; border-radius: 30px; gap: 5px; padding: 7px 10px; }
+.mc-dock.smooth .mc-dock-ico { width: 23px; height: 23px; border-radius: 7px; }
+.mc-dock.smooth .mc-dock-ico svg { width: 16px; height: 16px; }
+.mc-dock.smooth::before, .mc-dock.smooth::after {
+  content:'⊞  ◯'; background:#121823e6; color:#b4f5e6; padding:10px 12px; border-radius:24px; font:600 11px "Segoe UI";
+}
+.mc-dock.smooth::after { content: '09:41'; color: #fff; }
 .layout-screen.has-bar::after {
   content: ''; position: absolute; top: 3px; left: 9px; right: 9px; height: 2px;
   background: linear-gradient(to right, #43597a 14%, transparent 14% 80%, #43597a 80% 84%, transparent 84% 88%, #43597a 88%);
@@ -2395,6 +2411,8 @@ svg { display: block; }
   backdrop-filter: blur(14px); transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 .hero-btn-mini:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.30); color: #fff; }
+#heroToggleStyle { cursor: pointer; color-scheme: dark; padding-right: 6px; }
+#heroToggleStyle option { color: #f6f8ff; background: #202331; }
 .upd-channel-meta {
   display: none; align-items: center; gap: 8px; flex-wrap: wrap;
   margin: 0 0 10px; padding: 7px 11px; border-radius: 10px;
@@ -2570,13 +2588,17 @@ svg { display: block; }
           <h1 class="hero-title" id="heroTitle">静谧海港 · 液态玻璃桌面</h1>
           <p class="hero-meta" id="heroMeta">单进程统一托管贴边 Dock、灵动岛、控制中心与毛玻璃启动台，轻盈低耗，开箱即美。</p>
           <div class="hero-actions">
-            <button class="hero-btn-primary" id="homeMinimalBeauty" title="开启 Dock、隐藏任务栏、保留当前风格的灵动岛或 macOS 顶栏、自动分类收纳桌面">一键极简美化</button>
+            <button class="hero-btn-primary" id="homeMinimalBeauty" title="按当前风格开启 Dock、隐藏任务栏并自动分类收纳桌面">一键极简美化</button>
             <button class="hero-btn-glass" id="heroApplyWp" style="display:none;">设为当前壁纸</button>
             <button class="hero-btn-glass" id="heroGoBeauty">探索桌面美化</button>
           </div>
           <div class="hero-quick-links">
             <button class="hero-btn-mini" id="homeRestoreDesktop" title="恢复任务栏、图标和壁纸，关闭这些美化的启动设置。普通退出会保留设置。">恢复系统桌面</button>
-            <button class="hero-btn-mini" id="heroToggleStyle">切换为 macOS 经典</button>
+            <select class="hero-btn-mini" id="heroToggleStyle" aria-label="桌面风格">
+              <option value="fusion">海港融合</option>
+              <option value="macos">macOS 经典</option>
+              <option value="smooth">Smooth 分区</option>
+            </select>
             <button class="hero-btn-mini" id="heroToggleIsland">开启灵动岛</button>
             <button class="hero-btn-mini" data-launch="--quick-center">控制中心</button>
             <button class="hero-btn-mini" data-launch="--launcher">启动台</button>
@@ -2897,7 +2919,7 @@ svg { display: block; }
     }, 900);
   }
   const SETUP_STEPS = [
-    { title: '欢迎来到 HarborDock', text: '一键极简美化会开启 Dock、隐藏任务栏并自动收纳桌面。海港融合使用灵动岛，macOS 经典保留顶部状态栏。壁纸由你自己选择。', page: 'home' },
+    { title: '欢迎来到 HarborDock', text: '一键极简美化会开启 Dock、隐藏任务栏并自动收纳桌面。海港融合使用灵动岛，macOS 经典保留顶部状态栏，Smooth 把搜索、应用和活动分成三区。', page: 'home' },
     { title: 'Dock：固定与切换应用', text: '左侧放常用应用，中间显示已打开的应用，右侧是启动台、控制中心和后台托盘。拖动中间图标可排序；拖到左侧即可固定，下次打开仍会保留。右键 Dock 可打开主控台。', detail: 'dock' },
     { title: '灵动岛：顶部随时可见', text: '在这里开启灵动岛、调整大小和位置，选择是否自动隐藏。音量、亮度、电量和媒体状态会在顶部呈现。', detail: 'island' },
     { title: '桌面：自动分类收纳', text: '点击自动整理，即可按类别查看应用、文件和文件夹；原文件保留在原位置。收纳盒就绪后可以隐藏原桌面图标。首页的“恢复系统桌面”可恢复任务栏和原图标。', detail: 'desktop', sub: 2 },
@@ -3011,7 +3033,6 @@ svg { display: block; }
   let organizerContents = { paths: new Map(), revision: null };
   let desktopView = null;
   let widgetFilter = 'all';
-  let orgHideDesktopCheck = true;
   let newBoxTitle = '';
   let newBoxAccent = '#38bdf8';
   let wpFilter = 'all';
@@ -3036,6 +3057,7 @@ svg { display: block; }
   let lastDiagReportPath = '';
   let diagOverview = null;
   let updateState = null;
+  let rollbackChoice = '1.0.7';
   let updatePollTimer = null;
   let installRequested = false;
   let autoUpdateCheckedOnce = false;
@@ -3366,7 +3388,8 @@ svg { display: block; }
     if (!title || !verRow) return;
 
     const targetPath = S?.app?.executablePath || '';
-    const canInstall = u.updateAvailable && u.readyToInstall && targetPath && rel.version;
+    const rollback = u.rollback === true;
+    const canInstall = (u.updateAvailable || rollback) && u.readyToInstall && targetPath && rel.version;
     const stage = st === 'ready' && !canInstall ? 'error' : st;
     updateMotion();
     if (orb && orb.dataset.state !== stage) {
@@ -3374,13 +3397,19 @@ svg { display: block; }
       orb.innerHTML = updOrbIcon(stage);
     }
     const canResolve = Boolean(u.updateAvailable && rel.version && u.canResolvePackage);
-    const canDownload = canResolve || Boolean(u.updateAvailable && rel.assetUrl?.trim() && rel.sha256Url?.trim());
+    const canDownload = canResolve || Boolean((u.updateAvailable || rollback) && rel.assetUrl?.trim() && rel.sha256Url?.trim());
     const target = document.getElementById('updTarget');
-    document.getElementById('updPreserve').textContent = uiText('更新会保留设置、壁纸库和组件布局','更新會保留設定、桌布庫和元件佈局','Your settings, wallpapers and widget layout will be kept.');
+    document.getElementById('updPreserve').textContent = rollback
+      ? uiText('沿用本机数据，旧版只识别它支持的设置','沿用本機資料，舊版只識別它支援的設定','Your data stays in place. Older versions use the settings they support.')
+      : uiText('更新会保留设置、壁纸库和组件布局','更新會保留設定、桌布庫和元件佈局','Your settings, wallpapers and widget layout will be kept.');
     target.textContent = targetPath
       ? `${uiText('当前程序：','目前程式：','Current program: ')}${targetPath}`
       : uiText('无法确认更新目标','無法確認更新目標','Update target unavailable');
-    if (st === 'ready') title.textContent = canInstall
+    if (rollback && st === 'available') title.textContent = uiText('回退到旧版本','回復到舊版本','Roll back to an earlier version');
+    else if (rollback && st === 'ready' && canInstall) title.textContent = uiText('回退包已校验，请确认重启','回復套件已驗證，請確認重新啟動','Rollback verified. Confirm restart.');
+    else if (rollback && st === 'downloading') title.textContent = uiText('正在下载回退包','正在下載回復套件','Downloading earlier version');
+    else if (rollback && st === 'error') title.textContent = uiText('回退未完成','回復未完成','Rollback incomplete');
+    else if (st === 'ready') title.textContent = canInstall
       ? uiText('更新已就绪，可立即安装','更新已就緒，可立即安裝','Ready to install')
       : uiText('更新包已失效，请重新下载','更新包已失效，請重新下載','Download the update again');
     else if (st === 'downloading') title.textContent = uiText('正在下载新版本','正在下載新版本','Downloading update');
@@ -3391,7 +3420,9 @@ svg { display: block; }
     else title.textContent = `发现新版本 ${rel.name || ('v' + (rel.version || ''))}`;
 
     if (subtitle) {
-      if (st === 'ready' && canInstall) subtitle.textContent = u.managedInstall
+      if (rollback && st === 'installing') subtitle.textContent = uiText('正在切换到所选版本。','正在切換到所選版本。','Switching to the selected version.');
+      else if (rollback && st === 'ready' && canInstall && u.managedInstall) subtitle.textContent = uiText('安装版：切换活动版本，保留当前版本目录。','安裝版：切換使用中的版本，保留目前的版本目錄。','The current installation folder will be kept.');
+      else if (st === 'ready' && canInstall) subtitle.textContent = u.managedInstall
         ? uiText('安装版：请核对当前路径。新版装入新目录，保留旧版供回退。','安裝版：請核對目前路徑。新版裝入新目錄，保留舊版供回復。','Check the current path. The new version installs in a new folder. The old one stays available for rollback.')
         : uiText('便携版：请核对当前路径。旧程序将备份到同目录的 .bak 文件。','可攜版：請核對目前路徑。舊程式將備份至同目錄的 .bak 檔案。','Check the current path. A .bak copy of the old program stays in the same folder.');
       else if (st === 'downloading') subtitle.textContent = canResolve
@@ -3413,7 +3444,10 @@ svg { display: block; }
       ${rel.publishedAt ? `<span class="upd-meta-pill">${esc(rel.publishedAt)}</span>` : ''}
       ${rel.assetSize ? `<span class="upd-meta-pill">${fmtBytes(rel.assetSize)}</span>` : ''}`;
 
-    const cleanNotes = (rel.notes || '').trim() || '包含界面精修、性能优化与问题修复，推荐立即更新以获得最佳体验。';
+    const cleanNotes = rollback
+      ? (rel.version === '1.0.8' ? uiText('1.0.8 有桌面图标恢复和 Dock 定位问题反馈。建议选用 1.0.7。\n\n','1.0.8 有桌面圖示復原和 Dock 定位問題回報。建議選用 1.0.7。\n\n','Desktop icon and Dock positioning issues were reported in 1.0.8. Consider 1.0.7.\n\n') : '')
+        + uiText('下载 GitHub 正式版完整包，并核对安装包和程序的 SHA-256。只有确认重启后才会切换版本。','下載 GitHub 正式版完整套件，並核對套件和程式的 SHA-256。確認重新啟動後才會切換版本。','Both the GitHub release archive and program are checked against pinned SHA-256 hashes. Switching versions requires your confirmation.')
+      : (rel.notes || '').trim() || '包含界面精修、性能优化与问题修复，推荐立即更新以获得最佳体验。';
     notes.innerHTML = rel.version ? renderUpdateNotesMarkdown(cleanNotes) : '';
 
     const channelMeta = document.getElementById('updChannelMeta');
@@ -3455,7 +3489,8 @@ svg { display: block; }
     errBox.classList.toggle('show', hasErr);
     if (hasErr) errBox.textContent = u.error;
 
-    skipBtn.style.visibility = (rel.version && st === 'available') ? 'visible' : 'hidden';
+    skipBtn.style.visibility = (!rollback && rel.version && st === 'available') ? 'visible' : 'hidden';
+    priBtn.dataset.rollback = rollback ? rel.version : '';
     delete priBtn.dataset.updVersion;
     delete priBtn.dataset.updTarget;
     if (st === 'downloading') {
@@ -3474,15 +3509,16 @@ svg { display: block; }
     } else if (st === 'ready' && canInstall) {
       secBtn.textContent = uiText('稍后安装','稍後安裝','Install later');
       secBtn.dataset.updAct = 'hide';
-      priBtn.textContent = uiText('立即重启并安装','立即重新啟動並安裝','Restart and install');
+      priBtn.textContent = rollback ? uiText('确认回退并重启','確認回復並重新啟動','Roll back and restart') : uiText('立即重启并安装','立即重新啟動並安裝','Restart and install');
       priBtn.dataset.updAct = 'install';
       priBtn.dataset.updVersion = rel.version;
       priBtn.dataset.updTarget = targetPath;
       priBtn.disabled = false;
     } else {
-      secBtn.textContent = '稍后提醒';
+      secBtn.textContent = rollback ? uiText('取消','取消','Cancel') : '稍后提醒';
       secBtn.dataset.updAct = 'hide';
       priBtn.textContent = !canDownload ? uiText('重新检查更新','重新檢查更新','Check again')
+        : rollback ? uiText('下载回退包','下載回復套件','Download earlier version')
         : st === 'error' ? uiText('重试下载更新','重試下載更新','Retry download')
         : uiText('立即下载更新','立即下載更新','Download update');
       priBtn.dataset.updAct = canDownload ? 'download' : 'retry';
@@ -3511,7 +3547,7 @@ svg { display: block; }
     }
     if (activeTab === 'settings' && activeSettingsSec === 'about') {
       const activeId = document.activeElement && document.activeElement.id;
-      if (!['updProxyInput', 'updPreferredIpInput', 'updMirrorAddInput', 'updMirrorLimitInput', 'customProxyInput'].includes(activeId)) {
+      if (!['updProxyInput', 'updPreferredIpInput', 'updMirrorAddInput', 'updMirrorLimitInput', 'customProxyInput', 'rollbackVersion'].includes(activeId)) {
         renderAppSettings();
       }
     }
@@ -4335,7 +4371,7 @@ svg { display: block; }
   function cardArtworkSvg(kind) {
     switch (kind) {
       case 'dock':
-        return `<div class="mc-stage mc-dock">
+        return `<div class="mc-stage mc-dock ${S.desktopStyle === 'smooth' ? 'smooth' : ''}">
           <div class="mc-dock-shell">
             <div class="mc-dock-ico" style="background:linear-gradient(145deg,#38bdf8,#0284c7);">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>
@@ -4496,7 +4532,9 @@ svg { display: block; }
         desc: uiText('顶栏菜单、自动隐藏与置顶','頂部選單、自動隱藏與置頂','Menus, auto-hide and always on top'),
         badge: uiText('核心浮层','核心浮層','Desktop') };
     }
-    const desc = module.id === 'dock' && S.desktopStyle === 'macos'
+    const desc = module.id === 'dock' && S.desktopStyle === 'smooth'
+      ? uiText('Smooth 分区、活动胶囊与四边停靠','Smooth 分區、活動膠囊與四邊停靠','Smooth islands, activities and screen edges')
+      : module.id === 'dock' && S.desktopStyle === 'macos'
       ? uiText('玻璃材质、四边停靠与布局','玻璃材質、四邊停靠與版面','Glass, screen edges and layouts')
       : uiText(module.desc, labels[2], labels[3]);
     return { ...module, title:uiText(module.title, labels[0], labels[1]), desc, badge:uiText(module.badge, labels[4], labels[5]) };
@@ -5146,7 +5184,7 @@ svg { display: block; }
           <button class="action-pill" data-launch="--window-overview">${choices[2][1]} · Alt+Shift+W</button>
         </div>
         <div class="setting-row">
-          <div class="row-copy"><div class="row-title">${uiText('触发角','觸發角','Hot corners')} · ${classic?uiText('macOS 经典','macOS 經典','macOS Classic'):uiText('海港融合','海港融合','Harbor Fusion')}</div>
+          <div class="row-copy"><div class="row-title">${uiText('触发角','觸發角','Hot corners')} · ${desktopStyleName(S.desktopStyle)}</div>
           <div class="row-desc">${uiText('指针停留在屏幕角落时触发一次，移开后可再用。全屏、游戏模式和拖动时暂停。','游標停留在螢幕角落時觸發一次，移開後可再用。全螢幕、遊戲模式和拖曳時暫停。','Dwell in a screen corner once. Move away to reset. Paused in full screen, game mode and while dragging.')}</div></div>
         </div>
         <div class="corner-grid">${names.map((name,index) => `<label class="corner-control">${name}
@@ -5211,8 +5249,15 @@ svg { display: block; }
             </div>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">${uiText('开机自动启动','開機自動啟動','Launch at sign-in')}</div><div class="row-desc">${a.autostartDisabledByWindows ? uiText('请在 Windows 启动应用或任务管理器中重新启用','請在 Windows 啟動應用程式中重新啟用','Re-enable HarborDock in Windows Startup Apps.') : a.autostartCommandMismatch ? uiText('启动命令与当前程序不一致，请在任务管理器「启动应用」中核对','啟動命令與目前程式不一致，請在工作管理員中核對','The startup command differs from this copy. Check Startup Apps in Task Manager.') : uiText('登录 Windows 后自动在后台运行 HarborDock','登入 Windows 後在背景執行 HarborDock','Run HarborDock in the background when you sign in.')}</div></div>
-            <button class="lume-switch" role="switch" aria-checked="${!!a.autostart}" data-pref-toggle="autostart" ${a.coexist?'disabled':''}></button>
+            <div class="row-copy"><div class="row-title">${uiText('开机自动启动','開機自動啟動','Launch at sign-in')}</div><div class="row-desc">${
+              !a.autostartKnown ? uiText('无法核实启动项，请检查 Windows 启动应用','無法核實啟動項，請檢查 Windows 啟動應用程式','Cannot verify startup. Check Windows Startup Apps.') :
+              a.autostartDisabledByWindows ? uiText('已被 Windows 禁用，请在任务管理器的「启动应用」中重新启用','已被 Windows 停用，請在工作管理員中重新啟用','Re-enable HarborDock in Windows Startup Apps.') :
+              a.autostartCommandMismatch ? uiText('启动项指向其他程序，请在任务管理器「启动应用」中核对','啟動項指向其他程式，請在工作管理員中核對','The startup command differs from this copy. Check Startup Apps.') :
+              a.autostartLegacy ? uiText('已注册旧启动项，可切换为等待桌面就绪的登录入口','已註冊舊啟動項，可切換為等待桌面就緒的登入入口','Switch the existing entry to wait for the desktop at sign-in.') :
+              a.autostart ? (a.startupEntry ? uiText('已注册 · 本次由登录入口启动','已註冊 · 本次由登入入口啟動','Registered · Started via the sign-in entry') : uiText('启动项已注册，登录后等待桌面就绪','啟動項已註冊，登入後等待桌面就緒','Registered · Wait for the desktop at sign-in')) :
+              a.autostartRequested ? uiText('启动项缺失，重新打开可注册当前程序','啟動項遺失，重新開啟可註冊目前程式','Entry missing. Enable to register this copy.') : uiText('登录 Windows 后自动在后台运行 HarborDock','登入 Windows 後在背景執行 HarborDock','Run HarborDock in the background when you sign in.')}</div></div>
+            ${a.autostartLegacy && a.autostart && !a.coexist ? `<button class="action-pill" data-repair-startup>${uiText('修复自启','修復自啟','Repair startup')}</button>` : ''}
+            <button class="lume-switch" role="switch" aria-checked="${!!a.autostart}" data-pref-toggle="autostart" ${a.coexist || !a.autostartKnown || a.autostartDisabledByWindows || a.autostartCommandMismatch ? 'disabled':''}></button>
           </div>
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">${uiText('顶栏与灵动岛显示屏幕','狀態列與動態島的顯示器','Menu Bar & Island display')}</div><div class="row-desc">${uiText('指定屏幕断开时临时使用主屏。','指定螢幕中斷時暫用主螢幕。','Use the primary display while the selected display is disconnected.')}</div></div>
@@ -5370,6 +5415,7 @@ svg { display: block; }
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             ${(() => {
               const u = updateState || S.update || {};
+              if (u.rollback) return `<button class="action-pill" data-check-update="1" ${['downloading','verifying','installing'].includes(u.status) ? 'disabled' : ''}>${uiText('检查更新','檢查更新','Check for updates')}</button>`;
               if (u.status === 'ready' && u.readyToInstall) return `<button class="action-pill primary" data-open-update-modal="1">${uiText('确认更新目标','確認更新目標','Review update')}</button>`;
               if (u.updateAvailable && u.latest) return `<button class="action-pill primary" data-open-update-modal="1">查看新版本 v${esc(u.latest.version)}</button>`;
               return `<button class="action-pill primary" data-check-update="1" ${u.status === 'checking' ? 'disabled' : ''}>${u.status === 'checking' ? '检查中…' : '检查更新'}</button>`;
@@ -5378,6 +5424,19 @@ svg { display: block; }
             <button class="action-pill" data-open-release-page="1">GitHub 发布页</button>
           </div>
         </div>
+        ${(() => {
+          const current = updateState || S.update || {};
+          const versions = current.rollbackVersions || [];
+          if (!versions.length) return '';
+          if (!versions.includes(rollbackChoice)) rollbackChoice = versions[0];
+          const busy = ['checking','downloading','verifying','installing'].includes(current.status) || current.probe?.running;
+          const resume = current.rollback && (busy || current.latest?.version === rollbackChoice);
+          const label = uiText('版本回退','版本回復','Version rollback');
+          return `<div class="setting-row"><div class="row-copy"><div class="row-title">${label}</div>
+            <div class="row-desc">${uiText('选择旧正式版，下载校验后再确认重启。保留本机数据。','選擇舊正式版，下載驗證後再確認重新啟動。保留本機資料。','Choose a previous release. Review it before restarting. Local data stays in place.')}</div></div>
+            <div class="rollback-actions"><select id="rollbackVersion" aria-label="${label}" ${busy ? 'disabled' : ''}>${versions.map(version => `<option value="${esc(version)}" ${version === rollbackChoice ? 'selected' : ''}>v${esc(version)}</option>`).join('')}</select>
+            <button class="action-pill" data-rollback-review ${busy && !resume ? 'disabled' : ''}>${resume && current.status !== 'available' ? uiText('查看回退进度','檢視回復進度','Review status') : uiText('查看回退','檢視回復','Review rollback')}</button></div></div>`;
+        })()}
         <div class="setting-row">
           <div class="row-copy">
             <div class="row-title">${uiText('正在运行的程序','執行中的程式','Running executable')}</div>
@@ -5756,7 +5815,7 @@ svg { display: block; }
     const groups = {...editor.layout, hidden:editor.catalog.map(item => item.key).filter(key => !shown.includes(key))};
     const hint = isBar
       ? uiText('调整项目的区域和顺序。窄屏会把放不下的项目移入「•••」。','調整項目的區域和順序。窄螢幕會把放不下的項目移入「•••」。','Move or hide items. Extra items are available under ••• on narrow screens.')
-      : uiText('调整开关和快捷入口的顺序。两套风格共用此组合。','調整開關與快速入口的順序。兩套風格共用此組合。','Reorder controls and shortcuts. Both desktop styles share this arrangement.');
+      : uiText('调整开关和快捷入口的顺序。各风格共用此组合。','調整開關與快速入口的順序。各風格共用此組合。','Reorder controls and shortcuts. All styles share this arrangement.');
     const status = editor.canUndo ? uiText('已应用，可一次撤销本轮调整','已套用，可一次復原本輪調整','Applied · undo all changes in this session') : uiText('更改自动保存','變更自動儲存','Changes saved automatically');
     const section = ([zone, keys]) => {
       if (!keys.length) return '';
@@ -5840,7 +5899,7 @@ svg { display: block; }
   function dockSizeHtml(dock) {
     const classic = S.desktopStyle === 'macos';
     const vertical = ['left','right'].includes(dock.edge);
-    const style = classic ? uiText('macOS 经典','macOS 經典','macOS Classic') : uiText('海港融合','海港融合','Harbor Fusion');
+    const style = desktopStyleName(S.desktopStyle);
     const lengthLabel = vertical ? uiText('长度 · 上下','長度 · 上下','Length · vertical') : uiText('长度 · 左右','長度 · 左右','Length · horizontal');
     const depthLabel = vertical ? uiText('厚度 · 左右','厚度 · 左右','Depth · horizontal') : uiText('厚度 · 上下','厚度 · 上下','Depth · vertical');
     const expanded = document.querySelector('.dock-sizing details')?.open;
@@ -5853,7 +5912,7 @@ svg { display: block; }
     return `<div class="group-label">${uiText('Dock 大小','Dock 大小','Dock size')} · ${style}</div>
       <div class="setting-group dock-sizing">
         ${row('scale',uiText('整体大小','整體大小','Overall size'),70,140)}
-        <div class="row-desc">${uiText('图标与底板一起缩放，两套风格分别保存。','圖示與底板一起縮放，兩種風格分別儲存。','Scale icons and background together. Saved separately for each style.')}</div>
+        <div class="row-desc">${uiText('图标与底板一起缩放，各风格分别保存。','圖示與底板一起縮放，各風格分別儲存。','Scale icons and background together. Saved separately for each style.')}</div>
         <details ${expanded ? 'open' : ''}><summary>${uiText('单独调底板','單獨調底板','Adjust background separately')}</summary>
           <div class="row-desc">${uiText('只改变留白，图标大小不变。长度按可用屏幕空间计算，至少容纳现有图标。','只改變留白，圖示大小不變。長度依可用螢幕空間計算，至少容納目前的圖示。','Keep icon size. Length is a share of the work area and always fits your icons.')}</div>
           ${row('length',lengthLabel,dock.minimumLength || 1,100)}
@@ -5932,7 +5991,7 @@ svg { display: block; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDockSize(); });
 
   function dockMotionHtml(dock) {
-    const style = S.desktopStyle === 'macos' ? uiText('macOS 经典','macOS 經典','macOS Classic') : uiText('海港融合','海港融合','Harbor Fusion');
+    const style = desktopStyleName(S.desktopStyle);
     const motion = dock.motion || {launch:true, attention:true, edge:true, reduced:false};
     const entries = [
       ['launch',uiText('启动反馈','啟動回饋','Launch'),uiText('启动时滑入，点击应用时图标轻弹。','啟動時滑入，點擊應用程式時圖示輕彈。','Slide in on startup and bounce a clicked icon.')],
@@ -5973,13 +6032,14 @@ svg { display: block; }
             <div class="layout-grid">
               ${layout.presets.map(item => `
                 <button class="mat-tile ${item.active ? 'active' : ''}" data-layout-preset="${esc(item.key)}" aria-pressed="${!!item.active}">
-                  <span class="layout-screen ${item.menubar ? 'has-bar' : ''}" aria-hidden="true">
+                  <span class="layout-screen ${item.key === 'smooth' ? 'smooth' : item.menubar ? 'has-bar' : ''}" aria-hidden="true">
                     <span class="layout-strip ${esc(item.edge)}"><i></i><i></i><i></i><i></i></span>
                   </span>
                   <span class="mat-name">${esc(item.title)}</span>
-                  <span class="mat-sub">${item.menubar ? '顶部状态栏' : '灵动岛'} · ${{bottom:'底部', left:'左侧', right:'右侧'}[item.edge]}</span>
+                  <span class="mat-sub">${item.key === 'smooth' ? '活动胶囊' : item.menubar ? '顶部状态栏' : '灵动岛'} · ${{bottom:'底部', left:'左侧', right:'右侧'}[item.edge]}</span>
                 </button>`).join('')}
             </div>
+            ${S.desktopStyle === 'smooth' ? `<div class="row-desc">${uiText('左侧打开启动台、搜索和窗口总览。中间保留应用。右侧显示下载、专注和音乐，点时钟展开活动，点滑杆打开控制中心。','左側開啟啟動台、搜尋與視窗總覽。中間保留應用程式。點右側時鐘展開活動，點滑桿開啟控制中心。','Launcher, search and overview on the left. Apps in the middle. Click the clock for activities or the sliders for controls.')}</div>` : ''}
             ${layout.canUndo ? `<div class="layout-review">
               <span>可继续试选，撤销会回到最初的布局。</span>
               <button class="action-pill" data-layout-preset="undo">撤销</button>
@@ -6022,10 +6082,10 @@ svg { display: block; }
               <button class="lume-switch" role="switch" aria-checked="${!!d.visible}" data-toggle="dock"></button>
             </div>
             <div class="setting-row">
-              <div class="row-copy"><div class="row-title">${uiText('图标镜面倒影','圖示鏡面倒影','Icon reflections')}</div><div class="row-desc">${S.desktopStyle === 'macos'
-                ? uiText('macOS 经典不使用倒影，切回海港融合时保留原设置','macOS 經典不使用倒影，切回海港融合時保留原設定','macOS Classic keeps your reflection setting for Harbor Fusion.')
+              <div class="row-copy"><div class="row-title">${uiText('图标镜面倒影','圖示鏡面倒影','Icon reflections')}</div><div class="row-desc">${S.desktopStyle !== 'fusion'
+                ? uiText('切回海港融合时恢复倒影设置','切回海港融合時恢復倒影設定','Reflections are available in Harbor Fusion.')
                 : uiText('在图标下方呈现柔和玻璃倒影效果','在圖示下方顯示玻璃倒影','Show soft reflections under Dock icons.')}</div></div>
-              <button class="lume-switch" role="switch" aria-checked="${dockReflectionVisible(S)}" data-dock-refl="1" ${S.desktopStyle === 'macos' ? 'disabled' : ''}></button>
+              <button class="lume-switch" role="switch" aria-checked="${dockReflectionVisible(S)}" data-dock-refl="1" ${S.desktopStyle !== 'fusion' ? 'disabled' : ''}></button>
             </div>
             <div class="setting-row">
               <div class="row-copy"><div class="row-title">Dock 底板配色</div><div class="row-desc">可独立调整或跟随当前主题</div></div>
@@ -6036,7 +6096,7 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy"><div class="row-title" id="dock-tint-label">${uiText('壁纸跟色','桌布跟色','Wallpaper tint')}</div><div class="row-desc">${d.theme && d.theme !== 'original'
                 ? uiText('手动配色优先。切回「默认哑光」后生效。','手動配色優先。切回「預設霧面」後生效。','Manual colors take priority. Switch back to the default palette to use wallpaper tint.')
-                : uiText('Dock 底板和窗口预览随静态壁纸变色。两种风格分别保存。','Dock 底板和視窗預覽隨靜態桌布變色。兩種風格分別儲存。','Tint the Dock and previews from your static wallpaper. Saved separately for each style.')}</div></div>
+                : uiText('Dock 底板和窗口预览随静态壁纸变色。各风格分别保存。','Dock 底板和視窗預覽隨靜態桌布變色。各風格分別儲存。','Tint the Dock and previews from your static wallpaper. Saved separately for each style.')}</div></div>
               <button class="lume-switch" role="switch" aria-labelledby="dock-tint-label" aria-checked="${!!d.wallpaperTint}" data-dock-wallpaper-tint="1"></button>
             </div>
           </div>${dockMotionHtml(d)}`;
@@ -6079,7 +6139,7 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title" id="dock-bin-label">${uiText('显示回收站','顯示資源回收筒','Show Recycle Bin')}</div>
-                <div class="row-desc">${uiText('在贴边 Dock 末尾打开 Windows 回收站。两套风格分别记忆。','在貼邊 Dock 末端開啟 Windows 資源回收筒。兩種風格分別記憶。','Open the Windows Recycle Bin from the end of the edge Dock. Saved separately for each style.')}</div>
+                <div class="row-desc">${uiText('在贴边 Dock 末尾打开 Windows 回收站。各风格分别记忆。','在貼邊 Dock 末端開啟 Windows 資源回收筒。各風格分別記憶。','Open the Windows Recycle Bin from the end of the edge Dock. Saved separately for each style.')}</div>
               </div>
               <button class="lume-switch" role="switch" aria-labelledby="dock-bin-label" aria-checked="${d.recycleBin ?? (S.desktopStyle === 'macos')}" data-dock-recycle-bin="1"></button>
             </div>
@@ -6624,18 +6684,26 @@ svg { display: block; }
                   <input type="checkbox" id="orgAutoNewChk" ${S.organizerAutoNew ? 'checked' : ''} />
                   自动收纳新增项目
                 </label>
-                <label class="org-check">
-                  <input type="checkbox" id="orgHideDeskChk" ${orgHideDesktopCheck ? 'checked' : ''} />
-                  同时隐藏原桌面图标
+                <label class="org-check" title="只设置收纳时的行为。临时显示图标不会取消下次手动开启收纳时的选择。">
+                  <input type="checkbox" id="orgHideDeskChk" ${(anyOrgRunning ? S.desktopIcons?.organizerHideOnRestore : S.desktopIcons?.organizerHideOnOpen) !== false && !S.app.coexist ? 'checked' : ''} ${S.app.coexist ? 'disabled' : ''} />
+                  ${anyOrgRunning ? '收纳时隐藏原桌面图标' : '开启时隐藏原桌面图标'}
                 </label>
                 ${games ? `<button class="action-pill" data-collect-games title="把识别到的游戏和启动器加入「${esc(S.organizerGamesTarget || '游戏')}」，保留原分类">一键收纳游戏 (${games})</button>` : ''}
                 ${anyOrgRunning
                   ? `<button class="action-pill" data-auto-organize="1" title="补充未归类的桌面项目，保留已有收纳盒与手动添加的内容">补充未分类</button>
-                     <button class="action-pill primary" data-toggle-organizer="1">关闭收纳并恢复图标</button>`
+                     <button class="action-pill primary" data-toggle-organizer="1" title="关闭所有收纳盒并显示桌面图标，包括手动隐藏的图标">${S.app.coexist ? '关闭收纳盒' : '关闭收纳并恢复图标'}</button>`
                   : `<button class="action-pill primary" data-auto-organize="1">整理并开启收纳盒</button>`}
               </div>
             `);
-        body.querySelector('#orgHideDeskChk').onchange = event => { orgHideDesktopCheck = event.target.checked; };
+        body.querySelector('#orgHideDeskChk').onchange = async event => {
+          const input = event.target;
+          input.disabled = true;
+          const result = await rpc('setOrganizerIconPreference', {hideDesktopIcons: input.checked});
+          if (!result.ok) input.checked = !input.checked;
+          input.disabled = false;
+          if (result.state) syncState(result.state);
+          if (result.error) toast(result.error);
+        };
         body.querySelector('#orgSingleWindowChk').onchange = async event => {
           const input = event.target;
           input.disabled = true;
@@ -7244,9 +7312,6 @@ svg { display: block; }
   function syncState(state) {
     if (!state) return;
     const firstLoad = !S;
-    if (firstLoad || S.desktopIcons?.organizerHideOnRestore !== state.desktopIcons?.organizerHideOnRestore) {
-      orgHideDesktopCheck = state.desktopIcons?.organizerHideOnRestore !== false;
-    }
     const changedLanguage = firstLoad || S.app.language !== state.app.language;
     if (S && (state.desktopStyle !== S.desktopStyle || state.dock?.edge !== S.dock?.edge)) {
       ++dockSaveId;
@@ -7268,11 +7333,13 @@ svg { display: block; }
     applyTheme(S.app.studioTheme);
     updateTelemetry(S.telemetry);
     const top = topSurface(S);
-    const style = top.mac ? uiText('macOS 经典','macOS 經典','macOS Classic') : uiText('海港融合','海港融合','Harbor Fusion');
-    document.getElementById('heroIslandStatus').textContent = `${style} · ${top.title} ${top.running ? uiText('已开启','已開啟','On') : uiText('未运行','未執行','Off')}`;
+    const style = desktopStyleName(S.desktopStyle);
+    const smooth = S.desktopStyle === 'smooth';
+    const activeTop = smooth ? !!S.dock?.visible : top.running;
+    const statusLabel = smooth ? uiText('活动胶囊','活動膠囊','Activity pill') : top.title;
+    document.getElementById('heroIslandStatus').textContent = `${style} · ${statusLabel} ${activeTop ? uiText('已开启','已開啟','On') : uiText('未运行','未執行','Off')}`;
     const statusDot = document.getElementById('heroStatusDot');
     if (statusDot) {
-      const activeTop = top.running;
       statusDot.style.background = activeTop ? '#34d399' : '#94a3b8';
       statusDot.style.boxShadow = activeTop ? '0 0 8px rgba(52, 211, 153, 0.65)' : 'none';
     }
@@ -7289,7 +7356,9 @@ svg { display: block; }
     }
     const styleBtn = document.getElementById('heroToggleStyle');
     if (styleBtn) {
-      styleBtn.textContent = top.mac ? uiText('切换为海港融合','切換為海港融合','Use Harbor Fusion') : uiText('切换为 macOS 经典','切換為 macOS 經典','Use macOS Classic');
+      styleBtn.setAttribute('aria-label', uiText('桌面风格','桌面風格','Desktop style'));
+      for (const option of styleBtn.options) option.textContent = desktopStyleName(option.value);
+      styleBtn.value = S.desktopStyle || 'fusion';
     }
     document.getElementById('heroToggleIsland').textContent = (top.enabled ? uiText('关闭','關閉','Hide ') : uiText('开启','開啟','Show ')) + top.title;
 
@@ -7792,12 +7861,17 @@ svg { display: block; }
     if (res && res.state) syncState(res.state);
     if (res && (res.message || res.error)) toast(res.message || res.error);
   });
-  document.getElementById('heroToggleStyle').addEventListener('click', async () => {
-    const cur = (S && S.desktopStyle) || 'fusion';
-    const next = cur === 'macos' ? 'fusion' : 'macos';
-    const res = await rpc('setDesktopStyle', { style: next });
-    if (res && res.state) syncState(res.state);
-    if (res && res.toast) toast(res.toast);
+  document.getElementById('heroToggleStyle').addEventListener('change', async event => {
+    const choice = event.currentTarget;
+    choice.disabled = true;
+    try {
+      const res = await rpc('setDesktopStyle', { style: choice.value });
+      if (res?.state) syncState(res.state);
+      if (res?.error || res?.toast) toast(res.error || res.toast);
+    } finally {
+      choice.value = S?.desktopStyle || 'fusion';
+      choice.disabled = false;
+    }
   });
   document.getElementById('heroToggleIsland').addEventListener('click', async () => {
     const res = await rpc(topSurface(S).action);
@@ -8062,6 +8136,12 @@ svg { display: block; }
       }
       return;
     }
+    if (e.target.closest('[data-repair-startup]')) {
+      const result = await rpc('savePreferences', {autostart:true});
+      if (result.state) syncState(result.state);
+      toast(result.ok ? uiText('已更新登录启动项','已更新登入啟動項','Sign-in entry updated') : result.error);
+      return;
+    }
     const pt = e.target.closest('[data-pref-toggle]');
     if (pt && S) {
       const k = pt.dataset.prefToggle;
@@ -8198,7 +8278,7 @@ svg { display: block; }
       return;
     }
     if (e.target.closest('[data-toggle-organizer]')) {
-      const res = await rpc('toggleDesktopOrganizer', { hideDesktopIcons: !!orgHideDesktopCheck });
+      const res = await rpc('closeDesktopOrganizer');
       if (res && res.state) syncState(res.state);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
       setTimeout(async () => {
@@ -8208,7 +8288,7 @@ svg { display: block; }
       return;
     }
     if (e.target.closest('[data-auto-organize]')) {
-      const res = await rpc('autoOrganizeDesktop', { hideDesktopIcons: !!orgHideDesktopCheck });
+      const res = await rpc('autoOrganizeDesktop');
       if (res && res.state) syncState(res.state);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
       setTimeout(async () => {
@@ -8716,6 +8796,19 @@ svg { display: block; }
       if (res && (res.message || res.error)) toast(res.message || res.error);
       return;
     }
+    if (e.target.closest('[data-rollback-review]')) {
+      const version = document.getElementById('rollbackVersion')?.value;
+      if (!version) return;
+      if (updateState?.rollback && updateState.latest?.version === version) {
+        openUpdateModal(updateState);
+        return;
+      }
+      const result = await rpc('selectAppRollback', {version});
+      if (result?.update) syncUpdateState(result.update);
+      if (result?.ok && result.update?.rollback) openUpdateModal(result.update);
+      else toast(result?.error);
+      return;
+    }
     if (e.target.closest('[data-check-update]')) {
       updateModalManualPending = true;
       const res = await rpc('checkAppUpdate', { manual: true });
@@ -8884,10 +8977,18 @@ svg { display: block; }
   document.getElementById('updateBackdrop')?.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'updateBackdrop') closeUpdateModal();
   });
+  document.addEventListener('change', event => {
+    if (event.target.id === 'rollbackVersion') {
+      rollbackChoice = event.target.value;
+      const review = document.querySelector('[data-rollback-review]');
+      if (review) review.textContent = uiText('查看回退','檢視回復','Review rollback');
+    }
+  });
   document.getElementById('updPrimaryBtn')?.addEventListener('click', async (e) => {
     const act = e.currentTarget.dataset.updAct;
+    const rollback = e.currentTarget.dataset.rollback;
     if (act === 'download') {
-      const res = await rpc('downloadAppUpdate');
+      const res = rollback ? await rpc('downloadAppRollback', {version:rollback}) : await rpc('downloadAppUpdate');
       if (res && res.update) syncUpdateState(res.update);
       if (res && res.error) toast(res.error);
     } else if (act === 'install') {
@@ -8895,7 +8996,7 @@ svg { display: block; }
       const {updVersion:version, updTarget:target} = e.currentTarget.dataset;
       installRequested = true;
       renderUpdateModal();
-      const res = await rpc('installAppUpdate', {version, target}).finally(() => { installRequested = false; });
+      const res = await rpc('installAppUpdate', {version, target, rollback:!!rollback}).finally(() => { installRequested = false; });
       if (res?.update) syncUpdateState(res.update);
       else renderUpdateModal();
       if (res && (res.toast || res.error)) toast(res.toast || res.error);

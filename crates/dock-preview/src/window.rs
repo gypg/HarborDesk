@@ -23,6 +23,7 @@ pub(crate) mod preview_qa;
 #[cfg(test)]
 mod session_qa;
 mod sizing;
+mod smooth;
 mod startup_pref;
 mod theme_pref;
 mod theme_qa;
@@ -45,6 +46,7 @@ use crate::{
 };
 use harbor_app_preferences::{
     runtime::{current_runtime_policy, preferences_changed_message},
+    shell_state::DockStyle,
     tr, Preferences, RuntimePolicy,
 };
 use harbor_dock_core::reflection::Edge;
@@ -123,6 +125,7 @@ struct Ui {
     back: Backdrop,
     reflection: bool,
     macos_style: bool,
+    smooth_feed: Option<smooth::Feed>,
     dock_size: harbor_app_preferences::shell_state::DockSize,
     sizing: sizing::Editor,
     motion: harbor_app_preferences::shell_state::DockMotion,
@@ -151,14 +154,18 @@ struct Ui {
 }
 
 impl Ui {
-    fn set_style(&mut self, macos: bool) {
-        self.macos_style = macos;
-        self.scene.set_macos_style(macos);
+    fn set_style(&mut self, style: impl Into<DockStyle>) {
+        let style = style.into();
+        self.macos_style = style == DockStyle::Classic;
+        if style != DockStyle::Smooth {
+            self.smooth_feed = None;
+        }
+        self.scene.set_style(style);
         self.running_signature.clear();
     }
 
     fn draw_reflections(&self) -> bool {
-        self.reflection && !self.macos_style && !self.policy.pause_background_effects
+        self.reflection && self.scene.style() == DockStyle::Fusion && !self.policy.pause_background_effects
     }
 
     unsafe fn apply_behavior(&mut self, shell: &harbor_app_preferences::ShellState) {
@@ -172,9 +179,8 @@ impl Ui {
     }
 
     unsafe fn apply_look(&mut self, shell: &harbor_app_preferences::ShellState, material: bool, theme: bool) {
-        let alternate = shell.alternate_dock_profile();
         if material {
-            self.appearance = appearance_pref::open(alternate);
+            self.appearance = appearance_pref::open(shell.dock_profile());
             self.mode = self.appearance.initial_mode(Mode::Liquid);
             self.notice = self.appearance.notice();
         }
@@ -492,8 +498,12 @@ unsafe fn command(h: HWND, id: u32) {
         SYNC_DOCK_SIZE => return sizing::reload(h),
         _ => {}
     }
-    if matches!(id, 113 | 121..=124 | 182 | 187 | 188) || id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT {
+    if matches!(id, 113 | 121..=124 | 182 | 187 | 188 | smooth::STYLE) || id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT {
         sizing::cancel(h);
+    }
+    if matches!(id, smooth::ACTIVITY | smooth::CONTROLS) {
+        smooth::open(h, id);
+        return;
     }
     if let Some(action) = crate::actions::panel(id) {
         input::dispatch(h, 6, action);
@@ -612,13 +622,18 @@ unsafe fn command(h: HWND, id: u32) {
         return;
     }
     let saved_layout = id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT;
-    if matches!(id, 187 | 188) || saved_layout {
+    if matches!(id, 187 | 188 | smooth::STYLE) || saved_layout {
+        let style = match id {
+            188 => DockStyle::Classic,
+            smooth::STYLE => DockStyle::Smooth,
+            _ => DockStyle::Fusion,
+        };
         let interactive = with(|u| u.action_log.is_none()).unwrap_or(false);
         if !interactive {
             if !saved_layout {
                 with(|ui| {
                     ui.dock_size = Default::default();
-                    ui.set_style(id == 188);
+                    ui.set_style(style);
                 });
                 edge_host::reanchor(h);
                 update_menu(h);
@@ -630,9 +645,8 @@ unsafe fn command(h: HWND, id: u32) {
             edge_host::set_edge(h, layout_edge(&state.dock_edge));
             state
         } else {
-            let macos = id == 188;
             match harbor_app_preferences::shell_state::update_in_env(|state| {
-                state.set_desktop_style(macos);
+                state.set_dock_style(style);
             }) {
                 Ok(state) => state,
                 Err(error) => {
@@ -642,7 +656,7 @@ unsafe fn command(h: HWND, id: u32) {
                 }
             }
         };
-        let (macos, menubar, island) = (shell.desktop_style == "macos", shell.menubar_enabled, shell.island_enabled);
+        let (menubar, island) = (shell.menubar_enabled, shell.island_enabled);
         if !menubar {
             crate::actions::close_menubar_in_process();
         }
@@ -650,11 +664,12 @@ unsafe fn command(h: HWND, id: u32) {
             crate::actions::close_activity_island_in_process();
         }
         with(|ui| {
-            if ui.macos_style != macos {
+            if ui.scene.style() != shell.dock_style() {
                 ui.apply_look(&shell, true, true);
             }
-            ui.set_style(macos);
+            ui.set_style(shell.dock_style());
             ui.apply_behavior(&shell);
+            smooth::poll(ui);
         });
         window_preview::theme_changed();
         if island && FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null()) == 0 {
@@ -827,7 +842,7 @@ unsafe fn command(h: HWND, id: u32) {
             u.mode = appearance_pref::preview_mode(id).unwrap();
             u.warning = None;
         }
-        110 if !u.macos_style => {
+        110 if u.scene.style() == DockStyle::Fusion => {
             u.reflection = !u.reflection;
             if u.action_log.is_none() {
                 let next = u.reflection;
@@ -910,7 +925,7 @@ unsafe fn update_menu(h: HWND) {
     if menu == 0 {
         return;
     }
-    let Some((mode, dock_edge, macos, checks, startup, appearance, theme)) = with(|u| {
+    let Some((mode, dock_edge, reflections, checks, startup, appearance, theme)) = with(|u| {
         startup_pref::refresh(&mut u.startup);
         let before = u.appearance.notice();
         appearance_pref::refresh(&mut u.appearance);
@@ -924,9 +939,9 @@ unsafe fn update_menu(h: HWND) {
         (
             u.mode,
             u.dock_edge,
-            u.macos_style,
+            u.scene.style() == DockStyle::Fusion,
             [
-                (110, !u.macos_style && u.reflection),
+                (110, u.scene.style() == DockStyle::Fusion && u.reflection),
                 (111, u.reduced),
                 (112, u.back == Backdrop::Grid),
                 (113, u.edge.is_some()),
@@ -965,7 +980,7 @@ unsafe fn update_menu(h: HWND) {
         },
         MF_BYCOMMAND,
     );
-    EnableMenuItem(o, 110, MF_BYCOMMAND | if macos { MF_GRAYED } else { MF_ENABLED });
+    EnableMenuItem(o, 110, MF_BYCOMMAND | if reflections { MF_ENABLED } else { MF_GRAYED });
     for (id, on) in checks {
         CheckMenuItem(
             o,
@@ -1236,6 +1251,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             update_island::changed(h, w != 0);
             0
         }
+        WM_TIMER if w == harbor_studio::desktop_tools::session::SHELL_RETRY => {
+            harbor_studio::desktop_tools::session::retry_startup(h);
+            0
+        }
         WM_TIMER if w == update_island::CHECK => {
             update_island::check(h);
             0
@@ -1285,7 +1304,8 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                 ui.policy = next;
                 changed
             });
-            if tint_changed || changed == Some(true) {
+            let status_changed = with(smooth::poll) == Some(true);
+            if tint_changed || changed == Some(true) || status_changed {
                 refresh(h);
             }
             sync_running_apps(h);
@@ -1658,9 +1678,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         } else {
             harbor_app_preferences::ShellState::default()
         };
-        let alternate = saved_shell.alternate_dock_profile();
         let appearance = if is_interactive(&how) {
-            appearance_pref::open(alternate)
+            appearance_pref::open(saved_shell.dock_profile())
         } else {
             appearance_pref::State::disabled()
         };
@@ -1700,8 +1719,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         };
         let policy = current_runtime_policy(&prefs);
         let mut scene = Scene::from_layout(&layout);
-        let initial_macos = is_interactive(&how) && saved_shell.desktop_style == "macos";
-        scene.set_macos_style(initial_macos);
+        scene.set_style(saved_shell.dock_style());
         let initial_running_order = persist_dir
             .as_deref()
             .map(crate::running_apps::load_order)
@@ -1729,6 +1747,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             back: Backdrop::Harbor,
             reflection: saved_shell.dock_reflection,
             macos_style: is_interactive(&how) && saved_shell.desktop_style == "macos",
+            smooth_feed: None,
             dock_size: saved_shell.dock_size(),
             sizing: sizing::Editor::default(),
             reduced: system_reduced() || saved_shell.dock_motion().reduced,
@@ -1810,8 +1829,10 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                 let watch = harbor_performance_panel::SessionWatch::listen(h);
                 with(|ui| ui.session_watch = watch);
                 polling::start(h);
-                harbor_studio::desktop_tools::apply_saved_taskbar_policy(&saved_shell);
-                harbor_studio::desktop_tools::icon_policy::restore_manual(&saved_shell);
+                if with(smooth::poll) == Some(true) {
+                    refresh(h);
+                }
+                harbor_studio::desktop_tools::session::apply_startup(h, &saved_shell);
                 harbor_studio::desktop_tools::icon_policy::refresh(h);
                 if saved_shell.menubar_enabled {
                     let _ = crate::actions::open_menubar_in_process();
@@ -1836,6 +1857,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                         });
                 }
                 UpdateWindow(h);
+                harbor_app_preferences::runtime_log::info("desktop-session", "Dock 窗口及消息循环已就绪");
                 let mut m = zeroed();
                 loop {
                     match GetMessageW(&mut m, 0, 0, 0) {

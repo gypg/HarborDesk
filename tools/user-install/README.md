@@ -8,7 +8,7 @@
 
 ```powershell
 $tool = '.\tools\user-install\HarborDock-UserInstall.ps1'
-$zip = Join-Path $HOME 'Downloads\HarborDock-1.0.8-windows-x64-public.zip'
+$zip = Join-Path $HOME 'Downloads\HarborDock-1.0.9-windows-x64-public.zip'
 $sha = '从可信发行记录复制的 64 位 SHA-256'
 & $tool Install -ZipPath $zip -ExpectedSHA256 $sha
 ```
@@ -33,13 +33,13 @@ $sha = '从可信发行记录复制的 64 位 SHA-256'
 
 ## 隔离集成测试
 
-测试在系统临时目录建立独立的 `LOCALAPPDATA`，实际安装并运行传入的发行 ZIP；随后检查并排升级、回退、卸载、错误散列、失败升级、外来目录、junction、损坏状态及配置哨兵。测试完成后只清理自己的临时目录。
+测试在系统临时目录建立独立的 `LOCALAPPDATA`，实际安装并运行传入的发行 ZIP；随后检查并排升级、回退、卸载、错误散列、失败升级、外来目录、junction、损坏状态、应用内旧纯路径自启迁移/回退/关闭不复活/外部命令保留及配置哨兵。测试完成后只清理自己的临时目录与独立 QA 注册表前缀。
 
 ```powershell
 $pair = @(
   '-PreviousZip', (Join-Path $HOME 'Downloads\HarborDock-1.0.7-windows-x64-public.zip'),
   '-PreviousSHA256', '旧版 ZIP SHA-256',
-  '-NextZip', (Join-Path $HOME 'Downloads\HarborDock-1.0.8-windows-x64-public.zip'),
+  '-NextZip', (Join-Path $HOME 'Downloads\HarborDock-1.0.9-windows-x64-public.zip'),
   '-NextSHA256', '新版 ZIP SHA-256'
 )
 powershell.exe -NoProfile -File .\tools\user-install\test-user-install.ps1 @pair

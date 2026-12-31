@@ -137,7 +137,8 @@ fn apply_inner(request: Request, reopening: bool) -> Result<(), String> {
     if next != hidden || !next {
         let sync_system = sync_visible_preference(request, system_hidden)
             && (system_hidden.is_some() || win_impl::registered_shell());
-        if let Err(error) = win_impl::change_icons(view, list, next, sync_system) {
+        let sync_view = !matches!(request, Request::Release(Some(IconHideSource::Idle { .. })));
+        if let Err(error) = win_impl::change_icons(view, list, next, sync_system, sync_view) {
             if next && unsafe { IsWindowVisible(list) != 0 } {
                 record(previous)?;
             }
@@ -160,6 +161,9 @@ pub(super) fn hide(source: IconHideSource) -> Result<(), String> {
 }
 
 pub(crate) fn reopen_organizer() -> Result<(), String> {
+    if !crate::is_any_organizer_running() {
+        return Ok(());
+    }
     apply_inner(Request::Hide(IconHideSource::Organizer), true)
 }
 

@@ -16,7 +16,10 @@ pub(super) unsafe fn target(h: HWND, x: i32, y: i32) -> Option<Target> {
             .find(|(l, r, _, _)| x >= *l as f32 && x < *r as f32)
             .map(|b| Target::Button(b.2))
     } else {
-        with(|u| u.scene.hit(x, y)).flatten().map(Target::Item)
+        with(|ui| {
+            ui.scene.smooth_hit(x, y).map(|zone| Target::Button(smooth::button(zone)))
+                .or_else(|| ui.scene.hit(x, y).map(Target::Item))
+        }).flatten()
     }
 }
 pub(super) unsafe fn down(h: HWND, l: LPARAM) {
@@ -168,6 +171,9 @@ unsafe fn anchor(h: HWND, i: usize) -> Option<harbor_control_center::Bounds> {
 }
 pub(super) unsafe fn item_screen_rect(h: HWND, i: usize) -> Option<RECT> {
     let r = with(|ui| ui.scene.slots.get(i).copied()).flatten()?;
+    screen_rect(h, r)
+}
+pub(super) unsafe fn screen_rect(h: HWND, r: harbor_dock_core::Rect) -> Option<RECT> {
     let v = view(h);
     let r = v.rect(r.x, r.y, r.x + r.width, r.y + r.height);
     let mut a = POINT {
@@ -307,10 +313,11 @@ unsafe fn build_theme_submenu() -> Vec<modern_menu::Entry> {
 
 unsafe fn build_style_submenu() -> Vec<modern_menu::Entry> {
     use modern_menu::{Entry, Icon};
-    let is_macos = with(|u| u.macos_style).unwrap_or(false);
+    let style = with(|ui| ui.scene.style()).unwrap_or_default();
     vec![
-        Entry::checked(188, "macOS 经典风格（状态栏 + Dock）", Icon::Spark, is_macos),
-        Entry::checked(187, "海港融合风格（灵动岛 + Dock）", Icon::Layers, !is_macos),
+        Entry::checked(188, "macOS 经典风格（状态栏 + Dock）", Icon::Spark, style == DockStyle::Classic),
+        Entry::checked(187, "海港融合风格（灵动岛 + Dock）", Icon::Layers, style == DockStyle::Fusion),
+        Entry::checked(smooth::STYLE, "Smooth 分区（搜索 + 应用 + 活动）", Icon::Edge, style == DockStyle::Smooth),
     ]
 }
 
@@ -328,12 +335,13 @@ unsafe fn build_dock_quick_submenu(h: HWND) -> Vec<modern_menu::Entry> {
     use modern_menu::{Entry, Icon};
     let src = GetSubMenu(edge_host::menu(h), 0);
     let is_checked = |id: u32| (GetMenuState(src, id, MF_BYCOMMAND) & MF_CHECKED) != 0;
-    let is_macos = with(|u| u.macos_style).unwrap_or(false);
+    let style = with(|ui| ui.scene.style()).unwrap_or_default();
     let mut items = vec![
         Entry::action(169, "打开 HarborDock 主控台", Icon::Settings),
         Entry::Separator,
-        Entry::checked(188, "macOS 经典风格", Icon::Spark, is_macos),
-        Entry::checked(187, "海港融合风格", Icon::Layers, !is_macos),
+        Entry::checked(188, "macOS 经典风格", Icon::Spark, style == DockStyle::Classic),
+        Entry::checked(187, "海港融合风格", Icon::Layers, style == DockStyle::Fusion),
+        Entry::checked(smooth::STYLE, "Smooth 分区", Icon::Edge, style == DockStyle::Smooth),
         Entry::Separator,
         Entry::checked(103, "液态玻璃材质", Icon::Layers, is_checked(103)),
         Entry::checked(102, "磨砂玻璃材质", Icon::Layers, is_checked(102)),

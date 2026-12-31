@@ -46,15 +46,16 @@ pub(super) fn initial(read: bool) -> (Layout, Option<PathBuf>, Option<String>) {
     }
 }
 unsafe fn install(h: HWND, layout: Layout, selected: Option<Key>) {
-    let (cache, prev_canvas, macos) =
-        with(|u| (u.scene.artwork_for(&u.layout), u.scene.canvas_width, u.macos_style))
-            .unwrap_or_else(|| (Vec::new(), crate::scene::WIDTH as f32, false));
+    let (cache, prev_canvas, style) =
+        with(|ui| (ui.scene.artwork_for(&ui.layout), ui.scene.canvas_width, ui.scene.style()))
+            .unwrap_or_else(|| (Vec::new(), crate::scene::WIDTH as f32, DockStyle::Fusion));
     let mut scene = Scene::from_cached_layout(&layout, &cache);
-    scene.set_macos_style(macos);
+    scene.set_style(style);
     let pick = selected.and_then(|k| scene.handle(k));
     with(|u| {
         u.layout = layout;
         scene.fit_strip(u.scene.strip);
+        scene.smooth = u.scene.smooth.take();
         u.scene = scene;
         u.selected = pick;
         u.running_signature.clear();

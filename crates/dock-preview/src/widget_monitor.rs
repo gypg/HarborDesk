@@ -291,7 +291,10 @@ pub fn restore_enabled()->Result<usize,String>{
     for mut spec in specs {let identity=spec.identity(&local)?;if harbor_widget_style::runtime::should_restore(&identity)?{spec.restore=true;launch(spec)?;restored+=1}}Ok(restored)
 }
 pub fn default_run(run:impl FnOnce()->Result<(),String>)->Result<(),String>{
-    restore_enabled()?;let result=run();let stopped=shutdown();result.and(stopped)
+    if let Err(error) = restore_enabled() {
+        harbor_app_preferences::runtime_log::warn("widget-monitor", format!("组件恢复失败，继续启动 Dock：{error}"));
+    }
+    let result=run();let stopped=shutdown();result.and(stopped)
 }
 pub fn entry(args:&[OsString])->Option<Result<(),String>>{
     if args==[OsString::from("--widget-host-child")]{Some(child_entry())}else{None}

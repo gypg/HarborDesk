@@ -121,6 +121,26 @@ function Remove-TestJunction([string]$LinkPath, [string]$ExpectedTarget, [string
     }
 }
 
+function Read-TestRunValue([string]$Prefix) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($Prefix + '\Run', $false)
+    if ($null -eq $key) { return $null }
+    try { return $key.GetValue('HarborDesk', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
+    finally { $key.Dispose() }
+}
+
+function Write-TestRunValue([string]$Prefix, [string]$Value) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($Prefix + '\Run', $true)
+    try { $key.SetValue('HarborDesk', $Value, [Microsoft.Win32.RegistryValueKind]::String) }
+    finally { $key.Dispose() }
+}
+
+function Remove-TestRunValue([string]$Prefix) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($Prefix + '\Run', $true)
+    if ($null -eq $key) { return }
+    try { $key.DeleteValue('HarborDesk', $false) }
+    finally { $key.Dispose() }
+}
+
 $previous = (Resolve-Path -LiteralPath $PreviousZip).ProviderPath
 $next = (Resolve-Path -LiteralPath $NextZip).ProviderPath
 $verifier = Join-Path $script:Repo 'tools\verify-portable.ps1'
@@ -222,6 +242,36 @@ try {
     $damagedAfter = [Convert]::ToBase64String([IO.File]::ReadAllBytes($statePath))
     Assert-True ($damagedAfter -ceq $damagedBefore -and (Test-Path -LiteralPath (Get-InstallRoot $tamperLocal))) 'Tampered ownership state is refused and left byte-for-byte intact'
 
+    # In-app autostart migration: legacy bare path -> upgraded --startup -> rolled-back bare path,
+    # disabled entry stays off without resurrecting, and external commands are left untouched.
+    $qaPrefix = "Software\HarborDock.InstallQA-$tempGuid"
+    $startupLocal = New-TestLocal $temp 'startup'
+    $startupVersions = Join-Path (Get-InstallRoot $startupLocal) 'versions'
+    $prevExe = Join-Path (Join-Path $startupVersions $original) 'HarborDock.exe'
+    $nextExe = Join-Path (Join-Path $startupVersions $updated) 'HarborDock.exe'
+    $prevRunExpected = if ($original -match '^\d+\.\d+\.\d+$' -and [version]$original -ge [version]'1.0.9' -and ('"' + $prevExe + '"').Length -le 249) { '"' + $prevExe + '" --startup' } else { '"' + $prevExe + '"' }
+    $nextRunExpected = if ($updated -match '^\d+\.\d+\.\d+$' -and [version]$updated -ge [version]'1.0.9' -and ('"' + $nextExe + '"').Length -le 249) { '"' + $nextExe + '" --startup' } else { '"' + $nextExe + '"' }
+    $null = Invoke-ExpectedSuccess $startupLocal @('Install', $previous, $PreviousSHA256)
+    Write-TestRunValue $qaPrefix ('"' + $prevExe + '"')
+    $startupUp = Invoke-ExpectedSuccess $startupLocal (@('Upgrade', $next, $NextSHA256) + $forward)
+    Assert-True ($startupUp.ActiveVersion -ceq $updated) 'Startup migration upgrade activates target version'
+    Assert-True ((Read-TestRunValue $qaPrefix) -ceq $nextRunExpected) 'In-app legacy startup command upgrades to expected format'
+    $startupBack = Invoke-ExpectedSuccess $startupLocal (@('Rollback') + $reverse)
+    Assert-True ($startupBack.ActiveVersion -ceq $original) 'Startup migration rollback activates previous version'
+    Assert-True ((Read-TestRunValue $qaPrefix) -ceq $prevRunExpected) 'Rollback restores startup command format for target version'
+    Remove-TestRunValue $qaPrefix
+    $startupOff = Invoke-ExpectedSuccess $startupLocal (@('Upgrade', $next, $NextSHA256) + $forward)
+    Assert-True ($startupOff.ActiveVersion -ceq $updated) 'Upgrade succeeds after user disables startup entry'
+    Assert-True ($null -eq (Read-TestRunValue $qaPrefix)) 'Upgrade does not resurrect a disabled startup entry'
+    $startupStatus = Invoke-ExpectedSuccess $startupLocal @('Status')
+    Assert-True (-not ($startupStatus.PSObject.Properties.Name -ccontains 'Integrations') -or -not [bool]$startupStatus.Integrations.StartupOwned) 'Disabled startup clears owned flag in state'
+    $foreignCommand = '"C:\Outside\OtherApp.exe"'
+    Write-TestRunValue $qaPrefix $foreignCommand
+    $startupForeign = Invoke-ExpectedSuccess $startupLocal (@('Rollback') + $reverse)
+    Assert-True ($startupForeign.ActiveVersion -ceq $original) 'Rollback succeeds when startup entry is unowned external command'
+    Assert-True ((Read-TestRunValue $qaPrefix) -ceq $foreignCommand) 'External startup command is preserved untouched'
+    Remove-TestRunValue $qaPrefix
+
     Assert-True ((Get-FileHash -LiteralPath $previous).Hash -eq $PreviousSHA256) 'Previous archive remains unchanged'
     Assert-True ((Get-FileHash -LiteralPath $next).Hash -eq $NextSHA256) 'New archive remains unchanged'
     [pscustomobject]@{
@@ -230,9 +280,12 @@ try {
         next = $updated
         powershell = $PSVersionTable.PSVersion.ToString()
         assertions = $script:Assertions
-        scenarios = @('install-version-check', 'side-by-side-upgrade', 'rollback-roundtrip', 'uninstall-config-preserved', 'bad-hash', 'failed-upgrade-keeps-active', 'stale-target', 'unexpected-package', 'foreign-directory', 'junction', 'tampered-state')
+        scenarios = @('install-version-check', 'side-by-side-upgrade', 'rollback-roundtrip', 'uninstall-config-preserved', 'bad-hash', 'failed-upgrade-keeps-active', 'stale-target', 'unexpected-package', 'foreign-directory', 'junction', 'tampered-state', 'in-app-startup-migration', 'startup-disabled-not-resurrected', 'startup-external-preserved')
     } | ConvertTo-Json -Depth 4 -Compress
 } finally {
+    if ($tempGuid -cmatch '^[a-f0-9]{32}$') {
+        [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree("Software\HarborDock.InstallQA-$tempGuid", $false)
+    }
     $resolvedTemp = Get-NormalizedFullPath $temp
     $expectedTemp = Get-NormalizedFullPath (Join-Path $tempParent ('harbordock-user-install-test-' + $tempGuid))
     $resolvedParent = Get-NormalizedFullPath ([IO.Path]::GetDirectoryName($resolvedTemp))

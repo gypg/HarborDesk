@@ -55,7 +55,7 @@ impl State {
         Self::from_store(Store::open_in(directory))
     }
     pub(super) fn open(shell: &harbor_app_preferences::ShellState) -> Self {
-        let mut state = Self::from_store(Store::open_profile(shell.alternate_dock_profile()));
+        let mut state = Self::from_store(Store::open_profile(shell.dock_profile()));
         state.wallpaper_tint = shell.dock_wallpaper_tint();
         state
     }
@@ -185,8 +185,8 @@ pub(super) unsafe fn system_colors() -> Option<SystemColors> {
 }
 
 pub(crate) fn cli(value: Option<&str>) -> Result<(), String> {
-    let alternate = harbor_app_preferences::shell_state::load_from_env().alternate_dock_profile();
-    let mut store = Store::open_profile(alternate).map_err(|e| e.to_string())?;
+    let profile = harbor_app_preferences::shell_state::load_from_env().dock_profile();
+    let mut store = Store::open_profile(profile).map_err(|error| error.to_string())?;
     match value {
         None => {}
         Some("dark-violet") => store

@@ -24,12 +24,26 @@ pub trait StartupBackend {
     fn description(&self) -> &str;
 }
 pub fn command(executable: &Path) -> Result<Entry, String> {
+    match startup_command(executable, " --startup") {
+        Ok(entry) => Ok(entry),
+        Err(error) if error == "startup command exceeds Windows Run limit" => {
+            legacy_command(executable)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+pub fn legacy_command(executable: &Path) -> Result<Entry, String> {
+    startup_command(executable, "")
+}
+
+fn startup_command(executable: &Path, suffix: &str) -> Result<Entry, String> {
     crate::validate_local_path(executable)?;
     let path = executable.to_str().ok_or("executable must be Unicode")?;
     if !path.to_ascii_lowercase().ends_with(".exe") {
         return Err("startup target must be an .exe".into());
     }
-    let value = format!("\"{path}\"");
+    let value = format!("\"{path}\"{suffix}");
     if value.encode_utf16().count() > 259 {
         return Err("startup command exceeds Windows Run limit".into());
     }
@@ -61,7 +75,19 @@ pub fn same_command(entry: &Entry, expected: &Entry) -> bool {
             .map(|s| s.replace('/', "\\").to_lowercase())
     }
     match (decode(entry), decode(expected)) {
-        (Some(a), Some(b)) => a == b,
+        (Some(actual), Some(expected)) => actual == expected
+            || (actual.ends_with(".exe\"") && expected.strip_suffix(" --startup") == Some(actual.as_str())),
         _ => false,
     }
+}
+
+pub fn prepare_legacy_startup(executable: &Path, backend: &mut dyn StartupBackend) -> Result<bool, String> {
+    let legacy = legacy_command(executable)?;
+    let Ok(current) = command(executable) else { return Ok(false) };
+    let observed = backend.read()?.entry;
+    if !same_command(&observed, &current) || same_command(&observed, &legacy) {
+        return Ok(false);
+    }
+    backend.compare_exchange(&observed, &legacy)?;
+    Ok(true)
 }

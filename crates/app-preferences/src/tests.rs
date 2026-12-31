@@ -541,12 +541,25 @@ fn directory_resolution_only_expresses_migration_intent() {
 #[test]
 fn quoted_startup_commands_validate_and_preserve_raw_types() {
     let c = command(&executable()).unwrap();
+    let legacy = crate::startup::legacy_command(&executable()).unwrap();
+    assert_ne!(legacy, c);
+    assert!(same_command(&legacy, &c));
+    assert!(!same_command(&c, &legacy));
     assert_eq!(c.value_type, 1);
     assert!(same_command(&c, &c));
     let mut malformed = c.clone();
     malformed.bytes.as_mut().unwrap().pop();
     assert!(!same_command(&malformed, &c));
     assert!(command(Path::new("relative.exe")).is_err());
+    let base = r"C:\";
+    let suffix = r"\HarborDock.exe";
+    let boundary_len = 255 - 2 - base.len() - suffix.len();
+    let boundary = PathBuf::from(format!("{base}{}{suffix}", "a".repeat(boundary_len)));
+    assert_eq!(format!("\"{}\"", boundary.display()).encode_utf16().count(), 255);
+    assert_eq!(command(&boundary).unwrap(), crate::startup::legacy_command(&boundary).unwrap());
+    let too_long_len = 260 - 2 - base.len() - suffix.len();
+    let too_long = PathBuf::from(format!("{base}{}{suffix}", "a".repeat(too_long_len)));
+    assert!(command(&too_long).is_err());
 }
 #[test]
 fn prepared_transaction_rechecks_before_commit_and_removes_temp() {

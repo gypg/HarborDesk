@@ -8,7 +8,7 @@ use std::time::Duration;
 use windows_sys::Win32::{
     Foundation::HWND,
     System::Threading::SetProcessShutdownParameters,
-    UI::WindowsAndMessaging::{IsWindowVisible, WM_QUERYENDSESSION},
+    UI::WindowsAndMessaging::{IsWindowVisible, KillTimer, SetTimer, WM_QUERYENDSESSION},
 };
 
 #[derive(Default)]
@@ -52,6 +52,77 @@ static PENDING: Mutex<Option<(HWND, Resume)>> = Mutex::new(None);
 static CLOSING: AtomicBool = AtomicBool::new(false);
 static RECOVERY_NEEDED: AtomicBool = AtomicBool::new(false);
 static STARTUP: OnceLock<serde_json::Value> = OnceLock::new();
+pub const SHELL_RETRY: usize = 0x4852;
+static RETRIES: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static WAITING_FOR_ICONS: AtomicBool = AtomicBool::new(false);
+
+fn await_ready(attempts: usize, mut ready: impl FnMut() -> bool, mut wait: impl FnMut()) -> bool {
+    for _ in 0..attempts {
+        if ready() {
+            return true;
+        }
+        wait();
+    }
+    ready()
+}
+
+pub fn wait_at_login() {
+    let started = std::time::Instant::now();
+    let ready = await_ready(40, || {
+        win_impl::registered_shell() && win_impl::find_desktop_shell_handles().is_some()
+            && !win_impl::find_taskbar_windows().is_empty()
+    }, || std::thread::sleep(Duration::from_millis(200)));
+    runtime_log::info("desktop-session", format!("登录等待 {} ms，Explorer 就绪={ready}", started.elapsed().as_millis()));
+}
+
+pub fn apply_startup(hwnd: HWND, saved: &ShellState) {
+    if harbor_app_preferences::trial::active() {
+        return;
+    }
+    super::apply_saved_taskbar_policy(saved);
+    let desktop = win_impl::find_desktop_shell_handles().is_some();
+    WAITING_FOR_ICONS.store(!desktop, Ordering::Release);
+    if desktop {
+        icon_policy::restore_manual(saved);
+    }
+    if !taskbar_ready(saved) || !desktop {
+        RETRIES.store(30, Ordering::Release);
+        unsafe { SetTimer(hwnd, SHELL_RETRY, 1000, None); }
+    }
+}
+
+fn taskbar_ready(saved: &ShellState) -> bool {
+    !saved.taskbar_enabled || super::restore_lock(&super::TASKBAR_LOCK).is_ok_and(|live| live.is_some())
+}
+
+pub fn retry_startup(hwnd: HWND) {
+    if paused() || RETRIES.load(Ordering::Acquire) == 0 {
+        unsafe { KillTimer(hwnd, SHELL_RETRY); }
+        return;
+    }
+    let remaining = RETRIES.fetch_sub(1, Ordering::AcqRel) - 1;
+    let saved = shell_state::load_from_env();
+    let mut taskbar = taskbar_ready(&saved);
+    if !taskbar && !win_impl::find_taskbar_windows().is_empty() {
+        super::apply_saved_taskbar_policy(&saved);
+        taskbar = taskbar_ready(&saved);
+    }
+    let desktop = !WAITING_FOR_ICONS.load(Ordering::Acquire) || win_impl::find_desktop_shell_handles().is_some();
+    if desktop && WAITING_FOR_ICONS.swap(false, Ordering::AcqRel) {
+        icon_policy::restore_manual(&saved);
+        if saved.organizer_hide_icons_on_restore && !saved.desktop_icons_manual_hidden {
+            if let Err(error) = icon_policy::reopen_organizer() {
+                runtime_log::warn("desktop-icons", error);
+            }
+        }
+        icon_policy::refresh(hwnd);
+    }
+    if (taskbar && desktop) || remaining == 0 {
+        unsafe { KillTimer(hwnd, SHELL_RETRY); }
+        RETRIES.store(0, Ordering::Release);
+        runtime_log::info("desktop-session", format!("启动复查：任务栏策略就绪={taskbar} 图标窗口就绪={desktop}"));
+    }
+}
 
 pub fn capture_startup() {
     if harbor_app_preferences::trial::active() {
@@ -59,6 +130,7 @@ pub fn capture_startup() {
     }
     STARTUP.get_or_init(|| {
         let startup = serde_json::json!({
+            "startupEntry": std::env::args_os().nth(1).is_some_and(|flag| flag == "--startup"),
             "taskbar": super::read_taskbar_status(),
             "desktopIcons": super::read_desktop_icons_status(),
         });
@@ -202,6 +274,21 @@ pub fn handle(hwnd: HWND, message: u32, ending: bool, monitor_icons: bool) -> is
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn delayed_explorer_is_bounded_and_ready_desktop_does_not_wait() {
+        for (states, expected, waits) in [
+            ([true, false, false], true, 0),
+            ([false, true, true], true, 1),
+            ([false, false, true], true, 2),
+            ([false, false, false], false, 2),
+        ] {
+            let mut samples = states.into_iter();
+            let mut elapsed = 0;
+            assert_eq!(await_ready(2, || samples.next().unwrap(), || elapsed += 1), expected);
+            assert_eq!(elapsed, waits);
+        }
+    }
 
     #[test]
     fn cancellation_only_resumes_owned_effects_and_reevaluates_idle() {

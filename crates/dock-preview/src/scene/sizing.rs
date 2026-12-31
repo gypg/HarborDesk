@@ -94,6 +94,9 @@ impl Scene {
     }
 
     pub(crate) fn plate(&self) -> Rect {
+        if self.smooth.is_some() {
+            return Rect { x: 0., y: self.bar_top(), width: self.canvas_width, height: self.bar_height() };
+        }
         let length = self.strip.requested_length();
         let (start, end) = if length <= self.rest_width() {
             (self.left, self.left + self.width)
@@ -112,18 +115,25 @@ impl Scene {
     }
 
     pub(crate) fn minimum_length(&self) -> u8 {
-        (100. * self.rest_width() / self.strip.span.max(1.))
+        let minimum = if self.smooth.is_some() {
+            self.smooth_minimum(self.rest_width())
+        } else {
+            self.rest_width()
+        };
+        (100. * minimum / self.strip.span.max(1.))
             .ceil()
             .clamp(1., 100.) as u8
     }
 
     pub(crate) fn bar_height(&self) -> f32 {
-        let base = if self.macos_style { 64. } else { BAR_HEIGHT };
+        let base = if self.smooth.is_some() { 54. } else if self.macos_style { 64. } else { BAR_HEIGHT };
         base * self.strip.size.thickness as f32 / 100.
     }
 
     pub(super) fn full_icon_size(&self) -> f32 {
-        if self.macos_style {
+        if self.smooth.is_some() {
+            (self.bar_height() - 16.).min(34.)
+        } else if self.macos_style {
             46.
         } else {
             ICON
@@ -140,6 +150,9 @@ impl Scene {
     }
 
     pub(crate) fn indicator_offset(&self) -> f32 {
+        if self.smooth.is_some() {
+            return 6.5;
+        }
         let standard = if self.macos_style { 11. } else { 21. };
         (standard - self.icon_inset()) * if self.macos_style { 0.49 } else { 0.61 }
     }

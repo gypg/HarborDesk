@@ -166,11 +166,11 @@ impl Store {
         Self::open_profile(false)
     }
 
-    pub fn open_profile(alternate: bool) -> Result<Self, Error> {
+    pub fn open_profile(profile: impl Into<harbor_app_preferences::shell_state::DockProfile>) -> Result<Self, Error> {
         let local = harbor_app_preferences::runtime::profile_path().ok_or(Error::MissingLocalAppData)?;
         validate_directory(&local)?;
         let root = local.join("HarborDesk").join("Theme");
-        Self::open_in(if alternate { root.join("Alternate") } else { root })
+        Self::open_in(profile.into().directory(root))
     }
 
     /// `directory` 是专用 Theme 目录的绝对路径，不自动追加目录层级。

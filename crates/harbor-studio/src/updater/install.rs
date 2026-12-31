@@ -256,6 +256,11 @@ pub(super) fn launch(
         version,
         package,
     )?;
+    if !package.managed && super::rollback::options(build.version).contains(&version) {
+        let mut startup = harbor_app_preferences::registry::WindowsStartup::production();
+        harbor_app_preferences::startup::prepare_legacy_startup(&target, &mut startup)
+            .map_err(|error| format!("无法为旧版核对登录启动项：{error}"))?;
+    }
     let mut installer = harbor_app_preferences::trial::inherit(&mut command)
         .env_remove("PSModulePath")
         .args([
