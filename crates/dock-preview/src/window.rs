@@ -501,7 +501,7 @@ unsafe fn command(h: HWND, id: u32) {
     if matches!(id, 113 | 121..=124 | 182 | 187 | 188 | smooth::STYLE) || id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT {
         sizing::cancel(h);
     }
-    if matches!(id, smooth::ACTIVITY | smooth::CONTROLS) {
+    if matches!(id, smooth::ACTIVITY | smooth::CONTROLS | smooth::TRAY) {
         smooth::open(h, id);
         return;
     }

@@ -3054,6 +3054,47 @@ svg { display: block; }
   let homeWpIndex = 0;
   let homeStripAnimated = false;
   let lastSyncViewSig = '';
+  let orgStatusRefreshTimer = null;
+  let lastProgressSeq = null;
+  let downloadResyncPending = false;
+
+  function scheduleDownloadResync() {
+    if (downloadResyncPending) return;
+    downloadResyncPending = true;
+    setTimeout(async () => {
+      try {
+        const st = await rpc('getState');
+        if (st && st.type === 'state') syncState(st);
+      } finally {
+        downloadResyncPending = false;
+      }
+    }, 120);
+  }
+
+  function applyOrganizerStatusSnapshot(res) {
+    if (!S || !res || !res.ok) return;
+    if (res.desktopIcons !== undefined) S.desktopIcons = res.desktopIcons;
+    if (res.organizerRevision !== undefined) S.organizerRevision = res.organizerRevision;
+    if (res.organizerBoxes !== undefined) S.organizerBoxes = res.organizerBoxes;
+    if (res.organizerSingleWindow !== undefined) S.organizerSingleWindow = res.organizerSingleWindow;
+    if (res.organizerAutoNew !== undefined) S.organizerAutoNew = res.organizerAutoNew;
+    if (res.organizerGamesTarget !== undefined) S.organizerGamesTarget = res.organizerGamesTarget;
+    if (res.organizerReferenceUndo !== undefined) S.organizerReferenceUndo = res.organizerReferenceUndo;
+    const viewSig = computeCurrentViewSig();
+    if (viewSig !== lastSyncViewSig) {
+      if (activeDetail && !dockDraft) renderDetail();
+      if (!dockDraft) lastSyncViewSig = viewSig;
+    }
+  }
+
+  function scheduleOrganizerStatusRefresh(delayMs = 380) {
+    if (orgStatusRefreshTimer) clearTimeout(orgStatusRefreshTimer);
+    orgStatusRefreshTimer = setTimeout(async () => {
+      orgStatusRefreshTimer = null;
+      const res = await rpc('getOrganizerStatus');
+      applyOrganizerStatusSnapshot(res);
+    }, delayMs);
+  }
   let lastDiagReportPath = '';
   let diagOverview = null;
   let updateState = null;
@@ -7172,8 +7213,35 @@ svg { display: block; }
     if (msg.downloadCenter) {
       S.wallpapers.downloadCenter = msg.downloadCenter;
       S.wallpapers.downloads = msg.downloadCenter;
+      if (typeof msg.seq === 'number') lastProgressSeq = msg.seq;
+    } else if (Array.isArray(msg.delta)) {
+      if (typeof msg.seq !== 'number' || typeof msg.baseSeq !== 'number' || lastProgressSeq !== msg.baseSeq) {
+        scheduleDownloadResync();
+        return;
+      }
+      const dc = S.wallpapers.downloadCenter || S.wallpapers.downloads;
+      const tasks = dc && Array.isArray(dc.tasks) ? dc.tasks : null;
+      if (!tasks) {
+        scheduleDownloadResync();
+        return;
+      }
+      const byId = new Map(tasks.map(task => [task.id, task]));
+      if (msg.delta.some(entry => !entry || !byId.has(entry.id))) {
+        scheduleDownloadResync();
+        return;
+      }
+      msg.delta.forEach(entry => {
+        const task = byId.get(entry.id);
+        if (entry.receivedBytes !== undefined) task.receivedBytes = entry.receivedBytes;
+        if (entry.totalBytes !== undefined) task.totalBytes = entry.totalBytes;
+        if (entry.speedBytesPerSec !== undefined) task.speedBytesPerSec = entry.speedBytesPerSec;
+        if (entry.connections !== undefined) task.connections = entry.connections;
+        if (entry.stage !== undefined) task.stage = entry.stage;
+        if (entry.updatedAt !== undefined) task.updatedAt = entry.updatedAt;
+      });
+      lastProgressSeq = msg.seq;
     }
-    if (S.wallpapers.online && msg.onlineDownload) {
+    if (S.wallpapers.online && msg.onlineDownload !== undefined) {
       S.wallpapers.online.download = msg.onlineDownload;
     }
     const dc = S.wallpapers.downloadCenter || {};
@@ -7318,6 +7386,7 @@ svg { display: block; }
       cancelDockSize();
     }
     S = state;
+    lastProgressSeq = null;
     if (changedLanguage) applyStudioLanguage(S.app.language);
     const channel = releaseLabel(S.app.releaseChannel);
     document.getElementById('brandName').textContent = S.app.coexist
@@ -8281,20 +8350,14 @@ svg { display: block; }
       const res = await rpc('closeDesktopOrganizer');
       if (res && res.state) syncState(res.state);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
-      setTimeout(async () => {
-        const st = await rpc('getState');
-        if (st && st.type === 'state') syncState(st);
-      }, 450);
+      scheduleOrganizerStatusRefresh(450);
       return;
     }
     if (e.target.closest('[data-auto-organize]')) {
       const res = await rpc('autoOrganizeDesktop');
       if (res && res.state) syncState(res.state);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
-      setTimeout(async () => {
-        const st = await rpc('getState');
-        if (st && st.type === 'state') syncState(st);
-      }, 450);
+      scheduleOrganizerStatusRefresh(450);
       return;
     }
     if (e.target.closest('[data-create-box]')) {
@@ -8308,10 +8371,7 @@ svg { display: block; }
       }
       if (res && res.state) syncState(res.state);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
-      setTimeout(async () => {
-        const st = await rpc('getState');
-        if (st && st.type === 'state') syncState(st);
-      }, 380);
+      scheduleOrganizerStatusRefresh(380);
       return;
     }
     const togBox = e.target.closest('[data-toggle-box]');
@@ -8319,10 +8379,7 @@ svg { display: block; }
       const res = await rpc('toggleOrganizerBox', { id: togBox.dataset.toggleBox });
       if (res && res.state) syncState(res.state);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
-      setTimeout(async () => {
-        const st = await rpc('getState');
-        if (st && st.type === 'state') syncState(st);
-      }, 360);
+      scheduleOrganizerStatusRefresh(360);
       return;
     }
     const delBox = e.target.closest('[data-delete-box]');

@@ -84,7 +84,7 @@ impl StateCache {
 
     fn invalidate_for_action(&mut self, action: &str) {
         match action {
-            "getState" | "refresh" => {
+            "refresh" => {
                 self.brightness = None;
                 self.audio_outputs = None;
                 self.audio_sessions = None;
@@ -481,6 +481,41 @@ impl StudioBridge {
         }
     }
 
+    fn collect_organizer_status(&mut self) -> OrganizerStatus {
+        let desktop_icons = crate::desktop_tools::read_desktop_icons_status();
+        let widget_store_data = crate::widget_store::load();
+        let reference_undo = widget_store_data.reference_undo_summary();
+        let boxes = widget_store_data.organizer_boxes;
+        let games_target = crate::widget_store::games_target_title(&boxes).map(str::to_owned);
+        let organizer_boxes: Vec<Value> = boxes
+            .iter()
+            .map(|entry| {
+                json!({
+                    "id": entry.id,
+                    "title": entry.title,
+                    "category": entry.category,
+                    "accent": entry.accent,
+                    "count": entry.paths.len(),
+                    "viewMode": entry.view_mode,
+                    "collapsed": entry.collapsed,
+                    "running": crate::is_organizer_box_running(&entry.id),
+                })
+            })
+            .collect();
+        self.cache.update_organizer_paths(boxes);
+        OrganizerStatus {
+            desktop_icons,
+            organizer_revision: self.cache.organizer_revision,
+            organizer_boxes,
+            single_window: widget_store_data.organizer_single_window,
+            auto_new: widget_store_data.organizer_auto_new.is_some(),
+            games_target,
+            reference_undo,
+            auto_restore_widgets: widget_store_data.auto_restore_widgets,
+            saved_open_count: widget_store_data.open_widgets.len(),
+        }
+    }
+
     pub fn full_state_json(&mut self) -> Value {
         let telemetry = match self.cache.telemetry_at {
             Some(ts) if ts.elapsed() < Duration::from_millis(900) => self.last_telemetry.clone(),
@@ -576,24 +611,7 @@ impl StudioBridge {
             }
         };
         let taskbar = crate::desktop_tools::read_taskbar_status();
-        let desktop_icons = crate::desktop_tools::read_desktop_icons_status();
-        let widget_store_data = crate::widget_store::load();
-        let reference_undo = widget_store_data.reference_undo_summary();
-        let boxes = widget_store_data.organizer_boxes;
-        let games_target = crate::widget_store::games_target_title(&boxes).map(str::to_owned);
-        let organizer_boxes_json: Vec<Value> = boxes.iter().map(|entry| {
-            json!({
-                "id": entry.id,
-                "title": entry.title,
-                "category": entry.category,
-                "accent": entry.accent,
-                "count": entry.paths.len(),
-                "viewMode": entry.view_mode,
-                "collapsed": entry.collapsed,
-                "running": crate::is_organizer_box_running(&entry.id),
-            })
-        }).collect();
-        self.cache.update_organizer_paths(boxes);
+        let organizer = self.collect_organizer_status();
         let hardware_env = match &self.cache.hardware_env {
             Some((ts, val)) if ts.elapsed() < Duration::from_secs(30) => val.clone(),
             _ => {
@@ -709,18 +727,18 @@ impl StudioBridge {
             "brightness": brightness,
             "radio": radio,
             "taskbar": taskbar,
-            "desktopIcons": desktop_icons,
+            "desktopIcons": organizer.desktop_icons,
             "desktopRevision": self.cache.desktop_revision,
-            "organizerRevision": self.cache.organizer_revision,
-            "organizerBoxes": organizer_boxes_json,
-            "organizerSingleWindow": widget_store_data.organizer_single_window,
-            "organizerAutoNew": widget_store_data.organizer_auto_new.is_some(),
-            "organizerGamesTarget": games_target,
-            "organizerReferenceUndo": reference_undo,
+            "organizerRevision": organizer.organizer_revision,
+            "organizerBoxes": organizer.organizer_boxes,
+            "organizerSingleWindow": organizer.single_window,
+            "organizerAutoNew": organizer.auto_new,
+            "organizerGamesTarget": organizer.games_target,
+            "organizerReferenceUndo": organizer.reference_undo,
             "hotkeys": read_hotkeys_snapshot(shell_state.global_hotkeys_enabled && !build.coexist),
             "widgetPrefs": {
-                "autoRestore": widget_store_data.auto_restore_widgets,
-                "savedOpenCount": widget_store_data.open_widgets.len(),
+                "autoRestore": organizer.auto_restore_widgets,
+                "savedOpenCount": organizer.saved_open_count,
             },
             "widgets": widgets,
             "wallpapers": wallpapers,
@@ -899,6 +917,21 @@ impl StudioBridge {
                 "organizerRevision": self.cache.organizer_revision,
                 "paths": self.cache.organizer_paths,
             })),
+            "getOrganizerStatus" => {
+                let organizer = self.collect_organizer_status();
+                (None, json!({
+                    "type": "result",
+                    "replyTo": id,
+                    "ok": true,
+                    "desktopIcons": organizer.desktop_icons,
+                    "organizerRevision": organizer.organizer_revision,
+                    "organizerBoxes": organizer.organizer_boxes,
+                    "organizerSingleWindow": organizer.single_window,
+                    "organizerAutoNew": organizer.auto_new,
+                    "organizerGamesTarget": organizer.games_target,
+                    "organizerReferenceUndo": organizer.reference_undo,
+                }))
+            }
             "getAccountStatus" => (None, json!({"type":"result", "replyTo":id, "ok":true, "account":collect_account()})),
             "getTelemetry" => {
                 let t = self.poll_telemetry();
@@ -5164,6 +5197,7 @@ fn collect_wallpapers(wallpaper_dir: &str) -> Value {
     let cloud = crate::wallpaper_storage::load_cloud_snapshot();
     let online = crate::wallpaper_online::current_snapshot();
     let downloads = crate::wallpaper_downloader::download_center_snapshot();
+    crate::wallpaper_online::reset_download_progress_baseline();
     let scan = crate::wallpaper_storage::current_scan_status();
     let home_carousel_paths = crate::wallpaper_storage::load_home_carousel_paths();
 
@@ -5200,6 +5234,18 @@ fn collect_account() -> Value {
         harbor_account_core::storage::login_status(&root.join("Account"), harbor_account_core::now())
     });
     json!({"status":status})
+}
+
+struct OrganizerStatus {
+    desktop_icons: crate::desktop_tools::DesktopIconsStatus,
+    organizer_revision: u64,
+    organizer_boxes: Vec<Value>,
+    single_window: bool,
+    auto_new: bool,
+    games_target: Option<String>,
+    reference_undo: Option<Value>,
+    auto_restore_widgets: bool,
+    saved_open_count: usize,
 }
 
 enum CornerEdit {
@@ -5959,5 +6005,57 @@ mod tests {
 
         qa_key.close().unwrap();
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn get_state_reuses_warm_caches_while_refresh_clears_them() {
+        let mut bridge = StudioBridge::new("overview");
+        let _ = bridge.handle_message(r#"{"id":"warm-1","action":"getState"}"#);
+        let warm_brightness_at = bridge.cache.brightness.as_ref().unwrap().0;
+        let warm_outputs_at = bridge.cache.audio_outputs.as_ref().unwrap().0;
+        let warm_sessions_at = bridge.cache.audio_sessions.as_ref().unwrap().0;
+        let warm_hw_at = bridge.cache.hardware_env.as_ref().unwrap().0;
+        let warm_radio_at = bridge.cache.radio.as_ref().unwrap().0;
+
+        let (_, state) = bridge.handle_message(r#"{"id":"warm-2","action":"getState"}"#);
+        assert_eq!(state["type"], "state");
+        assert_eq!(bridge.cache.brightness.as_ref().unwrap().0, warm_brightness_at);
+        assert_eq!(bridge.cache.audio_outputs.as_ref().unwrap().0, warm_outputs_at);
+        assert_eq!(bridge.cache.audio_sessions.as_ref().unwrap().0, warm_sessions_at);
+        assert_eq!(bridge.cache.hardware_env.as_ref().unwrap().0, warm_hw_at);
+        assert_eq!(bridge.cache.radio.as_ref().unwrap().0, warm_radio_at);
+
+        bridge.cache.invalidate_for_action("refresh");
+        assert!(bridge.cache.brightness.is_none());
+        assert!(bridge.cache.audio_outputs.is_none());
+        assert!(bridge.cache.audio_sessions.is_none());
+        assert!(bridge.cache.hardware_env.is_none());
+        assert!(bridge.cache.radio.is_none());
+    }
+
+    #[test]
+    fn get_organizer_status_skips_hardware_caches() {
+        let mut bridge = StudioBridge::new("overview");
+        assert!(bridge.cache.brightness.is_none());
+        assert!(bridge.cache.audio_outputs.is_none());
+        assert!(bridge.cache.audio_sessions.is_none());
+        assert!(bridge.cache.hardware_env.is_none());
+        assert!(bridge.cache.radio.is_none());
+
+        let (cmd, resp) = bridge.handle_message(r#"{"id":"org-1","action":"getOrganizerStatus"}"#);
+        assert!(cmd.is_none());
+        assert_eq!(resp["type"], "result");
+        assert_eq!(resp["replyTo"], "org-1");
+        assert_eq!(resp["ok"], true);
+        assert!(resp["organizerBoxes"].is_array());
+        assert!(resp["organizerRevision"].is_u64());
+        assert!(resp["desktopIcons"].is_object());
+        assert!(resp.get("organizerGamesTarget").is_some());
+        assert!(resp.get("organizerReferenceUndo").is_some());
+        assert!(bridge.cache.brightness.is_none());
+        assert!(bridge.cache.audio_outputs.is_none());
+        assert!(bridge.cache.audio_sessions.is_none());
+        assert!(bridge.cache.hardware_env.is_none());
+        assert!(bridge.cache.radio.is_none());
     }
 }

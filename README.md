@@ -8,7 +8,7 @@
 
 [![正式版](https://img.shields.io/github/v/release/gypg/HarborDesk?style=flat-square&color=10b981&label=Release)](https://github.com/gypg/HarborDesk/releases/latest) [![Windows x64](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square)](#快速上手) [![Rust](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Direct2D%2FD3D-f97316?style=flat-square)](#从源码构建) [![AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-6366f1?style=flat-square)](LICENSE)
 
-**[下载 1.0.9 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.0.9/HarborDock-1.0.9-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
+**[下载 1.1.0 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.1.0/HarborDock-1.1.0-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
 
 <img src="docs/images/showcase/studio-starlight.webp" alt="HarborDock 1.0.0 主控台：星海之夜动态壁纸、半透明性能面板和六张自选壁纸，灵动岛、Dock、时钟和日历已开启" width="100%">
 

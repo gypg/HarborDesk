@@ -9,6 +9,12 @@ struct Published {
 
 const RELEASES: &[Published] = &[
     Published {
+        version: "1.0.9",
+        size: 9_938_689,
+        archive: "f5bddc2ce4a04c9dc5dd5486c1cee31ff7287f93bb7a9417ef5ebfe5f72401dc",
+        executable: "d05b392553de90af69e503fac7df286f06730523a4a6dd9ac79c57e38330dde3",
+    },
+    Published {
         version: "1.0.8",
         size: 9_905_258,
         archive: "eaa5c788b1ea2289d27adc2a3b6e6dddcce9d3e6e32cb2387cabf710d7b95a9f",

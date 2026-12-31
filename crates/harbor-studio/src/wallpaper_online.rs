@@ -117,7 +117,7 @@ pub struct OnlineWallpaperItem {
     pub local_path: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OnlineDownloadStatus {
     pub active: bool,
@@ -194,16 +194,200 @@ fn download_state() -> &'static Mutex<OnlineDownloadStatus> {
     })
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct TaskStructureKey {
+    id: String,
+    item_id: String,
+    title: String,
+    source: String,
+    source_label: String,
+    category: String,
+    kind: String,
+    thumbnail_url: String,
+    page_url: String,
+    media_url: String,
+    referer: String,
+    target_path: String,
+    status: String,
+    resumed: bool,
+    auto_apply: bool,
+    error: String,
+}
+
+impl TaskStructureKey {
+    fn from_record(task: &crate::wallpaper_downloader::DownloadTaskRecord) -> Self {
+        Self {
+            id: task.id.clone(),
+            item_id: task.item_id.clone(),
+            title: task.title.clone(),
+            source: task.source.clone(),
+            source_label: task.source_label.clone(),
+            category: task.category.clone(),
+            kind: task.kind.clone(),
+            thumbnail_url: task.thumbnail_url.clone(),
+            page_url: task.page_url.clone(),
+            media_url: task.media_url.clone(),
+            referer: task.referer.clone(),
+            target_path: task.target_path.clone(),
+            status: task.status.clone(),
+            resumed: task.resumed,
+            auto_apply: task.auto_apply,
+            error: task.error.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct TaskProgressFields {
+    received_bytes: u64,
+    total_bytes: u64,
+    speed_bytes_per_sec: u64,
+    connections: u8,
+    stage: String,
+    updated_at: u64,
+}
+
+impl TaskProgressFields {
+    fn from_record(task: &crate::wallpaper_downloader::DownloadTaskRecord) -> Self {
+        Self {
+            received_bytes: task.received_bytes,
+            total_bytes: task.total_bytes,
+            speed_bytes_per_sec: task.speed_bytes_per_sec,
+            connections: task.connections,
+            stage: task.stage.clone(),
+            updated_at: task.updated_at,
+        }
+    }
+}
+
+#[derive(Default)]
+struct ProgressTracker {
+    seq: u64,
+    structure_seq: u64,
+    baseline_seq: Option<u64>,
+    structure: Vec<TaskStructureKey>,
+    progress: Vec<TaskProgressFields>,
+    last_online: Option<OnlineDownloadStatus>,
+}
+
+impl ProgressTracker {
+    fn reset_baseline(&mut self) {
+        self.baseline_seq = None;
+        self.structure.clear();
+        self.progress.clear();
+        self.last_online = None;
+    }
+
+    fn build_payload(
+        &mut self,
+        snapshot: &crate::wallpaper_downloader::DownloadCenterSnapshot,
+        online: &OnlineDownloadStatus,
+    ) -> serde_json::Value {
+        let next_structure: Vec<TaskStructureKey> = snapshot
+            .tasks
+            .iter()
+            .map(TaskStructureKey::from_record)
+            .collect();
+        let next_progress: Vec<TaskProgressFields> = snapshot
+            .tasks
+            .iter()
+            .map(TaskProgressFields::from_record)
+            .collect();
+        self.seq = self.seq.saturating_add(1);
+        let seq = self.seq;
+
+        let needs_full = self.baseline_seq.is_none() || self.structure != next_structure;
+        if needs_full {
+            self.structure_seq = self.structure_seq.saturating_add(1);
+            self.baseline_seq = Some(seq);
+            self.structure = next_structure;
+            self.progress = next_progress;
+            self.last_online = Some(online.clone());
+            return serde_json::json!({
+                "type": "downloadProgress",
+                "seq": seq,
+                "structureSeq": self.structure_seq,
+                "downloadCenter": snapshot,
+                "onlineDownload": online,
+            });
+        }
+
+        let base_seq = self.baseline_seq.unwrap_or(seq);
+        let mut delta = Vec::new();
+        for (idx, task) in snapshot.tasks.iter().enumerate() {
+            let prev = &self.progress[idx];
+            let curr = &next_progress[idx];
+            if prev == curr {
+                continue;
+            }
+            let mut item = serde_json::Map::new();
+            item.insert("id".into(), serde_json::json!(task.id));
+            if prev.received_bytes != curr.received_bytes {
+                item.insert("receivedBytes".into(), serde_json::json!(curr.received_bytes));
+            }
+            if prev.total_bytes != curr.total_bytes {
+                item.insert("totalBytes".into(), serde_json::json!(curr.total_bytes));
+            }
+            if prev.speed_bytes_per_sec != curr.speed_bytes_per_sec {
+                item.insert("speedBytesPerSec".into(), serde_json::json!(curr.speed_bytes_per_sec));
+            }
+            if prev.connections != curr.connections {
+                item.insert("connections".into(), serde_json::json!(curr.connections));
+            }
+            if prev.stage != curr.stage {
+                item.insert("stage".into(), serde_json::json!(curr.stage));
+            }
+            if prev.updated_at != curr.updated_at {
+                item.insert("updatedAt".into(), serde_json::json!(curr.updated_at));
+            }
+            delta.push(serde_json::Value::Object(item));
+        }
+        let online_changed = self.last_online.as_ref() != Some(online);
+        self.baseline_seq = Some(seq);
+        self.progress = next_progress;
+        let mut payload = serde_json::json!({
+            "type": "downloadProgress",
+            "seq": seq,
+            "baseSeq": base_seq,
+            "structureSeq": self.structure_seq,
+            "delta": delta,
+        });
+        if online_changed {
+            self.last_online = Some(online.clone());
+            if let Some(obj) = payload.as_object_mut() {
+                obj.insert("onlineDownload".into(), serde_json::json!(online));
+            }
+        }
+        payload
+    }
+}
+
+fn progress_tracker() -> &'static Mutex<ProgressTracker> {
+    static TRACKER: OnceLock<Mutex<ProgressTracker>> = OnceLock::new();
+    TRACKER.get_or_init(|| Mutex::new(ProgressTracker::default()))
+}
+
+pub fn reset_download_progress_baseline() {
+    if let Ok(mut tracker) = progress_tracker().lock() {
+        tracker.reset_baseline();
+    }
+}
+
 pub fn download_progress_payload_json() -> serde_json::Value {
     let dl = download_state()
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
-    serde_json::json!({
-        "type": "downloadProgress",
-        "downloadCenter": crate::wallpaper_downloader::download_center_snapshot(),
-        "onlineDownload": dl,
-    })
+    let snapshot = crate::wallpaper_downloader::download_center_snapshot();
+    if let Ok(mut tracker) = progress_tracker().lock() {
+        tracker.build_payload(&snapshot, &dl)
+    } else {
+        serde_json::json!({
+            "type": "downloadProgress",
+            "downloadCenter": snapshot,
+            "onlineDownload": dl,
+        })
+    }
 }
 
 fn favorites_store_path() -> Option<PathBuf> {
@@ -2370,5 +2554,75 @@ mod tests {
         assert_eq!(matched.as_deref(), Some(real_file.as_path()));
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn download_progress_delta_shrinks_60_task_payload() {
+        use crate::wallpaper_downloader::{DownloadCenterSnapshot, DownloadTaskRecord};
+        let make_snapshot = |received: u64, speed: u64, first_status: &str| {
+            let tasks: Vec<DownloadTaskRecord> = (0..60)
+                .map(|i| DownloadTaskRecord {
+                    id: format!("task-{i}"),
+                    item_id: format!("wh:item-{i}"),
+                    title: format!("Wallpaper Number {i} Ultra HD 4K Landscape"),
+                    source: "wallhaven".into(),
+                    source_label: "Wallhaven".into(),
+                    category: "自然风景".into(),
+                    kind: "image".into(),
+                    thumbnail_url: format!("https://example.invalid/thumb-{i}.jpg"),
+                    page_url: format!("https://example.invalid/page-{i}"),
+                    media_url: format!("https://example.invalid/media-{i}.jpg"),
+                    referer: "https://wallhaven.cc/".into(),
+                    target_path: format!("D:\\Wallpapers\\自然风景\\wallpaper-{i}.jpg"),
+                    status: if i == 0 { first_status.into() } else { "done".into() },
+                    received_bytes: if i == 0 { received } else { 4_000_000 },
+                    total_bytes: 4_000_000,
+                    speed_bytes_per_sec: if i == 0 { speed } else { 0 },
+                    connections: if i == 0 { 4 } else { 0 },
+                    updated_at: 1_700_000_000 + i as u64,
+                    ..Default::default()
+                })
+                .collect();
+            DownloadCenterSnapshot {
+                tasks,
+                active_count: usize::from(first_status == "downloading"),
+                paused_count: usize::from(first_status == "paused"),
+                done_count: if first_status == "done" { 60 } else { 59 },
+            }
+        };
+
+        let mut tracker = ProgressTracker::default();
+        let online = OnlineDownloadStatus {
+            active: true,
+            task_id: "task-0".into(),
+            status: "downloading".into(),
+            ..Default::default()
+        };
+
+        let full = tracker.build_payload(&make_snapshot(100_000, 50_000, "downloading"), &online);
+        let full_bytes = serde_json::to_vec(&full).unwrap().len();
+        assert!(full.get("downloadCenter").is_some());
+        assert!(full_bytes > 25 * 1024, "expected 60-task full payload > 25 KiB, got {full_bytes}");
+        let seq1 = full["seq"].as_u64().unwrap();
+        let struct_seq1 = full["structureSeq"].as_u64().unwrap();
+
+        let delta = tracker.build_payload(&make_snapshot(200_000, 80_000, "downloading"), &online);
+        let delta_bytes = serde_json::to_vec(&delta).unwrap().len();
+        assert!(delta.get("downloadCenter").is_none());
+        assert!(delta.get("onlineDownload").is_none());
+        assert_eq!(delta["baseSeq"], seq1);
+        assert_eq!(delta["structureSeq"], struct_seq1);
+        assert_eq!(delta["delta"].as_array().unwrap().len(), 1);
+        assert_eq!(delta["delta"][0]["id"], "task-0");
+        assert_eq!(delta["delta"][0]["receivedBytes"], 200_000);
+        assert!(delta_bytes < 512, "expected 1-task delta < 512 B, got {delta_bytes}");
+
+        let status_change = tracker.build_payload(&make_snapshot(200_000, 0, "paused"), &online);
+        assert!(status_change.get("downloadCenter").is_some());
+        assert!(status_change["structureSeq"].as_u64().unwrap() > struct_seq1);
+
+        tracker.reset_baseline();
+        let after_reset = tracker.build_payload(&make_snapshot(200_000, 0, "paused"), &online);
+        assert!(after_reset.get("downloadCenter").is_some());
     }
 }

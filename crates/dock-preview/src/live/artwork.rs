@@ -84,6 +84,7 @@ pub(super) unsafe fn dock(
             p.fill(rect(x, y, x + tile, y + tile), c, 1.);
         }
     }
+    if s.order.contains(&5) {
     let r = s.slots[5];
     let [ll, lt, lr, lb] = v.dip_rect(r.x, r.y, r.x + r.width, r.y + r.height);
     if macos_style {
@@ -136,6 +137,8 @@ pub(super) unsafe fn dock(
             p.rounded(rect(x, y, x + cell, y + cell), cell * 0.3, 0xffffff, 0.92);
         }
     }
+    }
+    if s.order.contains(&6) {
     let r = s.slots[6];
     let [cl, ct, cr, cb] = v.dip_rect(r.x, r.y, r.x + r.width, r.y + r.height);
     if macos_style {
@@ -209,7 +212,11 @@ pub(super) unsafe fn dock(
             );
         }
     }
+    }
     for i in 7..s.slots.len() {
+        if !s.order.contains(&i) {
+            continue;
+        }
         if s.is_tray(i) {
             let r = s.slots[i];
             let dst = map(r.x, r.y, r.x + r.width, r.y + r.height);

@@ -177,6 +177,34 @@ fn now_unix_secs() -> u64 {
         .unwrap_or(0)
 }
 
+const PROBE_CONNECT_TIMEOUT_MS: i32 = 3000;
+const PROBE_RECEIVE_TIMEOUT_MS: i32 = 4000;
+const SINGLE_CONNECT_TIMEOUT_MS: i32 = 3500;
+const SINGLE_RECEIVE_TIMEOUT_MS: i32 = 6000;
+const NO_PROGRESS_LIMIT: Duration = Duration::from_secs(15);
+
+fn extract_resume_validator(etag: Option<&str>, last_modified: Option<&str>) -> String {
+    if let Some(raw) = etag {
+        let trimmed = raw.trim();
+        if trimmed.len() >= 2
+            && trimmed.starts_with('"')
+            && trimmed.ends_with('"')
+            && !trimmed[1..trimmed.len() - 1].contains('"')
+            && !trimmed.contains('\r')
+            && !trimmed.contains('\n')
+        {
+            return trimmed.to_string();
+        }
+        // Any present weak, malformed, or blank ETag disables resume and blocks Last-Modified fallback.
+        return String::new();
+    }
+    last_modified
+        .map(str::trim)
+        .filter(|lm| !lm.is_empty() && !lm.contains('\r') && !lm.contains('\n'))
+        .map(|lm| format!("lm:{lm}"))
+        .unwrap_or_default()
+}
+
 fn parse_content_range_total(header: &str) -> Option<(u64, u64, u64)> {
     let trimmed = header.trim();
     let rest = trimmed
@@ -264,7 +292,7 @@ fn load_valid_resume_meta(
     {
         return None;
     }
-    if !etag.is_empty() && !meta.etag.is_empty() && meta.etag != etag {
+    if etag.is_empty() || meta.etag.is_empty() || meta.etag != etag {
         return None;
     }
     if meta.completed.iter().any(|&done| done) {
@@ -463,6 +491,41 @@ mod win_impl {
         let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
         let text = String::from_utf16_lossy(&buf[..end]).trim().to_string();
         if text.is_empty() { None } else { Some(text) }
+    }
+
+    fn query_optional_header_string(req: *mut std::ffi::c_void, info_level: u32) -> Option<String> {
+        let mut bytes_len = 0u32;
+        unsafe {
+            WinHttpQueryHeaders(req, info_level, null(), null_mut(), &mut bytes_len, null_mut());
+        }
+        let err = unsafe { windows_sys::Win32::Foundation::GetLastError() };
+        if bytes_len == 0 {
+            return if err == windows_sys::Win32::Foundation::ERROR_INSUFFICIENT_BUFFER {
+                Some(String::new())
+            } else {
+                None
+            };
+        }
+        if bytes_len > 16384 {
+            return Some(String::new());
+        }
+        let u16_len = (bytes_len as usize).div_ceil(2) + 1;
+        let mut buf = vec![0u16; u16_len];
+        let ok = unsafe {
+            WinHttpQueryHeaders(
+                req,
+                info_level,
+                null(),
+                buf.as_mut_ptr().cast(),
+                &mut bytes_len,
+                null_mut(),
+            )
+        };
+        if ok == 0 {
+            return Some(String::new());
+        }
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        Some(String::from_utf16_lossy(&buf[..end]).trim().to_string())
     }
 
     fn query_final_url(req: *mut std::ffi::c_void) -> Option<String> {
@@ -731,9 +794,10 @@ mod win_impl {
             .and_then(|s| s.parse::<u64>().ok())
             .unwrap_or(0);
         let content_range = query_header_string(req.0, WINHTTP_QUERY_CONTENT_RANGE);
-        let etag = query_header_string(req.0, WINHTTP_QUERY_ETAG)
-            .or_else(|| query_header_string(req.0, WINHTTP_QUERY_LAST_MODIFIED))
-            .unwrap_or_default();
+        let etag = extract_resume_validator(
+            query_optional_header_string(req.0, WINHTTP_QUERY_ETAG).as_deref(),
+            query_optional_header_string(req.0, WINHTTP_QUERY_LAST_MODIFIED).as_deref(),
+        );
 
         Ok(OpenedResponse {
             req,
@@ -935,9 +999,11 @@ mod win_impl {
         dest: &Path,
         opts: &DownloadOptions,
         control: &DownloadControl,
+        stall_since: Instant,
         on_progress: &mut F,
     ) -> Result<DownloadOutcome, String> {
         let mut last_err = reason.to_string();
+        let mut last_progress_at = stall_since;
         let max_attempts = opts.max_chunk_retries.clamp(1, 3);
         for attempt in 1..=max_attempts {
             if control.is_canceled() {
@@ -949,10 +1015,20 @@ mod win_impl {
                     total_bytes: 0,
                 });
             }
+            let elapsed_no_progress = last_progress_at.elapsed();
+            let remaining_ms = NO_PROGRESS_LIMIT
+                .saturating_sub(elapsed_no_progress)
+                .as_millis() as i32;
+            if remaining_ms < 1000 {
+                last_err = format!("连续 {} 秒无新数据 · {last_err}", NO_PROGRESS_LIMIT.as_secs());
+                break;
+            }
+            let connect_ms = remaining_ms.min(SINGLE_CONNECT_TIMEOUT_MS);
+            let recv_ms = remaining_ms.min(SINGLE_RECEIVE_TIMEOUT_MS);
             let stage = format!("单连接尝试 {attempt}/{max_attempts}，等待响应 · {last_err}");
             control.set_stage(&stage);
             harbor_app_preferences::runtime_log::info("wallpaper-download", &stage);
-            match client.get(referer, None, 5000, 8000) {
+            match client.get(referer, None, connect_ms, recv_ms) {
                 Ok(resp) => {
                     if !(200..300).contains(&resp.status) {
                         let err = format!("下载失败：HTTP {}", resp.status);
@@ -973,8 +1049,20 @@ mod win_impl {
                         );
                         control.bind_target(&final_dest)?;
                         control.set_stage(&format!("单连接尝试 {attempt}/{max_attempts}，等待首块数据"));
-                        match stream_open_response_to_file(resp, &final_dest, control, on_progress)
-                        {
+                        let mut last_received = 0u64;
+                        let mut tracked_progress = |p: DownloadProgress| {
+                            if p.received_bytes > last_received {
+                                last_received = p.received_bytes;
+                                last_progress_at = Instant::now();
+                            }
+                            on_progress(p);
+                        };
+                        match stream_open_response_to_file(
+                            resp,
+                            &final_dest,
+                            control,
+                            &mut tracked_progress,
+                        ) {
                             Ok(outcome) => return Ok(outcome),
                             Err(error) => {
                                 client.fallback_from_origin();
@@ -986,8 +1074,17 @@ mod win_impl {
                 Err(e) => last_err = e,
             }
             if attempt < max_attempts && !control.is_stopped() {
+                let remaining_after = NO_PROGRESS_LIMIT
+                    .saturating_sub(last_progress_at.elapsed())
+                    .as_millis() as u64;
+                if remaining_after < 1000 {
+                    last_err = format!("连续 {} 秒无新数据 · {last_err}", NO_PROGRESS_LIMIT.as_secs());
+                    break;
+                }
                 client.connection = None;
-                let wait = (opts.retry_base_delay_ms * attempt as u64).min(3000);
+                let wait = (opts.retry_base_delay_ms * attempt as u64)
+                    .min(3000)
+                    .min(remaining_after.saturating_sub(1000));
                 control.set_stage(&format!("{last_err} · {wait} 毫秒后重试"));
                 retry_wait(wait, control, None);
             }
@@ -1207,7 +1304,7 @@ mod win_impl {
         if initial.is_none() && (resp.content_range.as_deref().and_then(parse_content_range_total)
             != Some((req_start, req_end, total_bytes))
             || (resp.content_length != 0 && resp.content_length != req_end - req_start + 1)
-            || (!etag.is_empty() && !resp.etag.is_empty() && resp.etag != etag))
+            || (!etag.is_empty() && resp.etag != etag))
         {
             return Err(ChunkError::RangeIgnored);
         }
@@ -1866,6 +1963,19 @@ mod win_impl {
         }
 
         let started = Instant::now();
+        let last_progress_ms = AtomicU64::new(0);
+        let prev_bytes = AtomicU64::new(0);
+        let mut on_progress = |p: DownloadProgress| {
+            let prev = prev_bytes.load(Ordering::Relaxed);
+            if p.received_bytes > prev {
+                prev_bytes.store(p.received_bytes, Ordering::Relaxed);
+                last_progress_ms.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
+            }
+            on_progress(p);
+        };
+        let last_progress_instant = || {
+            started + Duration::from_millis(last_progress_ms.load(Ordering::Relaxed))
+        };
         let mut client = Client::new(url);
         let probe_end = if resume_meta_path_for(dest).is_file() && part_path_for(dest).is_file() {
             0
@@ -1874,7 +1984,7 @@ mod win_impl {
         };
         let range = format!("bytes=0-{probe_end}");
         control.set_stage("检查分段下载支持，等待来源响应");
-        let probe = client.get(referer, Some(&range), 4000, 5000);
+        let probe = client.get(referer, Some(&range), PROBE_CONNECT_TIMEOUT_MS, PROBE_RECEIVE_TIMEOUT_MS);
         let status = match &probe {
             Ok(response) => format!("HTTP {}", response.status),
             Err(error) => error.clone(),
@@ -1892,6 +2002,7 @@ mod win_impl {
                     dest,
                     opts,
                     control,
+                    last_progress_instant(),
                     &mut on_progress,
                 );
             }
@@ -1909,6 +2020,7 @@ mod win_impl {
                 dest,
                 opts,
                 control,
+                last_progress_instant(),
                 &mut on_progress,
             );
         }
@@ -1944,14 +2056,14 @@ mod win_impl {
                         return Ok(out);
                     }
                     return download_single_stream_with_retry(
-                        Client::new(&final_url), "来源不再支持分段", referer, &final_dest, opts, control, &mut on_progress,
+                        Client::new(&final_url), "来源不再支持分段", referer, &final_dest, opts, control, last_progress_instant(), &mut on_progress,
                     );
                 }
                 Some((0, end, total)) if end + 1 == total => {}
                 _ => {
                     drop(probe);
                     return download_single_stream_with_retry(
-                        Client::new(&final_url), "来源返回的分段不完整", referer, &final_dest, opts, control, &mut on_progress,
+                        Client::new(&final_url), "来源返回的分段不完整", referer, &final_dest, opts, control, last_progress_instant(), &mut on_progress,
                     );
                 }
             }
@@ -1965,7 +2077,7 @@ mod win_impl {
                 client.connection = None;
                 let retry = if final_url == url { client } else { Client::new(&final_url) };
                 download_single_stream_with_retry(
-                    retry, &error, referer, &final_dest, opts, control, &mut on_progress,
+                    retry, &error, referer, &final_dest, opts, control, last_progress_instant(), &mut on_progress,
                 )
             }
             Err(e) => Err(e),
@@ -3093,5 +3205,114 @@ mod tests {
         );
         assert_eq!(std::fs::read(&saved).unwrap(), *payload);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resume_validator_rejects_weak_etag_and_prevents_last_modified_fallback() {
+        assert_eq!(
+            extract_resume_validator(Some(" \"abc-123\" "), Some("Wed, 21 Oct 2015 07:28:00 GMT")),
+            "\"abc-123\""
+        );
+        assert_eq!(
+            extract_resume_validator(Some("W/\"abc-123\""), Some("Wed, 21 Oct 2015 07:28:00 GMT")),
+            ""
+        );
+        assert_eq!(
+            extract_resume_validator(Some(""), Some("Wed, 21 Oct 2015 07:28:00 GMT")),
+            ""
+        );
+        assert_eq!(
+            extract_resume_validator(Some("unquoted"), Some("Wed, 21 Oct 2015 07:28:00 GMT")),
+            ""
+        );
+        assert_eq!(
+            extract_resume_validator(Some("\"a\"b\""), Some("Wed, 21 Oct 2015 07:28:00 GMT")),
+            ""
+        );
+        assert_eq!(
+            extract_resume_validator(None, Some(" Wed, 21 Oct 2015 07:28:00 GMT ")),
+            "lm:Wed, 21 Oct 2015 07:28:00 GMT"
+        );
+        assert_eq!(extract_resume_validator(None, Some("  ")), "");
+        assert_eq!(extract_resume_validator(None, None), "");
+    }
+
+    #[test]
+    fn resume_meta_rejects_missing_or_mismatched_validator() {
+        let dir = temp_test_dir("validator-meta");
+        let dest = dir.join("clip.mp4");
+        let part_path = part_path_for(&dest);
+        let meta_path = resume_meta_path_for(&dest);
+        std::fs::write(&part_path, vec![0u8; 256]).unwrap();
+        let save = |etag: &str| {
+            save_resume_meta(
+                &meta_path,
+                &ResumeMeta {
+                    url: "http://127.0.0.1/clip.mp4".into(),
+                    total_bytes: 256,
+                    etag: etag.into(),
+                    chunk_size: 128,
+                    completed: vec![true, false],
+                },
+            );
+        };
+        save("\"strong-1\"");
+        assert!(load_valid_resume_meta(&meta_path, &part_path, "http://127.0.0.1/clip.mp4", 256, "\"strong-1\"", 128, 2).is_some());
+        assert!(load_valid_resume_meta(&meta_path, &part_path, "http://127.0.0.1/clip.mp4", 256, "", 128, 2).is_none());
+        assert!(load_valid_resume_meta(&meta_path, &part_path, "http://127.0.0.1/clip.mp4", 256, "\"strong-2\"", 128, 2).is_none());
+        save("");
+        assert!(load_valid_resume_meta(&meta_path, &part_path, "http://127.0.0.1/clip.mp4", 256, "", 128, 2).is_none());
+        assert!(load_valid_resume_meta(&meta_path, &part_path, "http://127.0.0.1/clip.mp4", 256, "\"strong-1\"", 128, 2).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn silent_source_stops_within_no_progress_limit() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let srv_stop = Arc::clone(&stop);
+        let handle = std::thread::spawn(move || {
+            let _ = listener.set_nonblocking(true);
+            let mut held = Vec::new();
+            while !srv_stop.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((stream, _)) => held.push(stream),
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                    Err(_) => break,
+                }
+            }
+            drop(held);
+        });
+
+        let dir = temp_test_dir("silent-timeout");
+        let dest = dir.join("silent.mp4");
+        let opts = DownloadOptions {
+            max_chunk_retries: 3,
+            retry_base_delay_ms: 50,
+            ..Default::default()
+        };
+        let ctrl = DownloadControl::new();
+        let started = Instant::now();
+        let res = win_impl::download_file_with_options(
+            &format!("http://{addr}/silent.mp4"),
+            None,
+            &dest,
+            &opts,
+            &ctrl,
+            |_| {},
+        );
+        let elapsed = started.elapsed();
+        stop.store(true, Ordering::Relaxed);
+        let _ = handle.join();
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert!(res.is_err(), "expected silent source error, got {res:?}");
+        assert!(
+            elapsed < Duration::from_secs(20),
+            "expected silent source abort within 20s (limit 15s), got {elapsed:?}"
+        );
     }
 }

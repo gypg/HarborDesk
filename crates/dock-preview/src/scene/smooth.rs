@@ -1,11 +1,23 @@
 use super::{Rect, Scene, WIDTH};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum StatusKind {
+    #[default]
+    Idle,
+    Media,
+    Download,
+    Focus,
+    Alert,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Status {
+    pub kind: StatusKind,
     pub text: String,
     pub short: String,
     pub progress: Option<u8>,
     pub active: bool,
+    pub beat: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,13 +25,14 @@ pub(crate) enum Zone {
     Launcher,
     Search,
     Overview,
+    Tray,
     Activity,
     Controls,
 }
 
 pub(crate) struct Areas {
     pub islands: [Rect; 3],
-    pub buttons: [(Zone, Rect); 5],
+    pub buttons: [(Zone, Rect); 6],
 }
 
 const CLEARANCE: f32 = 84.;
@@ -29,12 +42,16 @@ impl Scene {
         if self.strip.span > 0. { self.strip.span } else { WIDTH as f32 }
     }
 
-    fn wing(&self) -> f32 {
-        (self.smooth_span() * 0.17).clamp(106., 168.).min(self.smooth_span() * 0.23)
+    fn left_wing(&self) -> f32 {
+        (self.smooth_span() * 0.14).clamp(104., 138.).min(self.smooth_span() * 0.20)
+    }
+
+    fn right_wing(&self) -> f32 {
+        (self.smooth_span() * 0.22).clamp(164., 236.).min(self.smooth_span() * 0.28)
     }
 
     pub(super) fn smooth_minimum(&self, width: f32) -> f32 {
-        (width + self.wing() * 2. + CLEARANCE).min(self.smooth_span())
+        (width + self.left_wing() + self.right_wing() + CLEARANCE).min(self.smooth_span())
     }
 
     pub(super) fn fit_smooth(&mut self, width: f32) -> f32 {
@@ -45,27 +62,32 @@ impl Scene {
             self.strip.requested_length()
         };
         self.canvas_width = requested.max(self.smooth_minimum(width)).min(span);
-        self.canvas_width - self.wing() * 2. - CLEARANCE
+        self.canvas_width - self.left_wing() - self.right_wing() - CLEARANCE
     }
 
     pub(crate) fn smooth_areas(&self) -> Option<Areas> {
         self.smooth.as_ref()?;
-        let wing = self.wing();
+        let left_w = self.left_wing();
+        let right_w = self.right_wing();
         let outer = self.plate();
-        let start = Rect { width: wing, ..outer };
+        let start = Rect { width: left_w, ..outer };
         let apps = Rect { x: self.left, width: self.width, ..outer };
-        let end = Rect { x: self.canvas_width - wing, ..start };
-        let step = (wing - 12.) / 3.;
+        let end = Rect { x: self.canvas_width - right_w, width: right_w, ..outer };
+        let step = (left_w - 12.) / 3.;
         let tool = |index: f32| Rect { x: 6. + index * step, width: step, ..start };
-        let quick = step.min(42.) + 4.;
-        let message = Rect { width: wing - quick, ..end };
-        let controls = Rect { x: end.x + message.width, width: quick, ..end };
+        let tray_w = 28.;
+        let controls_w = 34.;
+        let message_w = (right_w - tray_w - controls_w - 12.).max(40.);
+        let tray = Rect { x: end.x + 6., width: tray_w, ..end };
+        let message = Rect { x: tray.x + tray_w, width: message_w, ..end };
+        let controls = Rect { x: message.x + message_w, width: controls_w, ..end };
         Some(Areas {
             islands: [start, apps, end],
             buttons: [
                 (Zone::Launcher, tool(0.)),
                 (Zone::Search, tool(1.)),
                 (Zone::Overview, tool(2.)),
+                (Zone::Tray, tray),
                 (Zone::Activity, message),
                 (Zone::Controls, controls),
             ],

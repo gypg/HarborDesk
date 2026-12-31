@@ -1,5 +1,5 @@
 use super::*;
-use crate::scene::smooth::{Status, Zone};
+use crate::scene::smooth::{Status, StatusKind, Zone};
 use harbor_activity_island::{
     activities::{Activity, Command, Focus, Frame, Session, Source},
     LocalMediaObserver, MusicAction, SystemMediaInfo, SystemMediaObserver,
@@ -11,6 +11,7 @@ use windows_sys::Win32::System::SystemInformation::GetLocalTime;
 pub(super) const STYLE: u32 = 8198;
 pub(super) const ACTIVITY: u32 = 8199;
 pub(super) const CONTROLS: u32 = 8200;
+pub(super) const TRAY: u32 = 8201;
 const FOCUS: u32 = 201;
 const PREVIOUS: u32 = 202;
 const PLAY: u32 = 203;
@@ -21,6 +22,7 @@ pub(super) fn button(zone: Zone) -> u32 {
         Zone::Launcher => 180,
         Zone::Search => harbor_studio::bridge::OPEN_SPOTLIGHT as u32,
         Zone::Overview => harbor_studio::bridge::OPEN_WINDOW_OVERVIEW as u32,
+        Zone::Tray => TRAY,
         Zone::Activity => ACTIVITY,
         Zone::Controls => CONTROLS,
     }
@@ -57,23 +59,31 @@ fn clock() -> Status {
 }
 
 fn message(frame: &Frame, track: Option<&SystemMediaInfo>, attention: Option<&str>, language: Language) -> Status {
-    let active = |text: String, short: String, progress: Option<f32>| Status {
+    let active = |kind: StatusKind, text: String, short: String, progress: Option<f32>| Status {
+        kind,
         text,
         short,
         progress: progress.map(|ratio| (ratio.clamp(0., 1.) * 100.).floor() as u8),
         active: true,
+        beat: 0,
     };
     if frame.focus_alert_pending() {
-        return active(Focus::complete_label(language).into(), "✓".into(), Some(1.));
+        return active(StatusKind::Alert, Focus::complete_label(language).into(), "✓".into(), Some(1.));
     }
     let playing = track.filter(|media| media.playing);
     match frame.primary(playing.map(|media| media.playing)) {
-        Some(item @ (Activity::Download(_) | Activity::Focus)) => {
+        Some(item @ Activity::Download(_)) => {
             let text = frame.label(item, language).unwrap_or_default();
             let short = text.split_whitespace().last().unwrap_or("").to_owned();
-            active(text, short, frame.progress(item))
+            active(StatusKind::Download, text, short, frame.progress(item))
+        }
+        Some(item @ Activity::Focus) => {
+            let text = frame.label(item, language).unwrap_or_default();
+            let short = text.split_whitespace().last().unwrap_or("").to_owned();
+            active(StatusKind::Focus, text, short, frame.progress(item))
         }
         _ if attention.is_some() => active(
+            StatusKind::Alert,
             format!("• {}", attention.unwrap_or_default()),
             tr(language, "提醒", "提醒", "Alert").into(),
             None,
@@ -83,7 +93,7 @@ fn message(frame: &Frame, track: Option<&SystemMediaInfo>, attention: Option<&st
                 let progress = media.position_secs.zip(media.duration_secs)
                     .filter(|(_, duration)| *duration > 0)
                     .map(|(position, duration)| position as f32 / duration as f32);
-                active(format!("♪ {}", media.title), "♫".into(), progress)
+                active(StatusKind::Media, media.title.clone(), "♫".into(), progress)
             }
             None => clock(),
         },
@@ -98,7 +108,7 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
     if ui.scene.smooth.is_none() || ui.action_log.is_some() || ui.polling != polling::Mode::Idle {
         return false;
     }
-    let next = if ui.policy.pause_background_effects {
+    let mut next = if ui.policy.pause_background_effects {
         ui.smooth_feed = None;
         clock()
     } else {
@@ -113,6 +123,10 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
         ) { local } else { external };
         message(&feed.frame, feed.track.as_ref(), attention(&ui.scene), ui.prefs.language)
     };
+    if next.kind == StatusKind::Media {
+        let prev_beat = ui.scene.smooth.as_ref().map_or(0, |s| s.beat);
+        next.beat = prev_beat.wrapping_add(1) % 4;
+    }
     if ui.scene.smooth.as_ref() == Some(&next) {
         return false;
     }
@@ -154,6 +168,7 @@ fn entries(ui: &mut Ui) -> (Vec<Entry>, Option<u64>) {
     }
     items.extend([
         Entry::Separator,
+        Entry::action(TRAY, tr(language, "后台运行程序", "後台執行程式", "Background apps"), Icon::Open),
         Entry::action(154, tr(language, "日历", "日曆", "Calendar"), Icon::Layers),
         Entry::action(158, tr(language, "今日待办", "今日待辦", "Today"), Icon::Pin),
         Entry::action(153, tr(language, "时钟与倒计时", "時鐘與倒計時", "Clock & timer"), Icon::Open),
@@ -170,6 +185,13 @@ pub(super) unsafe fn open(dock: HWND, id: u32) {
             .find(|(zone, _)| button(*zone) == id).map(|(_, area)| area)
     }).flatten() else { return };
     let Some(rect) = input::screen_rect(dock, area) else { return };
+    if id == TRAY {
+        let anchor = harbor_control_center::Bounds {
+            left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+        };
+        let _ = crate::actions::open_tray_popup_in_process(Some(anchor));
+        return;
+    }
     if id == CONTROLS {
         let anchor = harbor_control_center::Bounds {
             left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
@@ -220,14 +242,21 @@ mod tests {
         let mut frame = Frame::default();
         let language = Language::SimplifiedChinese;
         let media = SystemMediaInfo { playing: true, title: "Harbor".into(), ..Default::default() };
-        assert_eq!(message(&frame, Some(&media), None, language).text, "♪ Harbor");
-        assert_eq!(message(&frame, Some(&media), Some("应用"), language).text, "• 应用");
+        let music = message(&frame, Some(&media), None, language);
+        assert_eq!(music.kind, StatusKind::Media);
+        assert_eq!(music.text, "Harbor");
+        let alert = message(&frame, Some(&media), Some("应用"), language);
+        assert_eq!(alert.kind, StatusKind::Alert);
+        assert_eq!(alert.text, "• 应用");
         frame.downloads.push(serde_json::from_str(r#"{"id":1,"source":"Wallpaper","bytes":1,"total":4,"pid":0,"created":1}"#).unwrap());
         let status = message(&frame, Some(&media), None, language);
+        assert_eq!(status.kind, StatusKind::Download);
         assert_eq!(status.text, "↓ 壁纸 25%");
         assert_eq!(status.progress, Some(25));
         frame.downloads.clear();
         let paused = SystemMediaInfo { playing: false, ..media };
-        assert!(!message(&frame, Some(&paused), None, language).active);
+        let idle = message(&frame, Some(&paused), None, language);
+        assert!(!idle.active);
+        assert_eq!(idle.kind, StatusKind::Idle);
     }
 }

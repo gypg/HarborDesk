@@ -163,6 +163,46 @@ impl Scene {
     pub fn set_macos_style(&mut self, enabled: bool) {
         self.set_style(enabled.into());
     }
+    fn sync_smooth_order(&mut self) {
+        if self.smooth.is_some() {
+            let tray = self.tray_id;
+            self.order.retain(|&id| !matches!(id, 5 | 6) && tray != Some(id));
+        } else {
+            let insert_at = self
+                .order
+                .iter()
+                .position(|&id| self.tray_id == Some(id) || self.trash_id == Some(id))
+                .unwrap_or(self.order.len());
+            let mut cursor = insert_at;
+            for builtin_id in [5usize, 6usize] {
+                if builtin_id < self.keys.len() && !self.order.contains(&builtin_id) {
+                    self.order.insert(cursor, builtin_id);
+                    cursor += 1;
+                }
+            }
+            if let Some(tray) = self.tray_id {
+                if !self.order.contains(&tray) {
+                    let pos = self
+                        .order
+                        .iter()
+                        .position(|&id| self.trash_id == Some(id))
+                        .unwrap_or(self.order.len());
+                    self.order.insert(pos, tray);
+                }
+            }
+        }
+        self.kinds = self
+            .order
+            .iter()
+            .map(|&id| {
+                if self.is_separator(id) {
+                    Tile::Separator
+                } else {
+                    Tile::Icon
+                }
+            })
+            .collect();
+    }
     pub(crate) fn set_style(&mut self, style: DockStyle) {
         if self.style() == style {
             return;
@@ -170,6 +210,7 @@ impl Scene {
         self.macos_style = style == DockStyle::Classic;
         self.smooth = (style == DockStyle::Smooth).then(smooth::Status::default);
         self.smooth_hover = None;
+        self.sync_smooth_order();
         self.scales.fill(Spring::at(1.));
         self.refresh_folder_art();
         self.fit_contents(self.canvas_width);
@@ -513,7 +554,12 @@ impl Scene {
         base.running_divider_id = base.add_section(running, true);
         base.recent_divider_id = base.add_section(recent, false);
         base.order.extend(tools);
-        base.tray_id = Some(base.add_slot("后台托盘", None, false));
+        if base.smooth.is_some() {
+            base.tray_id = None;
+            base.order.retain(|&id| !matches!(id, 5 | 6));
+        } else {
+            base.tray_id = Some(base.add_slot("后台托盘", None, false));
+        }
         if base.macos_style {
             base.refresh_folder_art();
         }
@@ -1318,5 +1364,32 @@ mod tests {
             assert!(scene.order.iter().all(|&slot| !scene.is_trash(slot)));
             assert!(scene.is_tray(*scene.order.last().unwrap()));
         }
+    }
+    #[test]
+    fn smooth_hides_duplicate_launcher_controls_and_center_tray_then_restores_them() {
+        let layout = Layout::default();
+        let mut scene = Scene::from_layout(&layout);
+        scene.sync_running(&layout, &[], &[], WindowGroups::new(), Some(("回收站", 2)), 1400.0);
+        assert!(scene.order.contains(&5));
+        assert!(scene.order.contains(&6));
+        assert!(scene.tray_id.is_some_and(|id| scene.order.contains(&id)));
+
+        scene.set_style(DockStyle::Smooth);
+        assert!(!scene.order.contains(&5));
+        assert!(!scene.order.contains(&6));
+        assert!(scene.tray_id.is_none_or(|id| !scene.order.contains(&id)));
+        assert!(scene.keys.len() >= 7);
+
+        scene.sync_running(&layout, &[], &[], WindowGroups::new(), Some(("回收站", 2)), 1400.0);
+        assert!(!scene.order.contains(&5));
+        assert!(!scene.order.contains(&6));
+        assert!(scene.tray_id.is_none());
+        assert!(scene.trash_id.is_some_and(|id| scene.order.last() == Some(&id)));
+
+        scene.set_style(DockStyle::Fusion);
+        assert!(scene.order.contains(&5));
+        assert!(scene.order.contains(&6));
+        scene.sync_running(&layout, &[], &[], WindowGroups::new(), None, 1400.0);
+        assert!(scene.tray_id.is_some_and(|id| scene.order.contains(&id)));
     }
 }

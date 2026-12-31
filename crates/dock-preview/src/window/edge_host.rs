@@ -422,7 +422,9 @@ pub(super) unsafe fn poll_edge_summon(h: HWND) {
         && (layer == Layer::Raised || WindowFromPoint(pt) == h);
     let keep = inside || dragging || modern_menu::is_open() || window_preview::is_open() || IsWindowEnabled(h) == 0;
     let left_down = GetAsyncKeyState(VK_LBUTTON as i32) < 0;
-    transition(h, |policy| policy.step(now, overlap, at_edge, left_down, keep));
+    transition(h, |policy| {
+        policy.step_at(now, overlap, at_edge, left_down, keep, Some((pt.x, pt.y)))
+    });
 }
 
 pub(super) fn active() -> bool {
