@@ -432,7 +432,7 @@ html, body {
       <div class="tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
       <div class="tile-copy"><div class="tile-name">桌面图标</div><div class="tile-sub" id="qc-icons-sub">显示中 · 点击隐藏</div></div>
     </button>
-    <button class="tile" id="qc-taskbar-tile" onclick="send('toggleTaskbarQuick',{})" title="点击一键切换透明任务栏">
+    <button class="tile" id="qc-taskbar-tile" onclick="send('toggleTaskbarQuick',{})" title="切换任务栏美化">
       <div class="tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="15" width="20" height="6" rx="2"/><rect x="5" y="4" width="14" height="8" rx="2"/></svg></div>
       <div class="tile-copy"><div class="tile-name">任务栏美化</div><div class="tile-sub" id="qc-taskbar-sub">系统默认</div></div>
     </button>
@@ -1059,12 +1059,16 @@ function applyState(s) {
   if (s.taskbar) {
     const tbTile = document.getElementById('qc-taskbar-tile');
     const tbSub = document.getElementById('qc-taskbar-sub');
-    if (tbTile) tbTile.classList.toggle('active', !!s.taskbar.enabled);
+    if (tbTile) {
+      tbTile.classList.toggle('active', !!s.taskbar.enabled);
+      tbTile.title = uiText('切换任务栏美化','切換工作列美化','Toggle taskbar customization');
+    }
     if (tbSub) {
-      const labels = { transparent: uiText('透明已开启','透明','Transparent'), blur: uiText('磨砂已开启','磨砂','Frosted'), acrylic: uiText('亚克力已开启','壓克力','Acrylic'), default: uiText('系统默认','系統預設','Default') };
-      tbSub.textContent = !s.taskbar.enabled
-        ? uiText('系统默认 · 点击开启','系統預設 · 點選開啟','Default · Enable')
-        : (s.taskbar.fullyHidden ? uiText('已完全隐藏','已完全隱藏','Fully hidden') : (labels[s.taskbar.effect] || labels.transparent));
+      const labels = { transparent: uiText('透明','透明','Transparent'), blur: uiText('磨砂','磨砂','Frosted'), acrylic: uiText('亚克力','壓克力','Acrylic'), default: uiText('系统默认','系統預設','Default') };
+      const mode = s.taskbar.preference?.mode;
+      const choice = mode === 'hidden' ? uiText('完全隐藏','完全隱藏','Fully hide')
+        : mode === 'auto' ? uiText('自动隐藏','自動隱藏','Auto-hide') : (labels[s.taskbar.effect] || labels.transparent);
+      tbSub.textContent = s.taskbar.enabled ? choice : uiText('启用：','啟用：','Enable: ') + choice;
     }
   }
   for (const name of ['icons','taskbar']) {

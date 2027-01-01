@@ -142,6 +142,7 @@ pub fn export(local: &Path, target: &Path) -> Result<(), String> {
             shell.owned_desktop_icons_system_hidden = None;
             shell.owned_taskbar_original_auto_hide = None;
             shell.taskbar_release_space = false;
+            shell.taskbar_preference.expand = shell.taskbar_preference.expand.map(|_| false);
             shell.desktop_icons_hide_source = Default::default();
             content = serde_json::to_string(&shell).map_err(|err| err.to_string())?;
         }
@@ -307,6 +308,7 @@ mod tests {
             assert_eq!(saved.owned_desktop_icons_system_hidden, None);
             assert_eq!(saved.owned_taskbar_original_auto_hide, None);
             assert!(saved.taskbar_fully_hidden && !saved.taskbar_release_space);
+            assert_eq!(saved.taskbar_preference.expand, Some(false));
             let appearance = Store::open_in(recovered.join("Appearance").join(suffix)).unwrap();
             assert_eq!(appearance.prefs(), Some(Preferences(preset)));
             assert_eq!(

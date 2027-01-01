@@ -2,6 +2,67 @@ use super::*;
 use harbor_activity_island::{activities::Download, MusicPublisher, MusicSnapshot, MusicState, MUSIC_ACTION};
 
 #[test]
+#[ignore = "needs playing CloudMusic, online lyrics and a new HARBORDOCK_COEXIST_ROOT ending in TrialData"]
+fn live_cloudmusic_island_studio_and_smooth_share_track_clock_and_lines() {
+    let root = std::path::PathBuf::from(std::env::var_os("HARBORDOCK_COEXIST_ROOT").unwrap());
+    assert!(!root.exists());
+    harbor_app_preferences::trial::initialize(false).unwrap();
+    assert!(harbor_app_preferences::resolve_data_root_from_env().unwrap().starts_with(root));
+    let island = SystemMediaObserver::start().unwrap();
+    let mut feed = Feed::default();
+    let mut studio = harbor_studio::bridge::StudioBridge::new("music");
+    let samples = std::env::var("HARBOR_SAMPLES").ok().and_then(|value| value.parse().ok()).unwrap_or(360);
+    let mut last_line = None;
+    let mut last_target = None;
+    let mut changes = 0;
+    for index in 0..samples {
+        std::thread::sleep(Duration::from_secs(1));
+        let Some(track) = island.latest().filter(|item| item.platform == "网易云音乐") else { continue };
+        let line = island.lyric(track.target);
+        feed.refresh_media();
+        let Some(capsule) = feed.track.as_ref() else { continue };
+        let text = feed.media_text(capsule);
+        let request = serde_json::json!({"action":"getMusicSession","payload":{"coverTarget":track.target}});
+        let (_, reply) = studio.handle_message(&request.to_string());
+        assert_eq!(reply["ok"], true);
+        let song = &reply["data"];
+        if island.latest().as_ref() != Some(&track) || island.lyric(track.target) != line {
+            continue;
+        }
+        assert_eq!(track.target, capsule.target);
+        assert_eq!(song["target"], track.target);
+        assert!(track.title == capsule.title && song["title"] == track.title);
+        assert!(track.artist == capsule.artist && song["artist"] == track.artist);
+        assert_eq!(song["playing"], track.playing);
+        assert_eq!(song["position"].as_u64(), track.position_secs);
+        assert_eq!(capsule.position_secs, track.position_secs);
+        assert_eq!(song["duration"].as_u64(), track.duration_secs);
+        assert_eq!(capsule.duration_secs, track.duration_secs);
+        assert_eq!(song["estimated"], track.estimated);
+        assert_eq!(capsule.estimated, track.estimated);
+        assert!(song["lyric"].as_str() == line.as_deref());
+        if last_target != Some(track.target) {
+            last_target = Some(track.target);
+            last_line = None;
+            changes = 0;
+        }
+        if let Some(line) = line {
+            let prefix = if track.estimated { "≈ " } else { "" };
+            assert!(text.strip_prefix(prefix) == Some(line.as_str()));
+            if last_line.as_ref().is_some_and(|prior| prior != &line) { changes += 1; }
+            last_line = Some(line);
+        } else {
+            assert!(text == track.title);
+        }
+        println!("sample={index} target={} players={} source={:?} playing={} seconds={:?}/{:?} estimated={} lyrics={} changes={changes}",
+            track.target, song["players"].as_array().unwrap().len(), track.origin, track.playing,
+            track.position_secs, track.duration_secs, track.estimated, song["lyricStatus"]);
+        if changes >= 2 { return; }
+    }
+    panic!("did not observe two matching line changes on a single track");
+}
+
+#[test]
 fn card_uses_the_selected_download_not_the_first_in_the_queue() {
     let mut frame = serde_json::to_value(Frame::default()).unwrap();
     frame["downloads"] = serde_json::json!([

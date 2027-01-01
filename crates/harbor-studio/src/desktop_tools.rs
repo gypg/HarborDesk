@@ -138,7 +138,21 @@ impl TaskbarMode {
     }
 
     fn saved(state: &shell_state::ShellState) -> Self {
-        Self::new(state.taskbar_auto_hide, state.taskbar_fully_hidden, state.taskbar_release_space)
+        if state.taskbar_enabled {
+            Self::new(state.taskbar_auto_hide, state.taskbar_fully_hidden, state.taskbar_release_space)
+        } else {
+            Self::preferred(state.taskbar_preference)
+        }
+    }
+
+    fn preferred(preference: shell_state::TaskbarPreference) -> Self {
+        use shell_state::TaskbarVisibility;
+        match preference.mode {
+            TaskbarVisibility::System => Self::System,
+            TaskbarVisibility::Auto => Self::AutoHide,
+            TaskbarVisibility::Hidden if preference.expand == Some(true) => Self::HiddenExpanded,
+            TaskbarVisibility::Hidden => Self::Hidden,
+        }
     }
 
     fn fully_hidden(self) -> bool {
@@ -195,6 +209,7 @@ pub struct TaskbarStatus {
     pub auto_hide: bool,
     pub fully_hidden: bool,
     pub release_space: bool,
+    pub preference: shell_state::TaskbarPreference,
     pub system_auto_hide: Option<bool>,
     pub original_auto_hide: Option<bool>,
     pub system_visible: bool,
@@ -205,7 +220,7 @@ pub struct TaskbarStatus {
 
 impl TaskbarStatus {
     pub(crate) fn mode(&self) -> TaskbarMode {
-        TaskbarMode::new(self.auto_hide, self.fully_hidden, self.release_space)
+        TaskbarMode::preferred(self.preference)
     }
 }
 
@@ -504,6 +519,7 @@ mod win_impl {
             auto_hide: saved.taskbar_auto_hide,
             fully_hidden: saved.taskbar_fully_hidden,
             release_space: saved.taskbar_release_space,
+            preference: saved.taskbar_preference,
             system_auto_hide: read_system_taskbar_auto_hide(),
             original_auto_hide: saved.owned_taskbar_original_auto_hide,
             system_visible,
@@ -704,7 +720,10 @@ mod win_impl {
         let target = reset_target(original, read_system_taskbar_auto_hide(), show);
         shell_state::update_in_env(|state| {
             state.taskbar_enabled = false;
-            state.taskbar_effect = "default".into();
+            if show {
+                state.taskbar_effect = "default".into();
+                state.taskbar_preference = Default::default();
+            }
             state.taskbar_auto_hide = false;
             state.taskbar_fully_hidden = false;
             state.taskbar_release_space = false;
@@ -1261,6 +1280,7 @@ mod win_impl {
             auto_hide: saved.taskbar_auto_hide,
             fully_hidden: saved.taskbar_fully_hidden,
             release_space: saved.taskbar_release_space,
+            preference: saved.taskbar_preference,
             system_auto_hide: None,
             original_auto_hide: None,
             system_visible: false,
@@ -1667,6 +1687,23 @@ mod tests {
         info.rcWork = info.rcMonitor;
         info.rcWork.bottom = info.rcWork.top;
         assert!(WorkInsets::from_info(&info).is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn taskbar_reopen_selects_the_previous_mode_after_sanitizing_inactive_settings() {
+        for mode in [TaskbarMode::Hidden, TaskbarMode::HiddenExpanded, TaskbarMode::AutoHide, TaskbarMode::System] {
+            let active = shell_state::ShellState {
+                taskbar_enabled: true,
+                taskbar_auto_hide: mode == TaskbarMode::AutoHide,
+                taskbar_fully_hidden: mode.fully_hidden(),
+                taskbar_release_space: mode == TaskbarMode::HiddenExpanded,
+                ..Default::default()
+            }.sanitized();
+            let off = shell_state::ShellState { taskbar_enabled: false, ..active }.sanitized();
+            assert!(!off.taskbar_auto_hide && !off.taskbar_fully_hidden && !off.taskbar_release_space);
+            assert_eq!(TaskbarMode::saved(&off), mode);
+        }
     }
 
     #[cfg(windows)]

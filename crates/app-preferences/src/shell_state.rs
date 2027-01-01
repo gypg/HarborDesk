@@ -410,6 +410,22 @@ pub enum IconHideSource {
     Idle { list: u64, input: u32 },
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TaskbarVisibility {
+    #[default]
+    System,
+    Auto,
+    Hidden,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TaskbarPreference {
+    pub mode: TaskbarVisibility,
+    pub expand: Option<bool>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ShellState {
@@ -504,6 +520,8 @@ pub struct ShellState {
     pub taskbar_auto_hide: bool,
     pub taskbar_fully_hidden: bool,
     pub taskbar_release_space: bool,
+    #[serde(deserialize_with = "optional_setting")]
+    pub taskbar_preference: TaskbarPreference,
     pub owned_taskbar_original_auto_hide: Option<bool>,
     pub desktop_icons_double_click: bool,
     pub desktop_icons_auto_hide: bool,
@@ -594,6 +612,7 @@ impl Default for ShellState {
             taskbar_auto_hide: false,
             taskbar_fully_hidden: false,
             taskbar_release_space: false,
+            taskbar_preference: TaskbarPreference::default(),
             owned_taskbar_original_auto_hide: None,
             desktop_icons_double_click: false,
             desktop_icons_auto_hide: false,
@@ -853,6 +872,16 @@ impl ShellState {
         self.taskbar_fully_hidden &= self.taskbar_enabled;
         self.taskbar_auto_hide &= self.taskbar_enabled && !self.taskbar_fully_hidden;
         self.taskbar_release_space &= self.taskbar_fully_hidden;
+        if self.taskbar_enabled {
+            self.taskbar_preference.mode = if self.taskbar_fully_hidden {
+                self.taskbar_preference.expand = Some(self.taskbar_release_space);
+                TaskbarVisibility::Hidden
+            } else if self.taskbar_auto_hide {
+                TaskbarVisibility::Auto
+            } else {
+                TaskbarVisibility::System
+            };
+        }
         self.desktop_icons_idle_seconds = self.desktop_icons_idle_seconds.clamp(3, 60);
         if self.owned_desktop_icons_original_hidden != Some(false) {
             self.desktop_icons_hide_source = IconHideSource::Manual;
@@ -1406,6 +1435,43 @@ mod tests {
         let off = update_in(&root, |state| state.taskbar_enabled = false).unwrap();
         assert!(!off.taskbar_fully_hidden && !off.taskbar_auto_hide);
         assert_eq!(load_in(&root), off);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn taskbar_preferences_survive_disabling_and_reopening_without_taking_ownership() {
+        let root = temp_root("taskbar-reopen");
+        let path = path_in(&root);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        for (mode, hidden, expand) in [
+            ("hidden", true, Some(false)),
+            ("hidden", true, Some(true)),
+            ("auto", false, None),
+            ("system", false, None),
+        ] {
+            let mut legacy = serde_json::json!({
+                "taskbarEnabled": true, "taskbarAutoHide": mode == "auto",
+                "taskbarFullyHidden": hidden, "taskbarEffect": "blur"
+            });
+            if expand == Some(true) {
+                legacy["taskbarReleaseSpace"] = true.into();
+            }
+            fs::write(&path, legacy.to_string()).unwrap();
+            update_in(&root, |state| state.taskbar_enabled = false).unwrap();
+            let reopened = load_in(&root);
+            assert!(!reopened.taskbar_enabled && !reopened.taskbar_auto_hide);
+            assert!(!reopened.taskbar_fully_hidden && !reopened.taskbar_release_space);
+            assert_eq!(reopened.owned_taskbar_original_auto_hide, None);
+            assert_eq!(reopened.taskbar_effect, "blur");
+            assert_eq!(serde_json::to_value(reopened.taskbar_preference.mode).unwrap(), mode);
+            assert_eq!(reopened.taskbar_preference.expand, expand);
+            let switched = update_in(&root, |state| {
+                state.taskbar_enabled = true;
+                state.taskbar_auto_hide = true;
+            }).unwrap();
+            assert_eq!(switched.taskbar_preference.mode, TaskbarVisibility::Auto);
+            assert_eq!(switched.taskbar_preference.expand, expand);
+        }
         let _ = fs::remove_dir_all(root);
     }
 

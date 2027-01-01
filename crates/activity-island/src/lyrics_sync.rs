@@ -20,9 +20,9 @@ impl LyricStatus {
     pub fn hint(&self, language: harbor_app_preferences::Language, audio_only: bool) -> Option<&'static str> {
         use harbor_app_preferences::tr;
         Some(match self {
-            Self::MissingTrack if audio_only => tr(language, "仅检测到音频，等待曲名", "僅偵測到音訊，等待曲名", "Audio only · waiting for title"),
+            Self::MissingTrack if audio_only => tr(language, "仅音频 · 请在播放器开启系统媒体控制", "僅音訊 · 請在播放器開啟系統媒體控制", "Audio only · Enable system media controls"),
             Self::MissingTrack => tr(language, "等待曲名和歌手", "等待曲名和歌手", "Waiting for title and artist"),
-            Self::MissingClock => tr(language, "播放器未提供进度，歌词待同步", "播放器未提供進度，歌詞待同步", "No progress · lyrics on hold"),
+            Self::MissingClock => tr(language, "播放时还原网易云窗口，等待进度条移动", "播放時還原網易雲視窗，等待進度列移動", "Restore NetEase and wait for progress"),
             Self::Loading => tr(language, "正在匹配歌词…", "正在比對歌詞…", "Finding lyrics…"),
             Self::Unavailable => tr(language, "未匹配到逐行歌词", "未找到逐行歌詞", "No timed lyrics found"),
             Self::Instrumental => tr(language, "纯音乐", "純音樂", "Instrumental"),
@@ -512,6 +512,23 @@ fn winhttp_get_https(host: &str, path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn netease_hints_distinguish_audio_clock_lyrics_and_instrumental_in_each_language() {
+        use harbor_app_preferences::Language::*;
+        for (language, action) in [(SimplifiedChinese, "还原"), (TraditionalChinese, "還原"), (English, "Restore")] {
+            let audio = LyricStatus::MissingTrack.hint(language, true).unwrap();
+            let clock = LyricStatus::MissingClock.hint(language, false).unwrap();
+            let missing = LyricStatus::Unavailable.hint(language, false).unwrap();
+            let instrumental = LyricStatus::Instrumental.hint(language, false).unwrap();
+            assert!(clock.contains(action), "{clock}");
+            assert_ne!(audio, LyricStatus::MissingTrack.hint(language, false).unwrap());
+            assert_ne!(clock, missing);
+            assert_ne!(instrumental, missing);
+            assert_eq!(LyricStatus::Synced(None).hint(language, false), None);
+            assert_eq!(LyricStatus::Synced(Some("下一句".into())).hint(language, true), None);
+        }
+    }
 
     #[cfg(windows)]
     #[test]

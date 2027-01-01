@@ -95,6 +95,35 @@ unsafe fn exercise(original: bool) {
     }
     apply(TaskbarMode::HiddenExpanded).unwrap();
     verify(true, true, Some(original));
+    let mut bridge = crate::bridge::StudioBridge::with_telemetry("quick-center", false);
+    let mut toggle = || bridge.handle_message(r#"{"action":"toggleTaskbarQuick"}"#).1;
+    let off = toggle();
+    assert_eq!(off["ok"], true);
+    assert_eq!(off["state"]["taskbar"]["enabled"], false);
+    assert_eq!(off["state"]["taskbar"]["preference"]["mode"], "hidden");
+    verify(false, original, None);
+    let reopened = read_taskbar_status();
+    assert!(!reopened.enabled && !reopened.fully_hidden && !reopened.release_space);
+    assert_eq!(reopened.mode(), TaskbarMode::HiddenExpanded);
+    if !original {
+        change(|host| host.reject = true);
+        assert_eq!(toggle()["ok"], false);
+        verify(false, original, None);
+        assert_eq!(read_taskbar_status().mode(), TaskbarMode::HiddenExpanded);
+        change(|host| host.reject = false);
+    }
+    let on = toggle();
+    assert_eq!(on["ok"], true);
+    assert_eq!(on["state"]["taskbar"]["effect"], "default");
+    assert_eq!(on["state"]["taskbar"]["releaseSpace"], true);
+    verify(true, true, Some(original));
+    apply(TaskbarMode::AutoHide).unwrap();
+    verify(false, true, Some(original));
+    let paused = reset_taskbar(false).unwrap();
+    verify(false, original, None);
+    assert_eq!(paused.mode(), TaskbarMode::AutoHide);
+    assert_eq!(paused.preference.expand, Some(true));
+    println!("private taskbar: original={original}, quick toggle, reopen and retained work area passed");
     apply(TaskbarMode::Hidden).unwrap();
     verify(true, original, Some(original));
     apply(TaskbarMode::HiddenExpanded).unwrap();

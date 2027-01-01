@@ -12,6 +12,8 @@
 
 [试用 1.1.1-preview.2](https://github.com/gypg/HarborDesk/releases/tag/v1.1.1-preview.2) · [选择更新通道或回退](#升级与回退)
 
+当前源码为 **1.1.1 候选版**。任务栏保留上次隐藏方式，完全隐藏的工作区选项移到「高级」；网易云切歌时会过滤上一首歌迟到的进度。已发布版本见[下载页](https://github.com/gypg/HarborDesk/releases)。
+
 <img src="docs/images/showcase/studio-starlight.webp" alt="HarborDock 1.0.0 主控台：星海之夜动态壁纸、半透明性能面板和六张自选壁纸，灵动岛、Dock、时钟和日历已开启" width="100%">
 
 </div>

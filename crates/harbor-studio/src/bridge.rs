@@ -2320,19 +2320,14 @@ impl StudioBridge {
             "toggleTaskbarQuick" => {
                 let cur = crate::desktop_tools::read_taskbar_status();
                 let next_enabled = !cur.enabled;
-                let effect = if cur.effect == "default" {
-                    "transparent"
-                } else {
-                    cur.effect.as_str()
-                };
-                match crate::desktop_tools::apply_taskbar_mode(next_enabled, effect, cur.mode()) {
+                match crate::desktop_tools::apply_taskbar_mode(next_enabled, &cur.effect, cur.mode()) {
                     Ok(_) => (
                         None,
                         json!({
                             "type": "result",
                             "replyTo": id,
                             "ok": true,
-                            "message": if next_enabled { "已开启任务栏透明美化" } else { "已恢复系统默认任务栏" },
+                            "message": if next_enabled { "已启用保存的任务栏设置" } else { "已恢复原任务栏设置" },
                             "state": self.full_state_json(),
                         }),
                     ),

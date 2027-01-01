@@ -316,14 +316,31 @@ pub struct MediaSelection {
     estimated: bool,
 }
 
-#[derive(Default, Clone, PartialEq)]
+#[derive(Default, Clone)]
 struct Roster {
     tracks: Vec<ExternalMediaSnapshot>,
     active: Option<usize>,
     pinned: bool,
+    reports: Vec<(usize, netease::Reports)>,
+}
+
+impl PartialEq for Roster {
+    fn eq(&self, other: &Self) -> bool {
+        self.active == other.active && self.pinned == other.pinned && self.tracks == other.tracks
+    }
 }
 
 impl Roster {
+    fn reports_for(&self, index: usize) -> Option<&netease::Reports> {
+        self.reports.iter().find(|(slot, _)| *slot == index).map(|(_, history)| history)
+    }
+
+    fn bind_track(&self, track: &mut ExternalMediaSnapshot, old: Option<usize>) {
+        let previous = old.filter(|index| !self.reports_for(*index).is_some_and(|history| history.different_id(track)))
+            .and_then(|index| self.tracks.get(index));
+        track.bind(previous);
+    }
+
     fn current(&self) -> Option<&ExternalMediaSnapshot> {
         self.tracks.get(self.active?)
     }
@@ -357,7 +374,7 @@ impl Roster {
             let current = sessions.iter().position(|session| session == identity)?;
             if let Some(Some(target)) = requested {
                 let mut fresh = tracks[current].clone();
-                fresh.bind(self.tracks.get(index));
+                self.bind_track(&mut fresh, Some(index));
                 if fresh.target != target { return None; }
             }
             Some(current)
@@ -378,13 +395,18 @@ impl Roster {
         let active = pinned.or_else(|| tracks.iter().enumerate()
             .min_by_key(|(_, track)| (!track.playing, track.title.is_empty(), track.origin == MediaOrigin::Audio))
             .map(|(index, _)| index));
+        let mut reports = Vec::new();
         for (index, track) in tracks.iter_mut().enumerate() {
-            let prior = previous.iter().position(|session| session == &sessions[index])
-                .filter(|old| (self.active == Some(*old)) == (active == Some(index)))
-                .and_then(|old| self.tracks.get(old));
-            track.bind(prior);
+            let old = previous.iter().position(|session| session == &sessions[index]);
+            self.bind_track(track, old.filter(|_| (self.active == old) == (active == Some(index))));
+            if netease::source(&track.source_id.to_ascii_lowercase()) {
+                let history = old.and_then(|slot| self.reports_for(slot)).cloned().unwrap_or_default();
+                if let Some(history) = history.observe(track) {
+                    reports.push((index, history));
+                }
+            }
         }
-        Self { tracks, active, pinned: pinned.is_some() }
+        Self { tracks, active, pinned: pinned.is_some(), reports }
     }
 }
 
@@ -918,7 +940,8 @@ mod native {
                     }
                     _ => {}
                 }
-                let key = format!("{:?}", (track.origin, &track.source_id, &track.title, &track.artist, &track.album));
+                let key = format!("{:?}", (track.origin, &track.source_id, &track.title, &track.artist, &track.album,
+                    track.timeline.and_then(|clock| clock.netease_id)));
                 track.artwork = art_cache.load(key, Instant::now(), |key| {
                     decode_thumbnail_art(thumbnails[index].as_ref()?, key)
                 });
@@ -939,6 +962,8 @@ mod native {
                 unsafe {
                     SetEvent(event_val as isize);
                 }
+            } else {
+                last = current;
             }
             drop(published);
             loop {
@@ -994,6 +1019,96 @@ mod tests {
                 reported_at: 100,
                 pending: None,
             }),
+        }
+    }
+
+    #[test]
+    fn netease_rejects_the_previous_songs_reports_until_a_fresh_clock_arrives() {
+        let mut old = seek_sample(91.0, true);
+        old.source_id = "CloudMusic.exe".into();
+        let first = Roster::default().refresh(&[], &[7], vec![old.clone()], None);
+        let old_target = first.current().unwrap().target;
+        let mut next = old;
+        next.title = "Next".into();
+        let mut roster = first.refresh(&[7], &[7], vec![next.clone()], None);
+        let target = roster.current().unwrap().target;
+        assert_ne!(old_target, target);
+        assert!(roster.current().unwrap().timeline.is_none());
+        for stamp in [100, 99, 100] {
+            next.timeline.as_mut().unwrap().reported_at = stamp;
+            roster = roster.refresh(&[7], &[7], vec![next.clone()], None);
+            assert_eq!(roster.current().unwrap().target, target);
+            assert!(roster.selection().unwrap().progress.is_none());
+        }
+        let mut fresh = next.clone();
+        let clock = fresh.timeline.as_mut().unwrap();
+        clock.reported_at = 101;
+        clock.position_secs = 2.0;
+        let calibrated = roster.refresh(&[7], &[7], vec![fresh], None);
+        assert_eq!(calibrated.current().unwrap().timeline.unwrap().position_secs, 2.0);
+        assert_eq!(calibrated.current().unwrap().target, target);
+        let reordered = calibrated.refresh(&[7], &[8, 7], vec![next.clone(), next.clone()], None);
+        assert!(reordered.tracks[0].timeline.is_some());
+        assert!(reordered.tracks[1].timeline.is_none());
+        next.timeline.as_mut().unwrap().reported_at = 0;
+        let window = reordered.refresh(&[8, 7], &[7], vec![next], None);
+        assert!(window.current().unwrap().timeline.is_some());
+    }
+
+    #[test]
+    fn netease_missing_metadata_does_not_hide_a_track_change_or_restart_the_clock() {
+        let mut original = seek_sample(47.0, true);
+        original.source_id = "CloudMusic.exe".into();
+        let first = Roster::default().refresh(&[], &[11], vec![original.clone()], None);
+        let mut loading = original.clone();
+        loading.timeline = None;
+        loading.title.clear();
+        loading.artist.clear();
+        let gap = first.refresh(&[11], &[11], vec![loading], None);
+        let same = gap.refresh(&[11], &[11], vec![original.clone()], None);
+        assert!(same.current().unwrap().timeline.is_some());
+        original.title = "Other".into();
+        let next = gap.refresh(&[11], &[11], vec![original], None);
+        assert!(next.current().unwrap().timeline.is_none());
+    }
+
+    #[test]
+    fn netease_different_known_recordings_invalidate_controls_even_with_identical_tags() {
+        let mut track = seek_sample(12., false);
+        track.source_id = "CloudMusic.exe".into();
+        track.timeline.as_mut().unwrap().netease_id = Some(1);
+        let first = Roster::default().refresh(&[], &[7], vec![track.clone()], None);
+        let old = first.current().unwrap();
+        track.timeline.as_mut().unwrap().netease_id = None;
+        let partial = first.refresh(&[7], &[7], vec![track.clone()], None);
+        assert_eq!(partial.current().unwrap().recording, old.recording);
+        track.timeline.as_mut().unwrap().netease_id = Some(2);
+        let changed = first.refresh(&[7], &[7], vec![track], Some(Some(old.target)));
+        assert!(!changed.pinned);
+        assert_ne!(changed.current().unwrap().recording, old.recording);
+        assert_ne!(changed.current().unwrap().target, old.target);
+        assert!(changed.current().unwrap().timeline.is_none());
+    }
+
+    #[test]
+    fn netease_id_change_after_a_missing_id_rejects_old_controls_for_both_clock_sources() {
+        for stamp in [0, 100] {
+            let mut track = seek_sample(39., true);
+            track.source_id = "cloudmusic.exe".into();
+            let clock = track.timeline.as_mut().unwrap();
+            clock.reported_at = stamp;
+            clock.netease_id = Some(1);
+            let first = Roster::default().refresh(&[], &[7], vec![track.clone()], None);
+            let old = first.current().unwrap();
+            track.timeline.as_mut().unwrap().netease_id = None;
+            let gap = first.refresh(&[7], &[7], vec![track.clone()], None);
+            assert_eq!(gap.current().unwrap().target, old.target);
+            track.timeline.as_mut().unwrap().netease_id = Some(2);
+            let next = gap.refresh(&[7], &[7], vec![track], Some(Some(old.target)));
+            assert!(!next.pinned, "stamp={stamp}");
+            assert_ne!(next.current().unwrap().target, old.target);
+            assert_ne!(next.current().unwrap().recording, old.recording);
+            assert_eq!(next.current().unwrap().timeline.is_some(), stamp == 0);
         }
     }
 

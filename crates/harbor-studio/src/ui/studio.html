@@ -1720,7 +1720,7 @@ svg { display: block; }
 .row-desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
 .taskbar-modes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding: 14px 0 10px;
 }
@@ -1738,8 +1738,10 @@ svg { display: block; }
 .taskbar-modes label:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
 .taskbar-modes input { accent-color: var(--accent); align-self: start; margin: 3px 0 0; cursor: pointer; }
 .taskbar-modes .row-desc { display: block; line-height: 1.5; }
+.taskbar-advanced summary { cursor: pointer; color: var(--text); padding: 4px 0 10px; font-size: 13px; }
+.taskbar-advanced .taskbar-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 0; }
 .taskbar-note { margin: 0 0 12px; line-height: 1.5; }
-@media (max-width: 760px) { .taskbar-modes { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .taskbar-modes, .taskbar-advanced .taskbar-modes { grid-template-columns: minmax(0, 1fr); } }
 .build-path { user-select: text; overflow-wrap: anywhere; white-space: normal; line-height: 1.5; }
 .build-channel { color: var(--accent); font-size: 12px; font-weight: 650; margin-left: 6px; }
 .upd-target { font-size: 12px; margin: 8px 0; opacity: .88; }
@@ -6194,6 +6196,10 @@ svg { display: block; }
         </div>`).join('')}</div>`;
   }
 
+  function taskbarExpands(taskbar) {
+    return taskbar?.preference?.expand ?? (taskbar?.fullyHidden || taskbar?.preference?.mode === 'hidden' ? !!taskbar.releaseSpace : true);
+  }
+
   function renderDetail() {
     if (!S || !activeDetail) return;
     if (activeDetail !== 'desktop' || activeDetailSub !== 2) leaveOrganizer();
@@ -6642,8 +6648,11 @@ svg { display: block; }
     }
 
     if (activeDetail === 'desktop') {
-      navTitle.textContent = '桌面与任务栏';
-      const tabs = ['任务栏美化', '图标显隐', '桌面收纳', '截图与目录'];
+      navTitle.textContent = uiText('桌面与任务栏','桌面與工作列','Desktop');
+      const tabs = [
+        uiText('任务栏美化','工作列美化','Taskbar'), uiText('图标显隐','圖示顯示','Icons'),
+        uiText('桌面收纳','桌面收納','Organizers'), uiText('截图与目录','截圖與目錄','Screenshots')
+      ];
       navList.innerHTML = tabs.map((t, i) => `<button class="settings-nav-btn ${activeDetailSub===i?'active':''}" data-dsub="${i}"><span>${t}</span></button>`).join('');
       const tb = S.taskbar || { enabled: false, effect: 'transparent', autoHide: false, fullyHidden: false, taskbarCount: 1, windowsBuild: 0 };
       const di = S.desktopIcons || { hidden: false, doubleClickHide: false, autoHideIdle: false, idleSeconds: 15, shellReady: true };
@@ -6656,27 +6665,37 @@ svg { display: block; }
         const effectLabel = effects.find(([effect]) => effect === tb.effect)?.[1] || effects[0][1];
         const focusedToggle = document.activeElement?.dataset.tbToggle;
         const focusedMode = document.activeElement?.dataset.tbMode;
+        const focusedArea = document.activeElement?.dataset.tbArea;
+        const advancedOpen = body.querySelector('[data-tb-advanced]')?.open;
+        const focusedSummary = document.activeElement?.matches('[data-tb-advanced] > summary');
         const focusedCheck = document.activeElement?.hasAttribute('data-tb-check');
         const insets = tb.primaryWorkInsets;
         const edges = [['bottom',uiText('底部','底部','Bottom')],['top',uiText('顶部','頂部','Top')],
           ['left',uiText('左侧','左側','Left')],['right',uiText('右侧','右側','Right')]];
         const workArea = edges.every(([side]) => Number.isInteger(insets?.[side]) && insets[side] >= 0)
-          ? uiText('主屏工作区：','主螢幕工作區：','Main screen: ') + edges.filter(([side]) => side === 'bottom' || insets[side])
-            .map(([side, label]) => `${label}${uiText('保留','保留',' reserved')} ${insets[side]} px`).join(uiText('，','，',', '))
-          : '';
+          ? uiText('主屏工作区保留：','主螢幕工作區保留：','Reserved on main screen: ') + edges
+            .map(([side, label]) => `${label} ${insets[side]} px`).join(' · ')
+          : uiText('暂时无法读取主屏工作区。','暫時無法讀取主螢幕工作區。','Main screen work area unavailable.');
         const originalAuto = tb.originalAutoHide ?? tb.systemAutoHide;
-        const mode = tb.fullyHidden ? (tb.releaseSpace ? 'expand' : 'keep') : tb.autoHide ? 'auto' : 'system';
+        const mode = tb.preference?.mode ?? (tb.fullyHidden ? 'hidden' : tb.autoHide ? 'auto' : 'system');
+        const expand = taskbarExpands(tb);
+        const expandLabel = uiText('最大化铺到底','最大化鋪到底','Maximize to the edge');
+        const keepLabel = uiText('保留原工作区','保留原工作區','Keep original work area');
         const choices = [
           ['system', uiText('跟随 Windows','跟隨 Windows','Use Windows settings'),
             originalAuto ? uiText('沿用系统自动隐藏，触边唤出。','沿用系統自動隱藏，碰邊顯示。','Keep Windows auto-hide. Move to the edge to reveal.')
               : uiText('任务栏保持可见。','工作列保持可見。','Keep the taskbar visible.')],
           ['auto', uiText('自动隐藏','自動隱藏','Auto-hide'),
             uiText('鼠标移到屏幕边缘时滑出。','滑鼠移到螢幕邊緣時滑出。','Move to the screen edge to reveal the taskbar.')],
-          ['expand', uiText('完全隐藏 · 最大化铺到底（推荐）','完全隱藏 · 最大化鋪到底（推薦）','Hide · Maximize to the edge (recommended)'),
-            uiText('触边不弹出，最大化窗口使用任务栏区域。','碰邊不顯示，最大化視窗使用工作列區域。','Stay hidden and let maximized windows use the taskbar area.')],
-          ['keep', uiText('完全隐藏 · 保留原工作区','完全隱藏 · 保留原工作區','Hide · Keep original work area'),
-            originalAuto ? uiText('触边不弹出。系统原本自动隐藏，通常不留空。','碰邊不顯示。系統原本自動隱藏，通常不留空。','Stay hidden. Windows auto-hide was already on, so there may be no gap.')
-              : uiText('触边不弹出，最大化时仍为任务栏留空。','碰邊不顯示，最大化時仍為工作列留空。','Stay hidden and keep the space reserved for the taskbar.')]
+          ['hidden', uiText('完全隐藏','完全隱藏','Fully hide'),
+            uiText('触边不弹出。','碰邊不顯示。','Stay hidden at the edge. ') + (expand ? expandLabel : keepLabel)]
+        ];
+        const areas = [
+          ['expand', expandLabel + uiText('（推荐）','（推薦）',' (recommended)'),
+            uiText('临时开启系统自动隐藏，最大化窗口可使用任务栏区域。','暫時開啟系統自動隱藏，最大化視窗可使用工作列區域。','Temporarily enable Windows auto-hide to use the taskbar area.')],
+          ['keep', keepLabel, originalAuto
+            ? uiText('系统原本自动隐藏，通常不留空。','系統原本自動隱藏，通常不留空。','Windows auto-hide was already on, so there may be no gap.')
+            : uiText('最大化时仍为任务栏留空。','最大化時仍為工作列留空。','Keep the space reserved for the taskbar.')]
         ];
         let statusLine = uiText('Windows 任务栏尚未就绪','Windows 工作列尚未就緒','Windows taskbar is not ready');
         if (tb.systemAutoHide != null) {
@@ -6684,8 +6703,8 @@ svg { display: block; }
             : tb.fullyHidden ? uiText('任务栏已完全隐藏','工作列已完全隱藏','Taskbar hidden') : effectLabel;
           statusLine += ' · ' + (tb.systemAutoHide ? uiText('系统自动隐藏已开启','系統自動隱藏已開啟','Windows auto-hide on')
             : uiText('系统自动隐藏已关闭','系統自動隱藏已關閉','Windows auto-hide off'));
-          if (tb.enabled && mode === 'expand' && !tb.systemAutoHide) {
-            statusLine += uiText('。最大化扩展尚未生效，请再点一次「最大化铺到底」。','。最大化擴展尚未生效，請再點一次「最大化鋪到底」。',' Select “Maximize to the edge” again to retry.');
+          if (tb.enabled && mode === 'hidden' && expand && !tb.systemAutoHide) {
+            statusLine += uiText('。铺到底尚未生效，请再选一次「完全隐藏」。','。鋪到底尚未生效，請再選一次「完全隱藏」。',' Select “Fully hide” again to retry maximizing to the edge.');
           }
         }
         body.innerHTML = `
@@ -6695,7 +6714,7 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title" id="taskbarEnabledLabel">${uiText('启用任务栏美化','啟用工作列美化','Customize the taskbar')}</div>
-                <div class="row-desc" role="status">${esc(statusLine)}${workArea ? `<br>${esc(workArea)}` : ''}</div>
+                <div class="row-desc" role="status">${esc(statusLine)}<br>${esc(workArea)}</div>
               </div>
               <button class="action-pill" data-tb-check>${uiText('重新检测','重新偵測','Check again')}</button>
               <button class="lume-switch" role="switch" aria-labelledby="taskbarEnabledLabel" aria-checked="${!!tb.enabled}" data-tb-toggle="enabled"></button>
@@ -6715,7 +6734,16 @@ svg { display: block; }
                 <span class="row-copy"><span class="row-title">${title}</span><span class="row-desc">${note}</span></span>
               </label>`).join('')}
             </div>
-            <p class="row-desc taskbar-note">${uiText('铺到底会临时启用系统自动隐藏。已有窗口可先还原再最大化。关闭美化或退出后恢复原设置。','鋪到底會暫時啟用系統自動隱藏。已有視窗可先還原再最大化。關閉美化或結束程式後復原設定。','Maximizing to the edge temporarily enables Windows auto-hide. Restore and maximize existing windows again. Turning customization off or quitting restores your settings.')}</p>
+            ${mode === 'hidden' ? `<details class="taskbar-advanced" data-tb-advanced ${advancedOpen?'open':''}>
+              <summary id="taskbarAreaLabel">${uiText('高级：最大化工作区','進階：最大化工作區','Advanced: work area')}</summary>
+              <div class="taskbar-modes" role="radiogroup" aria-labelledby="taskbarAreaLabel">
+                ${areas.map(([value,title,note]) => `<label>
+                  <input type="radio" name="taskbar-area" data-tb-area="${value}" ${expand===(value==='expand')?'checked':''}>
+                  <span class="row-copy"><span class="row-title">${title}</span><span class="row-desc">${note}</span></span>
+                </label>`).join('')}
+              </div>
+            </details>` : ''}
+            <p class="row-desc taskbar-note">${uiText('已有窗口可先还原再最大化。关闭美化或退出后恢复原设置。','已有視窗可先還原再最大化。關閉美化或結束程式後復原設定。','Restore and maximize existing windows again. Turning customization off or quitting restores your settings.')}</p>
           </div>
           <div class="group-label">${uiText('系统恢复','系統復原','Reset')}</div>
           <div class="setting-group">
@@ -6729,6 +6757,8 @@ svg { display: block; }
           </div>`;
         if (focusedToggle) body.querySelector(`[data-tb-toggle="${focusedToggle}"]`)?.focus({preventScroll:true});
         if (focusedMode) body.querySelector('[data-tb-mode]:checked')?.focus({preventScroll:true});
+        if (focusedArea) body.querySelector('[data-tb-area]:checked')?.focus({preventScroll:true});
+        if (focusedSummary) body.querySelector('[data-tb-advanced] > summary')?.focus({preventScroll:true});
         if (focusedCheck) body.querySelector('[data-tb-check]')?.focus({preventScroll:true});
         return;
       }
@@ -8470,7 +8500,7 @@ svg { display: block; }
         const result = await rpc('getTaskbarStatus');
         if (!tbCheck.isConnected) return;
         if (!result?.ok || !result.taskbar) {
-          toast(result?.error || '未能读取任务栏状态');
+          toast(result?.error || uiText('未能读取任务栏状态','無法讀取工作列狀態','Could not read taskbar status.'));
         } else {
           S.taskbar = result.taskbar;
           const viewSig = computeCurrentViewSig();
@@ -8484,16 +8514,17 @@ svg { display: block; }
       }
       return;
     }
-    const tbTog = e.target.closest('[data-tb-toggle], [data-tb-mode]');
+    const tbTog = e.target.closest('[data-tb-toggle], [data-tb-mode], [data-tb-area]');
     if (tbTog) {
       const group = tbTog.closest('.setting-group');
       if (group.hasAttribute('aria-busy')) { e.preventDefault(); return; }
-      const mode = tbTog.dataset.tbMode;
+      const area = tbTog.dataset.tbArea;
+      const mode = area ? 'hidden' : tbTog.dataset.tbMode;
       const next = mode ? {
         enabled: true,
         autoHide: mode === 'auto',
-        fullyHidden: mode === 'expand' || mode === 'keep',
-        releaseSpace: mode === 'expand'
+        fullyHidden: mode === 'hidden',
+        releaseSpace: mode === 'hidden' && (area ? area === 'expand' : taskbarExpands(S.taskbar))
       } : { enabled: !S.taskbar?.enabled };
       group.setAttribute('aria-busy', 'true');
       try {

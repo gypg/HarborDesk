@@ -125,6 +125,49 @@ fn same_artists(left: &str, right: &str) -> bool {
     left.eq_ignore_ascii_case(right) || parts(left).eq_ignore_ascii_case(&parts(right))
 }
 
+#[derive(Clone, Default)]
+pub(super) struct Reports {
+    newest: i64,
+    previous_song: i64,
+    title: String,
+    artist: String,
+    album: String,
+    id: Option<u64>,
+}
+
+impl Reports {
+    pub(super) fn different_id(&self, track: &ExternalMediaSnapshot) -> bool {
+        track.timeline.and_then(|clock| clock.netease_id)
+            .zip(self.id).is_some_and(|(current, previous)| current != previous)
+    }
+
+    pub(super) fn observe(mut self, track: &mut ExternalMediaSnapshot) -> Option<Self> {
+        let stamp = track.timeline.map_or(0, |clock| clock.reported_at);
+        let id = track.timeline.and_then(|clock| clock.netease_id);
+        if self.newest == 0 && stamp <= 0 && self.id.is_none() && id.is_none() {
+            return None;
+        }
+        let changed = |old: &str, new: &str| !old.is_empty() && !new.is_empty() && !old.eq_ignore_ascii_case(new);
+        let different_artist = changed(&self.artist, &track.artist) && !same_artists(&self.artist, &track.artist)
+            && !primary_artist(&self.title, &self.artist, &track.title, &track.artist)
+            && !primary_artist(&track.title, &track.artist, &self.title, &self.artist);
+        if changed(&self.title, &track.title) || changed(&self.album, &track.album) || different_artist
+            || self.different_id(track)
+        {
+            self = Self { newest: self.newest, previous_song: self.newest, ..Default::default() };
+        }
+        if !track.title.is_empty() { self.title.clone_from(&track.title); }
+        if !track.artist.is_empty() { self.artist.clone_from(&track.artist); }
+        if !track.album.is_empty() { self.album.clone_from(&track.album); }
+        self.id = id.or(self.id);
+        if stamp > 0 && stamp <= self.previous_song {
+            track.timeline = None;
+        }
+        self.newest = self.newest.max(stamp);
+        Some(self)
+    }
+}
+
 fn primary_artist(title: &str, artist: &str, window_title: &str, credits: &str) -> bool {
     !title.is_empty() && title.eq_ignore_ascii_case(window_title) && !artist.is_empty()
         && credits.split_once('/').is_some_and(|(first, rest)| first.trim().eq_ignore_ascii_case(artist) && !rest.trim().is_empty())
