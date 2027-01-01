@@ -51,6 +51,8 @@ pub(crate) struct MediaTimeline {
     pub position_secs: f64,
     pub duration_secs: f64,
     pub captured_at: Instant,
+    pub netease_id: Option<u64>,
+    pub estimated: bool,
     rate: f64,
     reported_at: i64,
     pending: Option<confirmation::Pending>,
@@ -63,6 +65,7 @@ impl MediaTimeline {
 
     fn same_sample(&self, other: &Self, playing: bool) -> bool {
         if self.seek != other.seek || self.rate != other.rate || self.pending != other.pending
+            || self.netease_id != other.netease_id || self.estimated != other.estimated
             || (self.duration_secs - other.duration_secs).abs() >= 0.5
         {
             return false;
@@ -72,7 +75,9 @@ impl MediaTimeline {
             return delta < 0.05;
         }
         let anchor = self.captured_at.max(other.captured_at);
-        delta < 1.5 && (self.reported_at == other.reported_at
+        let same_report = self.reported_at == other.reported_at
+            && (self.reported_at != 0 || self.netease_id.is_none() || self.seek.is_some());
+        delta < 1.5 && (same_report
             || (self.position_at(true, anchor) - other.position_at(true, anchor)).abs() < 1.5)
     }
 }
@@ -308,6 +313,7 @@ pub struct MediaSelection {
     target: u64,
     actions: [Option<MusicAction>; 3],
     progress: Option<(u64, u64)>,
+    estimated: bool,
 }
 
 #[derive(Default, Clone, PartialEq)]
@@ -329,6 +335,7 @@ impl Roster {
             target: track.target,
             actions: track.actions,
             progress: track.timeline.map(|clock| (clock.current_position(track.playing) as u64, clock.duration_secs as u64)),
+            estimated: track.timeline.is_some_and(|clock| clock.estimated),
         })
     }
 
@@ -543,6 +550,8 @@ mod native {
             position_secs: pos_ticks as f64 / 10_000_000.0,
             duration_secs: dur_ticks as f64 / 10_000_000.0,
             captured_at,
+            netease_id: None,
+            estimated: false,
             rate,
             reported_at,
             pending: None,
@@ -864,12 +873,15 @@ mod native {
             let mut netease_tracks = tracks.iter_mut().filter(|track| netease::source(&track.source_id.to_ascii_lowercase()));
             if let Some(track) = netease_tracks.next() {
                 if netease_tracks.next().is_none() { cloud.supplement(track, None); }
+                else { cloud.interrupt(); }
             } else if sessions.len() < 8 {
                 if let Some(track) = cloud.audio_track() {
                     sessions.push(None);
                     tracks.push(track);
                     thumbnails.push(None);
                 }
+            } else {
+                cloud.interrupt();
             }
             let mut current = last.refresh(&previous, &sessions, tracks, requested.take());
             let action = pending.take();
@@ -976,6 +988,8 @@ mod tests {
                 position_secs,
                 duration_secs: 120.0,
                 captured_at: Instant::now(),
+                netease_id: None,
+                estimated: false,
                 rate: 1.0,
                 reported_at: 100,
                 pending: None,
@@ -1386,6 +1400,8 @@ mod tests {
             position_secs: 33.0,
             duration_secs: 184.0,
             captured_at: Instant::now(),
+            netease_id: None,
+            estimated: false,
             rate: 1.0,
             reported_at: 0,
             pending: None,

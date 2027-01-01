@@ -961,7 +961,7 @@ impl BarState {
             system.is_some_and(|observer| observer.pinned()),
         ) { local } else { external };
         self.lyric_line = self.media.as_ref().filter(|track| track.playing && self.primary() == Some(Activity::Media))
-            .and_then(|track| system?.lyric(track.target));
+            .and_then(|track| system?.lyric(track.target).map(|line| if track.estimated { format!("≈ {line}") } else { line }));
     }
 
     fn control(&self, target: u64, action: harbor_activity_island::MusicAction) {

@@ -97,7 +97,9 @@ impl Feed {
             if *target == track.target && *until > Instant::now() { return label.clone(); }
         }
         self.system.as_ref().and_then(|system| system.lyric(track.target))
-            .filter(|line| !line.trim().is_empty()).unwrap_or_else(|| track.title.clone())
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| if track.estimated { format!("≈ {line}") } else { line })
+            .unwrap_or_else(|| track.title.clone())
     }
 
     fn refresh_text(&mut self, status: &mut Status) -> bool {

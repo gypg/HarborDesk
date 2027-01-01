@@ -1,13 +1,13 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.1.1-preview.1",
-  "binary_sha256": "a2993a921485f75f838b20ccb4a7a5469f1aa5146d6eadf37a6b71cb5efbce95",
+  "version": "HarborDesk Dock 1.1.1-preview.2",
+  "binary_sha256": "5e6e259a822609412f5100c190c2abcbf97c65106736391ca66fb18e660462b7",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "command": "F:\\Tools\\Invoke-DevBuild.ps1 -Mode HarborPublic -PeakCGiB 3 -PeakFGiB 24 -Offline",
+    "command": "Invoke-DevBuild.ps1 -Mode HarborPublic -PeakCGiB 2 -PeakFGiB 20 -Offline",
     "cargo_arguments": ["build", "--release", "--locked", "--target", "x86_64-pc-windows-msvc", "-p", "harbor-dock-preview", "--offline"],
     "static_crt": true,
     "reproducible_path_remapping": true,
@@ -15,18 +15,20 @@
   },
   "workspace_tests": {
     "scope": "targeted",
-    "harbor_studio": { "passed": 97, "failed": 0, "ignored": 8 },
-    "harbor_dock_preview": { "passed": 42, "failed": 0 },
-    "activity_island": { "passed": 59, "failed": 0 },
-    "app_preferences": { "passed": 23, "failed": 0 },
-    "update_catalog": { "passed": 28, "failed": 0 },
+    "harbor_studio": { "passed": 231, "failed": 0, "ignored": 14 },
+    "harbor_dock_preview": { "passed": 178, "failed": 0, "ignored": 6 },
+    "activity_island": { "passed": 102, "failed": 0, "ignored": 3 },
+    "app_preferences": { "passed": 70, "failed": 0 },
+    "tray_bridge": { "passed": 2, "failed": 0 },
+    "tray_favorites": { "passed": 9, "failed": 0 },
+    "update_catalog": { "passed": 28, "doc_tests_passed": 1, "failed": 0 },
     "update_installer": { "passed": 11, "failed": 0 },
-    "private_desktop_smooth_drag_and_taskbar": { "passed": 3, "failed": 0 },
     "tools_package_and_native_suite": { "passed": 12, "failed": 0 }
   },
   "validation": {
     "git_diff_check": true,
     "release_build": true,
+    "diagnostics": ["--version", "--build-info", "--studio-check"],
     "isolated_desktop": {
       "system": "Windows 10 19045, private Win32 desktop, WebView2",
       "studio_launches": 3,
@@ -35,13 +37,25 @@
       "rollback_choices": 10,
       "rollback_default": "1.1.0",
       "rollback_review_opened": true,
-      "pending_field_check": "Windows 11 26200 taskbar work area, NetEase music controls and live tray icons"
+      "smooth_tray_popup_center_offsets_px": [0, 0, 0, 0],
+      "pending_field_check": "Windows 11: NetEase pause and seek, taskbar work area and restoration, Explorer restart and third-party tray menus"
     },
     "isolated_update": {
-      "offline_delta_pair": ["1.1.0", "1.1.1-preview.1"],
-      "delta_bytes": 2758032,
-      "delta_sha256": "bf9be167f5f48fe7e19eea91916517a4d3dd48e4e1902856ae2b623fd3af8ba3",
-      "restored_byte_exact": true
+      "target": "1.1.1-preview.2",
+      "deltas": [
+        {
+          "source": "1.1.0",
+          "bytes": 2833283,
+          "sha256": "911dc46354b2cbcf6e73803b3455a721871232c8757e9babedea1b29e3dbac5f"
+        },
+        {
+          "source": "1.1.1-preview.1",
+          "bytes": 2337631,
+          "sha256": "e571e68136a20a58a607db0d1188bc8ae2e0a7a8a589114127fbedf338545915"
+        }
+      ],
+      "restored_byte_exact": true,
+      "rejected_mismatched_base_and_damaged_delta": true
     }
   }
 }

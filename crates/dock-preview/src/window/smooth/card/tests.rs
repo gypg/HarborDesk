@@ -51,6 +51,13 @@ fn audio_only_card_never_fakes_a_timeline_or_transport() {
     assert_eq!(synced.title, track.title);
     assert_eq!(synced.subtitle, "当前歌词");
     assert_eq!(synced.progress, Some(25));
+    track.artist = "歌手".into();
+    track.estimated = true;
+    let estimated = media_card(&track, "≈ 当前歌词".into(), language);
+    assert_eq!(estimated.title, "要抱抱 · 歌手");
+    assert_eq!(estimated.subtitle, "估算 · 当前歌词");
+    assert_eq!(estimated.progress, Some(25));
+    assert_eq!(estimated.actions, synced.actions);
 }
 
 pub(in crate::window::smooth) unsafe fn check(

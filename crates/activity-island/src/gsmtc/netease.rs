@@ -1,6 +1,9 @@
 use super::{ExternalMediaSnapshot, MediaOrigin, MediaTimeline};
 use std::time::{Duration, Instant};
 
+#[cfg(any(windows, test))]
+mod queue;
+
 pub(super) fn source(lower: &str) -> bool {
     let file = lower.rsplit(['/', '\\']).next().unwrap_or_default();
     let program = file.strip_suffix(".exe").unwrap_or(file);
@@ -117,10 +120,21 @@ fn elapsed_pair(labels: &[String]) -> Option<(u32, u32)> {
     found.or(fallback.filter(|_| single_count == 2))
 }
 
+fn same_artists(left: &str, right: &str) -> bool {
+    let parts = |text: &str| text.split('/').map(str::trim).collect::<Vec<_>>().join("/");
+    left.eq_ignore_ascii_case(right) || parts(left).eq_ignore_ascii_case(&parts(right))
+}
+
+fn primary_artist(title: &str, artist: &str, window_title: &str, credits: &str) -> bool {
+    !title.is_empty() && title.eq_ignore_ascii_case(window_title) && !artist.is_empty()
+        && credits.split_once('/').is_some_and(|(first, rest)| first.trim().eq_ignore_ascii_case(artist) && !rest.trim().is_empty())
+}
+
 fn merge(track: &mut ExternalMediaSnapshot, title: &str, artist: &str) -> bool {
+    let partial = track.origin == MediaOrigin::System && primary_artist(&track.title, &track.artist, title, artist);
     if (!track.title.is_empty() && !track.title.eq_ignore_ascii_case(title))
-        || (!track.artist.is_empty() && !track.artist.eq_ignore_ascii_case(artist)) { return false; }
-    if track.title.is_empty() || track.artist.is_empty() {
+        || (!track.artist.is_empty() && !partial && !same_artists(&track.artist, artist)) { return false; }
+    if track.title.is_empty() || track.artist.is_empty() || partial {
         if track.origin == MediaOrigin::System { track.origin = MediaOrigin::Caption; }
         track.title = title.to_owned();
         track.artist = artist.to_owned();
@@ -162,8 +176,11 @@ mod windows_player {
         },
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowTextW, GetWindowThreadProcessId,
+        EnumWindows, GetClassNameW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
     };
+
+    mod progress;
+    mod progress_bar;
 
     unsafe extern "system" fn collect(window: isize, param: isize) -> i32 {
         let mut pid = 0;
@@ -186,12 +203,34 @@ mod windows_player {
         caption(&String::from_utf16_lossy(&buffer[..len as usize]))
     }
 
-    #[derive(PartialEq, Eq)]
+    fn class_name(window: isize) -> String {
+        let mut buffer = [0u16; 128];
+        let length = unsafe { GetClassNameW(window, buffer.as_mut_ptr(), buffer.len() as i32) };
+        String::from_utf16_lossy(&buffer[..length as usize])
+    }
+
+    fn player_class(class: &str, visible: bool) -> Option<bool> {
+        if class == "OrpheusBrowserHost" { return Some(true); }
+        (visible && !class.is_empty() && class != "icon" && !class.starts_with("MediaPlayer SMTC window - ")).then_some(false)
+    }
+
+    #[derive(Clone, PartialEq, Eq)]
     struct SongWindow {
         handle: isize,
         pid: u32,
+        browser: bool,
         title: String,
         artist: String,
+    }
+
+    impl SongWindow {
+        fn current(&self) -> bool {
+            read_title(self.handle, self.pid).is_some_and(|(title, artist)| title == self.title && artist == self.artist)
+        }
+
+        fn visible(&self) -> bool {
+            unsafe { IsWindowVisible(self.handle) != 0 && IsIconic(self.handle) == 0 }
+        }
     }
 
     fn find_song(active: Option<&(u32, String)>) -> Option<SongWindow> {
@@ -201,21 +240,21 @@ mod windows_player {
             windows.sort_by_key(|(_, pid)| pid != owner);
         }
         let mut matched = HashMap::new();
-        let mut song: Option<SongWindow> = None;
+        let mut candidates = Vec::<SongWindow>::new();
         for (window, pid) in windows {
-            if song.as_ref().is_some_and(|prior| prior.pid != pid && active.is_some_and(|(owner, _)| *owner == prior.pid)) { break; }
+            if !candidates.is_empty() && active.is_some_and(|(owner, _)| *owner != pid && candidates[0].pid == *owner) { break; }
             if !*matched.entry(pid).or_insert_with(|| process_image(pid).is_some_and(|image| match active {
                 Some((_, path)) => &image == path,
                 None => image.ends_with("\\cloudmusic.exe"),
             })) { continue; }
+            let Some(browser) = player_class(&class_name(window), unsafe { IsWindowVisible(window) != 0 }) else { continue };
             let Some((title, artist)) = read_title(window, pid) else { continue };
-            if let Some(previous) = &song {
-                if previous.pid != pid || previous.title != title || previous.artist != artist { return None; }
-                continue;
-            }
-            song = Some(SongWindow { handle: window, pid, title, artist });
+            candidates.push(SongWindow { handle: window, pid, browser, title, artist });
         }
-        song
+        let primary = candidates.iter().any(|song| song.browser);
+        let mut matching = candidates.into_iter().filter(|song| song.browser == primary);
+        let song = matching.next()?;
+        matching.all(|other| other.pid == song.pid && other.title == song.title && other.artist == song.artist).then_some(song)
     }
 
     pub(crate) fn confirm_caption(track: &mut ExternalMediaSnapshot) -> bool {
@@ -280,6 +319,7 @@ mod windows_player {
         let (position, duration) = elapsed_pair(&labels)?;
         Some(MediaTimeline {
             seek: None, position_secs: f64::from(position), duration_secs: f64::from(duration),
+            netease_id: None, estimated: false,
             captured_at: Instant::now(), rate: 0.0, reported_at: 0, pending: None,
         })
     }
@@ -312,13 +352,29 @@ mod windows_player {
         automation: Option<IUIAutomation>,
         retry: Option<(SongWindow, Instant, Option<bool>)>,
         idle_until: Option<Instant>,
+        queue: queue::Queue,
+        progress: progress::Tracker,
+        bar: progress_bar::Reader,
     }
 
     impl Probe {
+        pub(crate) fn interrupt(&mut self) {
+            self.progress = progress::Tracker::default();
+        }
+
         pub(crate) fn supplement(&mut self, track: &mut ExternalMediaSnapshot, active: Option<&(u32, String)>) {
-            if !track.title.is_empty() && !track.artist.is_empty() && track.timeline.is_some() { return; }
-            let Some(song) = find_song(active) else { return };
-            if !merge(track, &song.title, &song.artist) || track.timeline.is_some() { return; }
+            if track.timeline.is_some() {
+                self.interrupt();
+                if track.title.is_empty() || track.artist.is_empty() {
+                    let Some(song) = find_song(active) else { return };
+                    if !merge(track, &song.title, &song.artist) { return; }
+                }
+                let id = self.queue.lookup(track).map(|recording| recording.id);
+                if let Some(clock) = track.timeline.as_mut() { clock.netease_id = id; }
+                return;
+            }
+            let Some(song) = find_song(active) else { return self.interrupt() };
+            if !merge(track, &song.title, &song.artist) { return self.interrupt(); }
             let window = song.handle;
             let pid = song.pid;
             let audio = track.origin == MediaOrigin::Audio;
@@ -327,14 +383,14 @@ mod windows_player {
                 cached.unwrap_or(false)
             } else {
                 if self.automation.is_none() { self.automation = accessibility(); }
-                if !owns_window(window, pid) { return; }
+                if !owns_window(window, pid) { return self.interrupt(); }
                 let root = self.automation.as_ref().and_then(|automation| unsafe {
                     automation.ElementFromHandle(HWND(window as *mut _)).ok().map(|root| (automation, root))
                 });
                 let clock = root.as_ref().and_then(|(automation, root)| read_clock(automation, root));
                 let can_skip = audio && root.as_ref().is_some_and(|(automation, root)| buttons(automation, root, pid).is_some());
-                if !read_title(window, pid).is_some_and(|(title, artist)| title == song.title && artist == song.artist) { return; }
-                self.retry = clock.is_none().then(|| (song, Instant::now() + Duration::from_secs(6), audio.then_some(can_skip)));
+                if !song.current() { return self.interrupt(); }
+                self.retry = clock.is_none().then(|| (song.clone(), Instant::now() + Duration::from_secs(6), audio.then_some(can_skip)));
                 track.timeline = clock;
                 can_skip
             };
@@ -342,6 +398,17 @@ mod windows_player {
                 track.skip_window = Some((window, pid));
                 track.actions = [Some(MusicAction::Previous), None, Some(MusicAction::Next)];
             }
+            let Some(recording) = self.queue.lookup(track) else { return self.interrupt() };
+            if let Some(clock) = track.timeline.as_mut() {
+                clock.netease_id = Some(recording.id);
+                return self.interrupt();
+            }
+            if !song.browser { return self.interrupt(); }
+            let visible = song.visible();
+            let key = progress::Key::new(song, recording, track);
+            let now = Instant::now();
+            let reading = self.bar.poll(&key, visible || self.progress.needs_reset_sample(&key));
+            track.timeline = self.progress.update(key, track.playing, visible, reading, now);
         }
 
         pub(crate) fn skip(&self, track: &ExternalMediaSnapshot, action: MusicAction, sent: Instant) {
@@ -368,7 +435,8 @@ mod windows_player {
         pub(crate) fn audio_track(&mut self) -> Option<ExternalMediaSnapshot> {
             if self.idle_until.is_some_and(|until| Instant::now() < until) { return None; }
             let Some(active) = active_cloudmusic() else {
-                self.idle_until = Some(Instant::now() + Duration::from_secs(2));
+                let now = Instant::now();
+                self.idle_until = (!self.progress.retain_audio_transition(now)).then_some(now + Duration::from_secs(2));
                 self.automation = None;
                 self.retry = None;
                 return None;
@@ -382,6 +450,20 @@ mod windows_player {
             Some(track)
         }
     }
+
+    #[test]
+    fn player_class_excludes_smtc_and_icon_even_with_a_parseable_title() {
+        for visible in [false, true] {
+            assert_eq!(player_class("MediaPlayer SMTC window - {test}", visible), None);
+            assert_eq!(player_class("icon", visible), None);
+            assert_eq!(player_class("OrpheusBrowserHost", visible), Some(true));
+        }
+        assert_eq!(player_class("STATIC", true), Some(false));
+        assert_eq!(player_class("STATIC", false), None);
+    }
+
+    #[cfg(test)]
+    mod live;
 }
 
 #[cfg(windows)]
@@ -402,6 +484,15 @@ mod tests {
         for text in ["网易云音乐", "网易云音乐 - 首页", "加载中… - 网易云音乐", "歌名 - 网易云音乐", "Loading... - Artist"] {
             assert_eq!(caption(text), None);
         }
+    }
+
+    #[test]
+    fn system_primary_artist_can_be_completed_only_for_the_same_song_and_first_credit() {
+        assert!(primary_artist("海风", "甲", "海风", "甲 / 乙 / 丙"));
+        assert!(!primary_artist("海风", "乙", "海风", "甲/乙"));
+        assert!(!primary_artist("海风", "甲", "海风 Live", "甲/乙"));
+        assert!(!primary_artist("海风", "甲", "海风", "甲乙/丙"));
+        assert!(!primary_artist("", "甲", "海风", "甲/乙"));
     }
 
     #[test]

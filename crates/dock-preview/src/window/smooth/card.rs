@@ -5,6 +5,11 @@ use crate::scene::smooth::{Card, Choice};
 pub(super) mod tests;
 
 fn media_card(track: &SystemMediaInfo, line: String, language: Language) -> Card {
+    let title = if track.platform == "网易云音乐" && line != track.title && !track.artist.is_empty() {
+        format!("{} · {}", track.title, track.artist)
+    } else {
+        track.title.clone()
+    };
     let subtitle = if line != track.title {
         line
     } else if !track.artist.is_empty() {
@@ -17,8 +22,11 @@ fn media_card(track: &SystemMediaInfo, line: String, language: Language) -> Card
         .zip(track.duration_secs)
         .filter(|(_, duration)| *duration > 0)
         .map(|(position, duration)| (position.min(duration).saturating_mul(100) / duration) as u8);
+    let subtitle = if track.estimated {
+        format!("{} · {}", tr(language, "估算", "估算", "Estimated"), subtitle.strip_prefix("≈ ").unwrap_or(&subtitle))
+    } else { subtitle };
     Card {
-        title: track.title.clone(),
+        title,
         subtitle,
         progress,
         actions: track
@@ -54,11 +62,17 @@ fn details(ui: &Ui) -> Option<Card> {
     }
     if matches!(status.kind, StatusKind::Media | StatusKind::Idle) {
         if let Some(track) = &feed.track {
-            let line = if status.kind == StatusKind::Media {
+            let mut line = if status.kind == StatusKind::Media {
                 status.text.clone()
             } else {
                 feed.media_text(track)
             };
+            if track.platform == "网易云音乐" && line == track.title {
+                if let Some(hint) = feed.system.as_ref().and_then(|system| system.lyric_status(track.target))
+                    .and_then(|status| status.hint(language, track.origin == harbor_activity_island::MediaOrigin::Audio)) {
+                    line = hint.into();
+                }
+            }
             return Some(media_card(track, line, language));
         }
     }

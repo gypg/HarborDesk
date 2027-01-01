@@ -2281,24 +2281,16 @@ impl StudioBridge {
                     .get("effect")
                     .and_then(Value::as_str)
                     .unwrap_or(&cur.effect);
-                let requested_auto = req.payload.get("autoHide").and_then(Value::as_bool);
-                let fully_hidden = req
-                    .payload
-                    .get("fullyHidden")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(cur.fully_hidden && requested_auto != Some(true));
-                let auto_hide = !fully_hidden && requested_auto.unwrap_or(cur.auto_hide);
-                let release_space = cur.fully_hidden && req.payload["releaseSpace"].as_bool().unwrap_or(cur.release_space);
-                let mode = TaskbarMode::new(auto_hide, fully_hidden, release_space);
+                let mode = requested_taskbar_mode(cur.mode(), &req.payload);
                 match crate::desktop_tools::apply_taskbar_mode(enabled, effect, mode) {
                     Ok(_) => {
                         let msg = if !enabled {
                             "已关闭任务栏美化，恢复系统默认外观"
                         } else if mode == TaskbarMode::HiddenExpanded {
                             "已完全隐藏任务栏并开启系统自动隐藏。已有窗口可还原后重新最大化"
-                        } else if fully_hidden {
+                        } else if mode == TaskbarMode::Hidden {
                             "已完全隐藏系统任务栏"
-                        } else if auto_hide {
+                        } else if mode == TaskbarMode::AutoHide {
                             "已应用任务栏美化并开启自动隐藏"
                         } else {
                             match effect {
@@ -2333,12 +2325,7 @@ impl StudioBridge {
                 } else {
                     cur.effect.as_str()
                 };
-                match crate::desktop_tools::apply_taskbar_policy(
-                    next_enabled,
-                    effect,
-                    if next_enabled { cur.auto_hide } else { false },
-                    if next_enabled { cur.fully_hidden } else { false },
-                ) {
+                match crate::desktop_tools::apply_taskbar_mode(next_enabled, effect, cur.mode()) {
                     Ok(_) => (
                         None,
                         json!({
@@ -4565,6 +4552,16 @@ fn apply_minimal_beauty() -> Result<(), String> {
     result
 }
 
+fn requested_taskbar_mode(current: crate::desktop_tools::TaskbarMode, payload: &Value) -> crate::desktop_tools::TaskbarMode {
+    use crate::desktop_tools::TaskbarMode;
+    let hidden = matches!(current, TaskbarMode::Hidden | TaskbarMode::HiddenExpanded);
+    let requested_auto = payload["autoHide"].as_bool();
+    let fully_hidden = payload["fullyHidden"].as_bool().unwrap_or(hidden && requested_auto != Some(true));
+    let auto_hide = requested_auto.unwrap_or(current == TaskbarMode::AutoHide);
+    let release_space = payload["releaseSpace"].as_bool().unwrap_or(current == TaskbarMode::HiddenExpanded);
+    TaskbarMode::new(auto_hide, fully_hidden, release_space)
+}
+
 #[derive(Deserialize)]
 struct BridgeRequest {
     #[serde(default)]
@@ -5648,6 +5645,26 @@ pub(crate) fn open_shell_target(_target: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn taskbar_mode_applies_the_first_choice_and_preserves_it_across_appearance_changes() {
+        use crate::desktop_tools::TaskbarMode::*;
+        for current in [System, AutoHide, Hidden, HiddenExpanded] {
+            for (expected, auto, hidden, expand) in [
+                (HiddenExpanded, false, true, true), (Hidden, false, true, false),
+                (AutoHide, true, false, false), (System, false, false, false),
+            ] {
+                let payload = json!({"enabled":true, "autoHide":auto, "fullyHidden":hidden, "releaseSpace":expand});
+                assert_eq!(requested_taskbar_mode(current, &payload), expected, "from {current:?}");
+            }
+            for payload in [json!({"effect":"blur"}), json!({"enabled":false}), json!({"enabled":true})] {
+                assert_eq!(requested_taskbar_mode(current, &payload), current);
+            }
+        }
+        assert_eq!(requested_taskbar_mode(System, &json!({"fullyHidden":true})), Hidden);
+        assert_eq!(requested_taskbar_mode(HiddenExpanded, &json!({"autoHide":true})), AutoHide);
+        assert_eq!(requested_taskbar_mode(System, &json!({"releaseSpace":true})), System);
+    }
 
     #[test]
     fn telemetry_does_not_replace_missing_samples_with_zero() {

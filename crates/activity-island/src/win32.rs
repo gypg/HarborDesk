@@ -1038,9 +1038,23 @@ fn build_model(s: &State) -> RenderModel {
     } else if !s.local_active() && s.reminder.is_none() {
         if let Some(ext) = &s.external_media {
             view = ext.to_view();
-            if let Some(line) = s.media_observer.as_ref().and_then(|observer| observer.lyric(ext.target)) {
+            let status = s.media_observer.as_ref().and_then(|observer| observer.lyric_status(ext.target));
+            let estimated = ext.timeline.is_some_and(|clock| clock.estimated);
+            if ext.platform == "网易云音乐" {
+                if estimated {
+                    view.status = format!("{} · {}", tr(s.prefs.language, "估算进度", "估算進度", "Estimated"), view.status);
+                }
+                let hint = status.as_ref().and_then(|state| state.hint(s.prefs.language, ext.origin == crate::MediaOrigin::Audio));
+                if !ext.artist.is_empty() && (hint.is_some() || matches!(status, Some(crate::LyricStatus::Synced(Some(_))))) {
+                    view.status.push_str(&format!(" · {}", ext.artist));
+                }
+                if let Some(hint) = hint {
+                    view.details = hint.into();
+                }
+            }
+            if let Some(crate::LyricStatus::Synced(Some(line))) = status {
                 if !s.expanded && ext.playing {
-                    view.title = format!("♪ {line}");
+                    view.title = if estimated { format!("≈ ♪ {line}") } else { format!("♪ {line}") };
                 }
                 view.details = format!("♪ {line}");
             }
@@ -1261,7 +1275,8 @@ fn build_model(s: &State) -> RenderModel {
                     let pos = tl.current_position(ext.playing);
                     let ratio = (pos / tl.duration_secs) as f32;
                     let label = format!(
-                        "{} / {}",
+                        "{}{} / {}",
+                        if tl.estimated { "≈" } else { "" },
                         format_mm_ss(pos),
                         format_mm_ss(tl.duration_secs)
                     );

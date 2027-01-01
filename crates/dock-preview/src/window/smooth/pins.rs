@@ -14,6 +14,7 @@ struct Read {
 }
 
 struct Request {
+    index: usize,
     epoch: u64,
     started: Instant,
     worker: JoinHandle<Result<(), String>>,
@@ -93,30 +94,39 @@ impl Feed {
         false
     }
 
-    fn needs_selection(&mut self, scene: &Scene) -> bool {
-        if !self.request.as_ref().is_some_and(|request| request.worker.is_finished()) {
-            return false;
-        }
-        let request = self.request.take().unwrap();
+    fn failed_pin(&mut self, scene: &Scene) -> Option<usize> {
+        if !self.request.as_ref()?.worker.is_finished() { return None; }
+        let request = self.request.take()?;
         self.invalidate();
-        !matches!(request.worker.join(), Ok(Ok(())))
-            && request.epoch == scene.pin_revision && request.started.elapsed() < Duration::from_secs(3)
+        (!matches!(request.worker.join(), Ok(Ok(())))
+            && request.epoch == scene.pin_revision && request.started.elapsed() < Duration::from_secs(3))
+            .then_some(request.index)
     }
 }
 
 pub(in crate::window) unsafe fn tick(dock: HWND) -> bool {
-    let Some((changed, reopen)) = with(|ui| {
-        if !available(ui) || ui.pressed.is_some() { return (false, false); }
-        let reopen = ui.tray_feed.needs_selection(&ui.scene);
-        (ui.tray_feed.poll(&mut ui.scene), reopen)
+    let Some((changed, failed)) = with(|ui| {
+        if !available(ui) || ui.pressed.is_some() { return (false, None); }
+        let changed = ui.tray_feed.poll(&mut ui.scene);
+        let failed = ui.tray_feed.failed_pin(&ui.scene).map(|index| (index, ui.scene.pin_revision));
+        (changed, failed)
     }) else { return false };
-    if reopen { select(dock); }
+    if let Some((index, epoch)) = failed.filter(|_| !modern_menu::is_open()) { select(dock, Some(index), epoch); }
     changed
 }
 
-unsafe fn select(dock: HWND) {
-    let Some(area) = with(|ui| ui.scene.smooth_areas().map(|areas| areas.buttons[3].1)).flatten() else { return };
-    let Some(rect) = input::screen_rect(dock, area) else { return };
+unsafe fn anchor(dock: HWND, index: Option<usize>, epoch: u64) -> Option<RECT> {
+    let area = with(|ui| {
+        if ui.scene.pin_revision != epoch { return None; }
+        ui.scene.smooth_areas()?.all().find_map(|(zone, area)| {
+            (target(zone, epoch) == input::Target::Favorite(index, epoch)).then_some(area)
+        })
+    })??;
+    input::screen_rect(dock, area)
+}
+
+unsafe fn select(dock: HWND, index: Option<usize>, epoch: u64) {
+    let Some(rect) = anchor(dock, index, epoch) else { return };
     let anchor = harbor_control_center::Bounds {
         left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
     };
@@ -125,22 +135,75 @@ unsafe fn select(dock: HWND) {
     }
 }
 
+const NATIVE_MENU: u32 = 1;
+const OPEN: u32 = 2;
+const MANAGE: u32 = 3;
+
+fn ready(ui: &Ui, epoch: u64) -> bool {
+    available(ui) && epoch == ui.scene.pin_revision && ui.tray_feed.request.is_none()
+}
+
+fn menu_entries(language: Language, name: &str, available: bool) -> Vec<Entry> {
+    let mut items = vec![Entry::Header(name.to_owned())];
+    if available {
+        items.push(Entry::action(NATIVE_MENU, tr(language, "应用原生菜单", "應用程式原生選單", "App context menu"), Icon::Layers));
+        items.push(Entry::action(OPEN, tr(language, "打开", "開啟", "Open"), Icon::Open));
+        items.push(Entry::Separator);
+    }
+    let label = if available {
+        tr(language, "管理常用托盘", "管理常用托盤", "Manage favorites")
+    } else {
+        tr(language, "重新选择托盘项目", "重新選擇托盤項目", "Select a tray item again")
+    };
+    items.push(Entry::action(MANAGE, label, Icon::Pin));
+    items
+}
+
+unsafe fn show_menu(dock: HWND, rect: RECT, items: Vec<Entry>) -> u32 {
+    let mut point = POINT {
+        x: rect.left + (rect.right - rect.left) / 2,
+        y: rect.top + (rect.bottom - rect.top) / 2,
+    };
+    if edge_host::active() {
+        match edge_host::current_edge() {
+            Edge::Bottom => point.y = rect.top - 4,
+            Edge::Top => point.y = rect.bottom + 4,
+            _ => {}
+        }
+    }
+    modern_menu::show(dock, point, items)
+}
+
 pub(in crate::window) unsafe fn activate(dock: HWND, index: Option<usize>, epoch: u64, menu: bool) {
+    if modern_menu::is_open() { return; }
+    let mut action = if menu { NATIVE_MENU } else { OPEN };
+    if let Some(slot) = index.filter(|_| menu && GetKeyState(VK_SHIFT as i32) >= 0) {
+        let Some(items) = with(|ui| {
+            if !ready(ui, epoch) { return None; }
+            let favorite = &ui.scene.smooth_pins.get(slot)?.favorite;
+            Some(menu_entries(ui.prefs.language, favorite.name(), favorite.available()))
+        }).flatten() else { return };
+        let Some(rect) = anchor(dock, index, epoch) else { return };
+        action = show_menu(dock, rect, items);
+        if action == 0 { return; }
+    }
     let select_required = with(|ui| {
-        if !available(ui) || epoch != ui.scene.pin_revision || ui.tray_feed.request.is_some() {
+        if !ready(ui, epoch) { return false; }
+        let Some(index) = index else { return true };
+        let Some(pin) = ui.scene.smooth_pins.get(index) else { return false };
+        if action == MANAGE || !pin.favorite.available() { return true; }
+        if !matches!(action, NATIVE_MENU | OPEN) {
             return false;
         }
-        let Some(pin) = index.and_then(|index| ui.scene.smooth_pins.get(index)) else { return true };
-        if !pin.favorite.available() { return true; }
         let favorite = pin.favorite.clone();
         let started = Instant::now();
         let worker = Builder::new().name("harbor-smooth-tray-action".into())
-            .spawn(move || favorite.invoke(menu, started));
+            .spawn(move || favorite.invoke(action == NATIVE_MENU, started));
         let Ok(worker) = worker else { return true };
-        ui.tray_feed.request = Some(Request { epoch, started, worker });
+        ui.tray_feed.request = Some(Request { index, epoch, started, worker });
         false
     });
-    if select_required == Some(true) { select(dock); }
+    if select_required == Some(true) { select(dock, index, epoch); }
 }
 
 pub(in crate::window) fn hint(ui: &Ui) -> Option<(Rect, String)> {
@@ -223,9 +286,47 @@ pub(in crate::window) unsafe fn check(dock: HWND) -> Result<(), String> {
         let left = (bounds.left + bounds.right) / 2;
         let top = (bounds.top + bounds.bottom) / 2;
         assert!(input::target(dock, left, top) == Some(input::Target::Favorite(index, epoch)));
+        let mut center = POINT { x: left, y: top };
+        assert_ne!(ClientToScreen(dock, &mut center), 0);
+        let popup = anchor(dock, index, epoch).unwrap();
+        assert_eq!((popup.left + (popup.right - popup.left) / 2, popup.top + (popup.bottom - popup.top) / 2),
+            (center.x, center.y), "Smooth tray anchor for {zone:?}");
         if index == Some(0) { first = Some((left, top, bounds)); }
     }
     assert_eq!((pins, overflow), (VISIBLE, Some(LIMIT - VISIBLE)));
+    assert!(anchor(dock, Some(VISIBLE), epoch).is_none());
+    for (revision, elapsed, succeeded, expected) in [
+        (epoch, 0, false, Some(2)),
+        (epoch.wrapping_sub(1), 0, false, None),
+        (epoch, 4, false, None),
+        (epoch, 0, true, None),
+    ] {
+        let worker = std::thread::spawn(move || if succeeded { Ok(()) } else { Err("stale".into()) });
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while !worker.is_finished() {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        with(|ui| {
+            let started = Instant::now() - Duration::from_secs(elapsed);
+            ui.tray_feed.request = Some(Request { index: 2, epoch: revision, started, worker });
+            assert_eq!(ui.tray_feed.failed_pin(&ui.scene), expected);
+            assert!(ui.tray_feed.request.is_none());
+        }).unwrap();
+    }
+    let popup = anchor(dock, Some(0), epoch).unwrap();
+    for (present, keys, expected) in [
+        (true, &[VK_ESCAPE][..], 0),
+        (true, &[VK_DOWN, VK_RETURN][..], NATIVE_MENU),
+        (true, &[VK_DOWN, VK_DOWN, VK_RETURN][..], OPEN),
+        (true, &[VK_UP, VK_RETURN][..], MANAGE),
+        (false, &[VK_DOWN, VK_RETURN][..], MANAGE),
+    ] {
+        for key in keys { assert_ne!(PostMessageW(dock, WM_KEYDOWN, *key as usize, 0), 0); }
+        let items = menu_entries(Language::SimplifiedChinese, "验收项目", present);
+        assert_eq!(show_menu(dock, popup, items), expected);
+        assert!(!modern_menu::is_open());
+    }
     let (left, top, bounds) = first.unwrap();
     let patch = || -> Result<Vec<u32>, String> {
         refresh(dock);
@@ -249,6 +350,7 @@ pub(in crate::window) unsafe fn check(dock: HWND) -> Result<(), String> {
     store.set(&keys[0], false).unwrap();
     reload(LIMIT - 1);
     assert!(input::target(dock, left, top) != pressed);
+    assert!(anchor(dock, Some(0), epoch).is_none());
     with(|ui| {
         assert_eq!(ui.scene.smooth_pins[0].favorite.name(), keys[1].name());
         ui.set_style(DockStyle::Fusion);
@@ -259,6 +361,6 @@ pub(in crate::window) unsafe fn check(dock: HWND) -> Result<(), String> {
     for key in &keys[1..] { store.set(key, false).unwrap(); }
     reload(0);
     assert!(store.read().unwrap().is_empty());
-    println!("Smooth 50%: 4 favorite hits +20, locked config preserved, glyph and bitmap readback, invalidated old press, style reload, removal");
+    println!("Smooth 50%: 4 favorite anchors +20, current/stale/late/success replies, menu Esc/native/open/manage/reselect, locked config preserved, glyph and bitmap readback, invalidated old press, style reload, removal");
     Ok(())
 }

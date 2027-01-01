@@ -1718,6 +1718,28 @@ svg { display: block; }
 .row-copy { min-width: 0; }
 .row-title { font-size: 14px; font-weight: 620; color: var(--text); }
 .row-desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.taskbar-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px 0 10px;
+}
+.taskbar-modes label {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--control-bg);
+  cursor: pointer;
+}
+.taskbar-modes label:hover { background: var(--control-hover); }
+.taskbar-modes label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.taskbar-modes label:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
+.taskbar-modes input { accent-color: var(--accent); align-self: start; margin: 3px 0 0; cursor: pointer; }
+.taskbar-modes .row-desc { display: block; line-height: 1.5; }
+.taskbar-note { margin: 0 0 12px; line-height: 1.5; }
+@media (max-width: 760px) { .taskbar-modes { grid-template-columns: minmax(0, 1fr); } }
 .build-path { user-select: text; overflow-wrap: anywhere; white-space: normal; line-height: 1.5; }
 .build-channel { color: var(--accent); font-size: 12px; font-weight: 650; margin-left: 6px; }
 .upd-target { font-size: 12px; margin: 8px 0; opacity: .88; }
@@ -5885,34 +5907,46 @@ svg { display: block; }
     if (song) {
       title.textContent = [song.title, song.artist].filter(Boolean).join(' · ');
       const time = song.duration > 0 && Number.isFinite(song.position)
-        ? `${trackTime(song.position)} / ${trackTime(song.duration)}` : '未提供进度';
-      const state = song.audioOnly ? '检测到音频' : song.playing ? '播放中' : '已暂停';
+        ? `${song.estimated ? uiText('估算 ','估算 ','Estimated ') : ''}${trackTime(song.position)} / ${trackTime(song.duration)}`
+        : uiText('未提供进度','未提供進度','No progress');
+      const state = song.audioOnly ? uiText('检测到音频','偵測到音訊','Audio detected')
+        : song.playing ? uiText('播放中','播放中','Playing') : uiText('已暂停','已暫停','Paused');
       subtitle.textContent = [song.untitled ? '' : song.platform,state,time].filter(Boolean).join(' · ');
       const states = {
-        track:'等待曲名和歌手', clock:'等待播放进度', loading:'正在匹配…',
-        unavailable:'暂无匹配，稍后自动重试', instrumental:'纯音乐', synced:'已同步'
+        track:uiText('等待曲名和歌手','等待曲名和歌手','Waiting for title and artist'),
+        clock:uiText('播放器未提供进度，暂时无法同步歌词','播放器未提供進度，暫時無法同步歌詞','Waiting for player progress to sync lyrics'),
+        loading:uiText('正在匹配…','正在比對…','Finding lyrics…'),
+        unavailable:uiText('暂无匹配，稍后自动重试','暫無符合項目，稍後自動重試','No match yet, retrying shortly'),
+        instrumental:uiText('纯音乐','純音樂','Instrumental'),
+        synced:song.estimated ? uiText('按估算进度同步','按估算進度同步','Using estimated time') : uiText('已同步','已同步','Synced')
       };
-      const status = states[song.lyricStatus] || '等待读取';
-      if (lyricState) lyricState.textContent = `逐行歌词 · ${status}`;
-      lyric.textContent = song.lyric ? `♪ ${song.lyric}` : `歌词：${status}`;
-      const origin = song.audioOnly ? '音频会话' : 'Windows 系统媒体会话';
-      source.textContent = `${origin}${song.caption ? ' + 网易云窗口曲名' : ''}。` + (song.audioOnly
-        ? (song.canPrevious || song.canNext ? '已识别网易云窗口的切歌按钮。' : '未识别到快控按钮。') +
-          '如播放器支持，请开启系统媒体控制（SMTC）以获取更多信息。'
-        : '可指定一个播放器，或自动跟随正在播放的音乐。');
+      const status = states[song.lyricStatus] || uiText('等待读取','等候讀取','Waiting for data');
+      if (lyricState) lyricState.textContent = `${uiText('逐行歌词','逐行歌詞','Timed lyrics')} · ${status}`;
+      lyric.textContent = song.lyric ? `♪ ${song.lyric}` : song.platform === '网易云音乐' && song.lyricStatus === 'clock'
+        ? uiText('播放时还原网易云音乐窗口，等待进度条移动。','播放時還原網易雲音樂視窗，等待進度條移動。','Restore the NetEase window during playback and wait for the progress bar to move.')
+        : status;
+      const origin = song.audioOnly ? uiText('音频会话','音訊工作階段','Audio session')
+        : uiText('Windows 系统媒体会话','Windows 系統媒體工作階段','Windows media session');
+      const caption = song.caption ? uiText(' + 网易云窗口曲名',' + 網易雲視窗曲名',' + NetEase window title') : '';
+      const control = song.canPrevious || song.canNext
+        ? uiText('已识别网易云窗口的切歌按钮。','已辨識網易雲視窗的切歌按鈕。','Track controls detected. ')
+        : uiText('未识别到快控按钮。','未辨識到快控按鈕。','No track controls detected. ');
+      source.textContent = `${origin}${caption} · ` + (song.audioOnly
+        ? control + uiText('可在播放器中开启系统媒体控制（SMTC）以获取更多信息。','可在播放器中開啟系統媒體控制（SMTC）以取得更多資訊。','Enable system media controls (SMTC) in the player for more information.')
+        : uiText('可指定一个播放器，或自动跟随正在播放的音乐。','可指定播放器或自動跟隨播放中的音樂。','Choose a player or follow the current music automatically.'));
       const choices = JSON.stringify([song.players, song.pinned ? song.target : 0]);
       if (!player.hidden && player.dataset.choices !== choices) {
-        player.replaceChildren(new Option('自动跟随播放','0'), ...song.players.map(item =>
+        player.replaceChildren(new Option(uiText('自动跟随播放','自動跟隨播放','Follow playback'),'0'), ...song.players.map(item =>
           new Option(item.untitled ? item.platform : `${item.platform} · ${item.title}`, String(item.target))));
         player.value = song.pinned ? String(song.target) : '0';
         player.dataset.choices = choices;
       }
     } else {
-      title.textContent = result?.error || '正在等待音乐播放器';
-      subtitle.textContent = '打开桌面音乐播放器并播放一首歌。浏览器和哔哩哔哩等视频来源会被过滤。';
-      source.textContent = '频谱和媒体快捷键可以独立工作。若没有曲名，请检查播放器是否已开启系统媒体控制（SMTC）。';
+      title.textContent = result?.error || uiText('正在等待音乐播放器','正在等待音樂播放器','Waiting for a music player');
+      subtitle.textContent = uiText('请在桌面音乐播放器中播放一首歌。浏览器和哔哩哔哩等视频来源会被过滤。','請在桌面音樂播放器中播放一首歌。瀏覽器和嗶哩嗶哩等影片來源會被過濾。','Play a song in a desktop music player. Browsers and video apps such as Bilibili are filtered out.');
+      source.textContent = uiText('频谱和媒体快捷键可以独立工作。若没有曲名，请检查播放器是否已开启系统媒体控制（SMTC）。','頻譜和媒體快速鍵可獨立使用。若沒有曲名，請檢查播放器是否已開啟系統媒體控制（SMTC）。','The spectrum and media keys work independently. If the title is missing, check that system media controls (SMTC) are enabled in the player.');
       lyric.textContent = '';
-      if (lyricState) lyricState.textContent = '逐行歌词 · 等待播放';
+      if (lyricState) lyricState.textContent = uiText('逐行歌词 · 等待播放','逐行歌詞 · 等待播放','Timed lyrics · Waiting for playback');
     }
     musicPoll = setTimeout(refreshMusicSession, 1000);
   }
@@ -6615,85 +6649,86 @@ svg { display: block; }
       const di = S.desktopIcons || { hidden: false, doubleClickHide: false, autoHideIdle: false, idleSeconds: 15, shellReady: true };
 
       if (activeDetailSub === 0) {
-        const effectLabel = { transparent: '全透明', blur: '磨砂玻璃', acrylic: '亚克力', default: '系统默认' }[tb.effect] || '全透明';
+        const effects = [
+          ['transparent', uiText('透明','透明','Clear')], ['blur', uiText('磨砂','霧面','Blur')],
+          ['acrylic', uiText('亚克力','壓克力','Acrylic')], ['default', uiText('系统默认','系統預設','Default')]
+        ];
+        const effectLabel = effects.find(([effect]) => effect === tb.effect)?.[1] || effects[0][1];
         const focusedToggle = document.activeElement?.dataset.tbToggle;
+        const focusedMode = document.activeElement?.dataset.tbMode;
         const focusedCheck = document.activeElement?.hasAttribute('data-tb-check');
         const insets = tb.primaryWorkInsets;
-        const edges = [['bottom','底部'],['top','顶部'],['left','左侧'],['right','右侧']];
+        const edges = [['bottom',uiText('底部','底部','Bottom')],['top',uiText('顶部','頂部','Top')],
+          ['left',uiText('左侧','左側','Left')],['right',uiText('右侧','右側','Right')]];
         const workArea = edges.every(([side]) => Number.isInteger(insets?.[side]) && insets[side] >= 0)
-          ? '主屏工作区：' + edges.filter(([side]) => side === 'bottom' || insets[side])
-            .map(([side, label]) => `${label}保留 ${insets[side]} px`).join('，')
+          ? uiText('主屏工作区：','主螢幕工作區：','Main screen: ') + edges.filter(([side]) => side === 'bottom' || insets[side])
+            .map(([side, label]) => `${label}${uiText('保留','保留',' reserved')} ${insets[side]} px`).join(uiText('，','，',', '))
           : '';
-        let statusLine = 'Windows 任务栏尚未就绪';
+        const originalAuto = tb.originalAutoHide ?? tb.systemAutoHide;
+        const mode = tb.fullyHidden ? (tb.releaseSpace ? 'expand' : 'keep') : tb.autoHide ? 'auto' : 'system';
+        const choices = [
+          ['system', uiText('跟随 Windows','跟隨 Windows','Use Windows settings'),
+            originalAuto ? uiText('沿用系统自动隐藏，触边唤出。','沿用系統自動隱藏，碰邊顯示。','Keep Windows auto-hide. Move to the edge to reveal.')
+              : uiText('任务栏保持可见。','工作列保持可見。','Keep the taskbar visible.')],
+          ['auto', uiText('自动隐藏','自動隱藏','Auto-hide'),
+            uiText('鼠标移到屏幕边缘时滑出。','滑鼠移到螢幕邊緣時滑出。','Move to the screen edge to reveal the taskbar.')],
+          ['expand', uiText('完全隐藏 · 最大化铺到底（推荐）','完全隱藏 · 最大化鋪到底（推薦）','Hide · Maximize to the edge (recommended)'),
+            uiText('触边不弹出，最大化窗口使用任务栏区域。','碰邊不顯示，最大化視窗使用工作列區域。','Stay hidden and let maximized windows use the taskbar area.')],
+          ['keep', uiText('完全隐藏 · 保留原工作区','完全隱藏 · 保留原工作區','Hide · Keep original work area'),
+            originalAuto ? uiText('触边不弹出。系统原本自动隐藏，通常不留空。','碰邊不顯示。系統原本自動隱藏，通常不留空。','Stay hidden. Windows auto-hide was already on, so there may be no gap.')
+              : uiText('触边不弹出，最大化时仍为任务栏留空。','碰邊不顯示，最大化時仍為工作列留空。','Stay hidden and keep the space reserved for the taskbar.')]
+        ];
+        let statusLine = uiText('Windows 任务栏尚未就绪','Windows 工作列尚未就緒','Windows taskbar is not ready');
         if (tb.systemAutoHide != null) {
-          if (!tb.enabled) {
-            statusLine = `Windows 任务栏${tb.systemAutoHide ? '已开启系统自动隐藏' : '使用系统设置'} · 检测到 ${tb.taskbarCount || 0} 块屏幕任务栏`;
-          } else if (tb.fullyHidden) {
-            statusLine = `已完全隐藏 Windows 任务栏 · 系统自动隐藏已${tb.systemAutoHide ? '开启' : '关闭'}`;
-            if (tb.releaseSpace && !tb.systemAutoHide) {
-              statusLine += '。最大化扩展尚未生效，请关闭再打开下方的最大化选项。';
-            }
-          } else {
-            statusLine = `已启用「${effectLabel}」${tb.systemAutoHide ? ' · 已开启自动隐藏' : ''} · 系统版本 Build ${tb.windowsBuild || '--'}`;
+          statusLine = !tb.enabled ? uiText('美化已关闭，选择下方模式即可启用','美化已關閉，選取下方模式即可啟用','Off. Choose a mode below to enable it')
+            : tb.fullyHidden ? uiText('任务栏已完全隐藏','工作列已完全隱藏','Taskbar hidden') : effectLabel;
+          statusLine += ' · ' + (tb.systemAutoHide ? uiText('系统自动隐藏已开启','系統自動隱藏已開啟','Windows auto-hide on')
+            : uiText('系统自动隐藏已关闭','系統自動隱藏已關閉','Windows auto-hide off'));
+          if (tb.enabled && mode === 'expand' && !tb.systemAutoHide) {
+            statusLine += uiText('。最大化扩展尚未生效，请再点一次「最大化铺到底」。','。最大化擴展尚未生效，請再點一次「最大化鋪到底」。',' Select “Maximize to the edge” again to retry.');
           }
         }
         body.innerHTML = `
-          <h3 class="settings-page-title">任务栏美化</h3>
-          <div class="group-label">外观与隐藏方式</div>
+          <h3 class="settings-page-title">${uiText('任务栏美化','工作列美化','Taskbar')}</h3>
+          <div class="group-label" id="taskbarModesLabel">${uiText('外观与隐藏方式','外觀與隱藏方式','Appearance and visibility')}</div>
           <div class="setting-group">
             <div class="setting-row">
               <div class="row-copy">
-                <div class="row-title" id="taskbarEnabledLabel">启用任务栏美化</div>
+                <div class="row-title" id="taskbarEnabledLabel">${uiText('启用任务栏美化','啟用工作列美化','Customize the taskbar')}</div>
                 <div class="row-desc" role="status">${esc(statusLine)}${workArea ? `<br>${esc(workArea)}` : ''}</div>
               </div>
-              <button class="action-pill" data-tb-check>重新检测</button>
+              <button class="action-pill" data-tb-check>${uiText('重新检测','重新偵測','Check again')}</button>
               <button class="lume-switch" role="switch" aria-labelledby="taskbarEnabledLabel" aria-checked="${!!tb.enabled}" data-tb-toggle="enabled"></button>
             </div>
             <div class="setting-row">
               <div class="row-copy">
-                <div class="row-title">任务栏透明材质</div>
-                <div class="row-desc">为 Windows 主屏与副屏任务栏实时应用透明、磨砂或亚克力质感</div>
+                <div class="row-title">${uiText('任务栏透明材质','工作列透明材質','Taskbar material')}</div>
+                <div class="row-desc">${uiText('应用到主屏与副屏任务栏','套用到主螢幕與副螢幕工作列','Applies to all monitors')}</div>
               </div>
               <div class="seg-group">
-                ${[['transparent','透明'],['blur','磨砂'],['acrylic','亚克力'],['default','系统默认']].map(([k,l]) => `<button class="seg-btn ${tb.effect===k?'active':''}" data-tb-effect="${k}">${l}</button>`).join('')}
+                ${effects.map(([effect,label]) => `<button class="seg-btn ${tb.effect===effect?'active':''}" data-tb-effect="${effect}">${label}</button>`).join('')}
               </div>
             </div>
-            <div class="setting-row">
-              <div class="row-copy">
-                <div class="row-title" id="taskbarAutoLabel">自动隐藏系统任务栏</div>
-                <div class="row-desc">收起任务栏，最大化窗口可用更多空间。鼠标碰到屏幕边缘时任务栏滑出。</div>
-              </div>
-              <button class="lume-switch" role="switch" aria-labelledby="taskbarAutoLabel" aria-checked="${!!tb.autoHide}" data-tb-toggle="autoHide"></button>
+            <div class="taskbar-modes" role="radiogroup" aria-labelledby="taskbarModesLabel">
+              ${choices.map(([value,title,note]) => `<label>
+                <input type="radio" name="taskbar-mode" data-tb-mode="${value}" ${mode===value?'checked':''}>
+                <span class="row-copy"><span class="row-title">${title}</span><span class="row-desc">${note}</span></span>
+              </label>`).join('')}
             </div>
-            <div class="setting-row">
-              <div class="row-copy">
-                <div class="row-title" id="taskbarHiddenLabel">完全隐藏系统任务栏</div>
-                <div class="row-desc">碰到屏幕边缘也不弹出。默认沿用 Windows 原有的自动隐藏设置。</div>
-              </div>
-              <button class="lume-switch" role="switch" aria-labelledby="taskbarHiddenLabel" aria-checked="${!!tb.fullyHidden}" data-tb-toggle="fullyHidden"></button>
-            </div>
-            ${tb.fullyHidden ? `
-            <div class="setting-row">
-              <div class="row-copy">
-                <div class="row-title" id="taskbarReleaseLabel">最大化窗口使用任务栏区域</div>
-                <div class="row-desc">${tb.originalAutoHide
-                  ? 'Windows 原本已开启自动隐藏，关闭此选项也会沿用原设置。'
-                  : '运行期间临时开启 Windows 自动隐藏，任务栏仍完全隐藏。关闭此选项或退出后恢复原设置。'}已有窗口可先还原再最大化。</div>
-              </div>
-              <button class="lume-switch" role="switch" aria-labelledby="taskbarReleaseLabel" aria-checked="${!!tb.releaseSpace}" data-tb-toggle="releaseSpace"></button>
-            </div>` : ''}
+            <p class="row-desc taskbar-note">${uiText('铺到底会临时启用系统自动隐藏。已有窗口可先还原再最大化。关闭美化或退出后恢复原设置。','鋪到底會暫時啟用系統自動隱藏。已有視窗可先還原再最大化。關閉美化或結束程式後復原設定。','Maximizing to the edge temporarily enables Windows auto-hide. Restore and maximize existing windows again. Turning customization off or quitting restores your settings.')}</p>
           </div>
-          <div class="group-label">安全恢复与说明</div>
+          <div class="group-label">${uiText('系统恢复','系統復原','Reset')}</div>
           <div class="setting-group">
             <div class="setting-row">
               <div class="row-copy">
-                <div class="row-title">恢复系统默认任务栏</div>
-                <div class="row-desc">关闭美化和 Windows 自动隐藏，让任务栏保持可见</div>
+                <div class="row-title">${uiText('恢复系统默认任务栏','復原系統預設工作列','Restore default taskbar')}</div>
+                <div class="row-desc">${uiText('关闭美化和 Windows 自动隐藏，让任务栏保持可见','關閉美化和 Windows 自動隱藏，讓工作列保持可見','Turn off customization and Windows auto-hide to keep the taskbar visible.')}</div>
               </div>
-              <button class="action-pill" data-tb-reset="1">一键恢复默认</button>
+              <button class="action-pill" data-tb-reset="1">${uiText('一键恢复默认','還原預設值','Reset to default')}</button>
             </div>
           </div>`;
         if (focusedToggle) body.querySelector(`[data-tb-toggle="${focusedToggle}"]`)?.focus({preventScroll:true});
+        if (focusedMode) body.querySelector('[data-tb-mode]:checked')?.focus({preventScroll:true});
         if (focusedCheck) body.querySelector('[data-tb-check]')?.focus({preventScroll:true});
         return;
       }
@@ -7038,6 +7073,7 @@ svg { display: block; }
       const top = topSurface(S);
       const smooth = S.desktopStyle === 'smooth';
       const capsule = smooth && S.dock?.visible;
+      const lyricHelp = uiText('先查本地歌词缓存。能从网易云本地播放列表核对歌曲编号时，优先按编号向网易云查询；否则用 LRCLIB 匹配。间奏时保留曲名。','先查本機歌詞快取。能從網易雲本機播放清單核對歌曲編號時，優先按編號向網易雲查詢；否則用 LRCLIB 比對。間奏時保留曲名。','Lyrics are read from the local cache first. If the local NetEase queue confirms the song ID, NetEase is queried by ID. LRCLIB is the fallback. The title stays visible between lines.');
       const audioSessions = (S.audio && Array.isArray(S.audio.sessions)) ? S.audio.sessions : [];
       body.innerHTML = `
         <h3 class="settings-page-title">音乐与音频频谱</h3>
@@ -7049,7 +7085,7 @@ svg { display: block; }
             <div id="musicControls"></div>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><label class="row-title" for="musicPlayer">播放器来源</label><div id="musicSource" class="row-desc"></div></div>
+            <div class="row-copy"><label class="row-title" for="musicPlayer">${uiText('播放器来源','播放器來源','Player source')}</label><div id="musicSource" class="row-desc"></div></div>
             <select id="musicPlayer" hidden></select>
           </div>
           <div class="setting-row">
@@ -7066,7 +7102,7 @@ svg { display: block; }
           <div class="setting-row">
             <div class="row-copy">
               <div class="row-title">${uiText('正在播放','正在播放','Now Playing')}</div>
-              <div class="row-desc">${uiText('顶栏「正在播放」显示曲名和可用的封面、进度。匹配到 LRCLIB 同步歌词后逐行显示。点击可选播放器和快控。','頂欄「正在播放」顯示曲名和可用的封面、進度。找到 LRCLIB 同步歌詞後逐行顯示。點選可切換播放器與控制播放。','Now Playing shows the track, available artwork and progress, and synced lines from LRCLIB. Click for players and controls.')}</div>
+              <div class="row-desc">${uiText('顶栏显示曲名和可用的封面、进度及逐行歌词。点击可选播放器和快控。','頂欄顯示曲名和可用的封面、進度及逐行歌詞。點選可切換播放器與控制播放。','The menu bar shows the title, artwork, progress and timed lyrics when available. Click for players and controls. ')}${lyricHelp}</div>
             </div>
             ${top.enabled ? `<button class="action-pill" data-detail="menubar">${uiText('顶栏设置','頂部狀態列設定','Menu Bar Settings')}</button>`
               : `<button class="action-pill primary" data-menubar-toggle="1">${uiText('开启顶栏','開啟頂部狀態列','Show Menu Bar')}</button>`}
@@ -7076,8 +7112,8 @@ svg { display: block; }
         <div class="setting-group">
           <div class="setting-row">
             <div class="row-copy">
-              <div class="row-title" id="musicLyricState">逐行歌词 · 等待读取</div>
-              <div class="row-desc">获取曲名、歌手和播放进度后，从 LRCLIB 匹配歌词。没有歌词时保留曲名。${smooth ? '单击活动胶囊查看歌词和可用快控，右键打开菜单。' : ''}</div>
+              <div class="row-title" id="musicLyricState">${uiText('逐行歌词 · 等待读取','逐行歌詞 · 等候讀取','Timed lyrics · Waiting for data')}</div>
+              <div class="row-desc">${lyricHelp}${smooth ? uiText('单击活动胶囊查看歌词和可用快控，右键打开菜单。','按一下活動膠囊查看歌詞和可用快控，按右鍵開啟選單。',' Click the capsule for lyrics and playback controls, or right-click for the menu.') : ''}</div>
             </div>
             <div style="display:flex;gap:8px;flex-shrink:0;">
               ${top.running
@@ -8448,23 +8484,25 @@ svg { display: block; }
       }
       return;
     }
-    const tbTog = e.target.closest('[data-tb-toggle]');
+    const tbTog = e.target.closest('[data-tb-toggle], [data-tb-mode]');
     if (tbTog) {
-      if (tbTog.getAttribute('aria-disabled') === 'true') return;
-      const tb = (S && S.taskbar) || { enabled: false, effect: 'transparent', autoHide: false, fullyHidden: false };
-      const field = tbTog.dataset.tbToggle;
-      const next = field === 'enabled' ? { enabled: !tb.enabled } : field === 'releaseSpace' ? { releaseSpace: !tb.releaseSpace } : {
+      const group = tbTog.closest('.setting-group');
+      if (group.hasAttribute('aria-busy')) { e.preventDefault(); return; }
+      const mode = tbTog.dataset.tbMode;
+      const next = mode ? {
         enabled: true,
-        autoHide: field === 'autoHide' && !tb.autoHide,
-        fullyHidden: field === 'fullyHidden' && !tb.fullyHidden
-      };
-      tbTog.setAttribute('aria-disabled', 'true');
+        autoHide: mode === 'auto',
+        fullyHidden: mode === 'expand' || mode === 'keep',
+        releaseSpace: mode === 'expand'
+      } : { enabled: !S.taskbar?.enabled };
+      group.setAttribute('aria-busy', 'true');
       try {
         const res = await rpc('setTaskbarPolicy', next);
         if (res && res.state) syncState(res.state);
+        else if (mode && group.isConnected) renderDetail();
         if (res && (res.message || res.error)) toast(res.message || res.error);
       } finally {
-        tbTog.removeAttribute('aria-disabled');
+        group.removeAttribute('aria-busy');
       }
       return;
     }

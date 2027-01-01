@@ -129,7 +129,7 @@ impl Session {
         Ok(json!({
             "target":item.target, "title":item.title, "artist":item.artist,
             "platform":item.platform, "playing":item.playing,
-            "position":item.position_secs, "duration":item.duration_secs,
+            "position":item.position_secs, "duration":item.duration_secs, "estimated":item.estimated,
             "players":players, "pinned":observer.pinned(), "untitled":item.untitled,
             "audioOnly":item.origin == MediaOrigin::Audio, "caption":item.origin != MediaOrigin::System && !item.untitled,
             "canPrevious":item.actions.contains(&Some(MusicAction::Previous)),

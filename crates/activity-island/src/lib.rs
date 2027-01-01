@@ -43,6 +43,7 @@ pub struct SystemMediaInfo {
     pub playing: bool,
     pub position_secs: Option<u64>,
     pub duration_secs: Option<u64>,
+    pub estimated: bool,
     pub seek: Option<SeekRange>,
     pub actions: [Option<MusicAction>; 3],
 }
@@ -135,6 +136,7 @@ impl SystemMediaObserver {
             playing: snap.playing,
             position_secs: snap.timeline.map(|clock| clock.current_position(snap.playing) as u64),
             duration_secs: snap.timeline.map(|clock| clock.duration_secs as u64),
+            estimated: snap.timeline.is_some_and(|clock| clock.estimated),
             seek: snap.timeline.and_then(|clock| clock.seek),
             actions: snap.actions,
         })
@@ -213,6 +215,7 @@ impl LocalMediaObserver {
             playing: sample.state == MusicState::Playing,
             position_secs: sample.position_ms.map(|value| value / 1000),
             duration_secs: sample.duration_ms.map(|value| value / 1000),
+            estimated: false,
             seek: None,
             actions: [
                 Some(MusicAction::Previous),

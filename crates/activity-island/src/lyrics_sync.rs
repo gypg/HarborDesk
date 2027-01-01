@@ -16,6 +16,21 @@ pub enum LyricStatus {
     Synced(Option<String>),
 }
 
+impl LyricStatus {
+    pub fn hint(&self, language: harbor_app_preferences::Language, audio_only: bool) -> Option<&'static str> {
+        use harbor_app_preferences::tr;
+        Some(match self {
+            Self::MissingTrack if audio_only => tr(language, "仅检测到音频，等待曲名", "僅偵測到音訊，等待曲名", "Audio only · waiting for title"),
+            Self::MissingTrack => tr(language, "等待曲名和歌手", "等待曲名和歌手", "Waiting for title and artist"),
+            Self::MissingClock => tr(language, "播放器未提供进度，歌词待同步", "播放器未提供進度，歌詞待同步", "No progress · lyrics on hold"),
+            Self::Loading => tr(language, "正在匹配歌词…", "正在比對歌詞…", "Finding lyrics…"),
+            Self::Unavailable => tr(language, "未匹配到逐行歌词", "未找到逐行歌詞", "No timed lyrics found"),
+            Self::Instrumental => tr(language, "纯音乐", "純音樂", "Instrumental"),
+            Self::Synced(_) => return None,
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TimedLyricLine {
     pub time_secs: f64,
@@ -147,6 +162,9 @@ fn strip_inline_word_tags(input: &str) -> String {
 
 fn make_track_key(track: &crate::gsmtc::ExternalMediaSnapshot) -> String {
     let duration = track.timeline.map(|timeline| timeline.duration_secs.round() as u64);
+    if let Some(id) = track.timeline.and_then(|clock| clock.netease_id) {
+        return format!("cloudmusic:{id}:{duration:?}");
+    }
     format!("{:?}", (&track.source_id, &track.title, &track.artist, &track.album, duration))
 }
 
@@ -163,6 +181,7 @@ fn cache_path_for(track_key: &str) -> Option<PathBuf> {
 
 struct LyricsQuery {
     recording: u64,
+    netease_id: Option<u64>,
     track_key: String,
     title: String,
     artist: String,
@@ -259,6 +278,7 @@ impl LyricsSyncService {
         if !state.pending.as_ref().is_some_and(|(recording, pending)| *recording == track.recording && *pending == key) {
             self.tx.send(LyricsQuery {
                 recording: track.recording,
+                netease_id: timeline.netease_id,
                 track_key: key.clone(),
                 title: track.title.clone(),
                 artist: track.artist.clone(),
@@ -283,11 +303,32 @@ fn resolve_lyrics(q: &LyricsQuery) -> (SyncedLyrics, Option<String>) {
     }
     #[cfg(windows)]
     {
+        if let Some(result) = q.netease_id.and_then(fetch_netease_windows) {
+            return (result.0, Some(result.1));
+        }
         if let Some((lyrics, content)) = fetch_lrclib_windows(q) {
             return (lyrics, Some(content));
         }
     }
     (SyncedLyrics::default(), None)
+}
+
+#[cfg(windows)]
+fn netease_lyrics(body: &str) -> Option<(SyncedLyrics, String)> {
+    let response: serde_json::Value = serde_json::from_str(body).ok()?;
+    if response["code"].as_i64() != Some(200) { return None; }
+    if response["nolyric"].as_bool() == Some(true) {
+        return Some((SyncedLyrics { lines: Vec::new(), instrumental: true }, "[INSTRUMENTAL]".into()));
+    }
+    let raw = response["lrc"]["lyric"].as_str()?;
+    let lines = parse_lrc(raw);
+    (!lines.is_empty()).then(|| (SyncedLyrics { lines, instrumental: false }, raw.to_owned()))
+}
+
+#[cfg(windows)]
+pub(crate) fn fetch_netease_windows(id: u64) -> Option<(SyncedLyrics, String)> {
+    let path = format!("/api/song/lyric?id={id}&lv=1&kv=1&tv=-1");
+    netease_lyrics(&winhttp_get_https("music.163.com", &path)?)
 }
 
 #[cfg(windows)]
@@ -472,6 +513,21 @@ fn winhttp_get_https(host: &str, path: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn netease_uses_only_timed_lyrics_or_explicit_instrumental_status() {
+        let response = r#"{"code":200,"lrc":{"lyric":"[00:01.20]海风\n[00:04.50]浪花"}}"#;
+        let (lyrics, raw) = netease_lyrics(response).unwrap();
+        assert_eq!(lyrics.line_at(1.2), Some("海风"));
+        assert_eq!(lyrics.line_at(4.5), Some("浪花"));
+        assert_eq!(parse_lrc(&raw), lyrics.lines);
+        assert!(netease_lyrics(r#"{"code":200,"nolyric":true}"#).unwrap().0.instrumental);
+        for missing in [r#"{"code":403,"nolyric":true}"#, r#"{"code":200,"uncollected":true}"#,
+            r#"{"code":200,"lrc":{"lyric":"无时间轴"}}"#, ""] {
+            assert!(netease_lyrics(missing).is_none());
+        }
+    }
+
     #[test]
     fn refreshing_one_expired_entry_does_not_drop_the_other_sixty_three() {
         let mut results = LyricsResults::default();
@@ -480,7 +536,7 @@ mod tests {
             results.cache.insert(index.to_string(), (SyncedLyrics::default(), expired));
         }
         let mut query = LyricsQuery {
-            recording: 1, track_key: "0".into(), title: "海风".into(),
+            recording: 1, netease_id: None, track_key: "0".into(), title: "海风".into(),
             artist: "歌手".into(), album: String::new(), duration_secs: Some(180.0),
         };
         for key in ["0", "64"] {
@@ -511,7 +567,7 @@ mod tests {
     #[test]
     fn rejects_search_results_for_another_artist_mix_or_duration() {
         let query = LyricsQuery {
-            recording: 10, track_key: "track".into(), title: "歌曲".into(), artist: "歌手".into(),
+            recording: 10, netease_id: None, track_key: "track".into(), title: "歌曲".into(), artist: "歌手".into(),
             album: String::new(), duration_secs: Some(202.0),
         };
         let row = |title: &str, artist: &str, seconds: u64| serde_json::json!({"trackName":title,"artistName":artist,"duration":seconds});
@@ -525,7 +581,7 @@ mod tests {
     #[cfg(windows)]
     fn lyric_search_checks_the_album_clock_and_timed_text_before_choosing() {
         let mut query = LyricsQuery {
-            recording: 3, track_key: "track".into(), title: "海风".into(), artist: "示例".into(),
+            recording: 3, netease_id: None, track_key: "track".into(), title: "海风".into(), artist: "示例".into(),
             album: "  Morning  ".into(), duration_secs: Some(190.0),
         };
         let row = |album: &str, seconds: f64, text: &str| {
@@ -546,7 +602,7 @@ mod tests {
     #[test]
     fn late_lyrics_for_another_session_album_or_closed_surface_are_discarded() {
         let query = LyricsQuery {
-            recording: 12, track_key: "player-one/album-a".into(), title: "Song".into(),
+            recording: 12, netease_id: None, track_key: "player-one/album-a".into(), title: "Song".into(),
             artist: "Artist".into(), album: "Album".into(), duration_secs: Some(200.0),
         };
         let mut state = LyricsResults::default();
