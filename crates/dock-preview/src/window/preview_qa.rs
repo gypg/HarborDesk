@@ -4,6 +4,10 @@ use std::collections::{HashMap, HashSet};
 use windows_sys::Win32::System::{StationsAndDesktops::*, Threading::GetCurrentThreadId};
 
 pub(crate) fn isolated_desktop(check: impl FnOnce() + Send + 'static) {
+    static NATIVE_CASE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _native_case = NATIVE_CASE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     unsafe {
         let name = wide(&format!(
             "HarborPreview-{}-{}",
