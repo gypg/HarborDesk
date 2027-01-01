@@ -1,6 +1,6 @@
 [package]
 name = "harbor-dock-preview"
-version = "1.1.0"
+version = "1.1.1-preview.1"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -60,3 +60,6 @@ harbor-control-center = { path = "../control-center" }
 
 windows-numerics = "=0.3.1"
 harbor-browser-pin = { path = "../browser-pin" }
+
+[dev-dependencies]
+harbor-tray-favorites = { path = "../tray-favorites" }

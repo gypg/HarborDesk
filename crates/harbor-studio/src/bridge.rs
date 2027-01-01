@@ -259,6 +259,11 @@ fn save_studio_theme_id(id: &str) -> Result<(), String> {
 }
 
 impl StudioBridge {
+    pub(crate) fn prefer_tray_favorites(&mut self) {
+        self.tray.smooth = true;
+        self.tray.start_favorites = true;
+    }
+
     pub fn new(initial_page: &str) -> Self {
         Self::with_telemetry(initial_page, true)
     }
@@ -269,6 +274,7 @@ impl StudioBridge {
         let last_telemetry = metrics_to_payload(&Metrics::default());
         let studio_theme = load_studio_theme_id();
         let shell_state = harbor_app_preferences::shell_state::load_from_env();
+        let smooth = shell_state.dock_style() == harbor_app_preferences::shell_state::DockStyle::Smooth;
         Self {
             music: crate::music::Session::default(),
             sampler,
@@ -279,7 +285,7 @@ impl StudioBridge {
             widget_kind: None,
             studio_theme,
             apps: AppCatalog::new(),
-            tray: crate::tray_popup::TrayCatalog::default(),
+            tray: crate::tray_popup::TrayCatalog::new(smooth),
             organizer_undo: None,
             spotlight: crate::spotlight::Catalog::default(),
             spotlight_files: crate::spotlight::files::Search::default(),
@@ -917,6 +923,12 @@ impl StudioBridge {
                 "organizerRevision": self.cache.organizer_revision,
                 "paths": self.cache.organizer_paths,
             })),
+            "getTaskbarStatus" => (None, json!({
+                "type": "result",
+                "replyTo": id,
+                "ok": true,
+                "taskbar": crate::desktop_tools::read_taskbar_status(),
+            })),
             "getOrganizerStatus" => {
                 let organizer = self.collect_organizer_status();
                 (None, json!({
@@ -1491,27 +1503,19 @@ impl StudioBridge {
                 let toast = match style {
                     DockStyle::Classic => "已切换为 macOS 经典风格（顶部状态栏 + Dock）",
                     DockStyle::Fusion => "已切换为海港融合风格（灵动岛 + Dock）",
-                    DockStyle::Smooth => "已切换为 Smooth 分区，点击时钟查看活动",
+                    DockStyle::Smooth => "已切换为 Smooth 分区，点击右侧胶囊查看活动",
                 };
                 if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|state| {
                     state.set_dock_style(style);
                 }) {
                     return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
                 }
-                let toast = if is_dock_running() {
-                    send_dock_command(crate::quick_setup::APPLY_SAVED_LAYOUT);
+                let toast = if post_dock_command(crate::quick_setup::APPLY_SAVED_STYLE, 0) {
                     toast
                 } else {
                     "桌面风格已保存，启动 Dock 后生效"
                 };
                 let state = self.full_state_json();
-                let _ = std::thread::Builder::new()
-                    .name("harbor-style-sync".to_string())
-                    .spawn(|| {
-                        std::thread::sleep(std::time::Duration::from_millis(320));
-                        #[cfg(windows)]
-                        crate::host::notify_studio_state_changed();
-                    });
                 (
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": toast, "state": state }),
@@ -1829,45 +1833,13 @@ impl StudioBridge {
                 }
             }
             "toggleActivityIsland" => {
-                let was_running = is_activity_island_running();
-                if was_running {
-                    close_activity_island();
-                } else if is_dock_running() {
-                    send_dock_command(174);
-                } else {
-                    let _ = launch_allowlisted_panel("--activity-island", None);
+                match toggle_activity_island(true, || launch_allowlisted_panel("--activity-island", None)) {
+                    Ok(opening) => (None, json!({
+                        "type":"result", "replyTo":id, "ok":true,
+                        "toast": if opening { "正在开启灵动岛" } else { "正在关闭灵动岛" }
+                    })),
+                    Err(error) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error})),
                 }
-                let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
-                    s.island_enabled = !was_running;
-                });
-                let mut state = self.full_state_json();
-                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
-                    obj.insert("running".into(), json!(!was_running));
-                }
-                if let Some(widgets) = state.get_mut("widgets").and_then(Value::as_array_mut) {
-                    for w in widgets {
-                        if w.get("key").and_then(Value::as_str) == Some("activity-island") {
-                            w["running"] = json!(!was_running);
-                        }
-                    }
-                }
-                let _ = std::thread::Builder::new()
-                    .name("harbor-island-sync".to_string())
-                    .spawn(|| {
-                        std::thread::sleep(std::time::Duration::from_millis(280));
-                        #[cfg(windows)]
-                        crate::host::notify_studio_state_changed();
-                    });
-                (
-                    None,
-                    json!({
-                        "type": "result",
-                        "replyTo": id,
-                        "ok": true,
-                        "toast": if was_running { "已关闭灵动岛" } else { "已开启灵动岛" },
-                        "state": state
-                    }),
-                )
             }
             "toggleDock" => {
                 if is_dock_running() {
@@ -2297,6 +2269,7 @@ impl StudioBridge {
                 }
             }
             "setTaskbarPolicy" => {
+                use crate::desktop_tools::TaskbarMode;
                 let cur = crate::desktop_tools::read_taskbar_status();
                 let enabled = req
                     .payload
@@ -2315,15 +2288,14 @@ impl StudioBridge {
                     .and_then(Value::as_bool)
                     .unwrap_or(cur.fully_hidden && requested_auto != Some(true));
                 let auto_hide = !fully_hidden && requested_auto.unwrap_or(cur.auto_hide);
-                match crate::desktop_tools::apply_taskbar_policy(
-                    enabled,
-                    effect,
-                    auto_hide,
-                    fully_hidden,
-                ) {
+                let release_space = cur.fully_hidden && req.payload["releaseSpace"].as_bool().unwrap_or(cur.release_space);
+                let mode = TaskbarMode::new(auto_hide, fully_hidden, release_space);
+                match crate::desktop_tools::apply_taskbar_mode(enabled, effect, mode) {
                     Ok(_) => {
                         let msg = if !enabled {
                             "已关闭任务栏美化，恢复系统默认外观"
+                        } else if mode == TaskbarMode::HiddenExpanded {
+                            "已完全隐藏任务栏并开启系统自动隐藏。已有窗口可还原后重新最大化"
                         } else if fully_hidden {
                             "已完全隐藏系统任务栏"
                         } else if auto_hide {
@@ -3818,6 +3790,11 @@ impl StudioBridge {
                         "replyTo": id,
                         "ok": true,
                         "items": items,
+                        "supportsFavorites": self.tray.smooth,
+                        "startFavorites": self.tray.start_favorites,
+                        "favorites": self.tray.pins.saved,
+                        "favoriteError": self.tray.pins.error,
+                        "unavailable": self.tray.unavailable,
                         "theme": {
                             "id": active.id,
                             "dark": active.dark,
@@ -3826,6 +3803,14 @@ impl StudioBridge {
                     }),
                 )
             }
+            "setTrayFavorite" => {
+                let result = self.tray.set_favorite(&req.payload);
+                (None, json!({"type":"result","replyTo":id,"ok":result.is_ok(),"loading":result.is_ok(),"error":result.err()}))
+            }
+            "pollTrayFavorite" => match self.tray.pins.finish() {
+                Ok(done) => (None, json!({"type":"result","replyTo":id,"ok":true,"loading":!done,"favorites":self.tray.pins.saved})),
+                Err(error) => (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+            },
             "invokeTrayItem" => {
                 let Some(key) = req.payload.get("id").and_then(Value::as_u64) else {
                     return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请重新选择后台图标。"}));
@@ -4541,7 +4526,7 @@ fn apply_minimal_beauty() -> Result<(), String> {
         let macos = previous.desktop_style == "macos";
         send_dock_command(crate::quick_setup::APPLY_SAVED_LAYOUT);
         let top_ready = || match previous.desktop_style.as_str() {
-            "smooth" => true,
+            "smooth" => !previous.island_enabled || is_activity_island_running(),
             "macos" => is_menubar_running(),
             _ => is_activity_island_running(),
         };
@@ -4558,7 +4543,8 @@ fn apply_minimal_beauty() -> Result<(), String> {
         }
         crate::quick_setup::open_organizer(&key)?;
         crate::desktop_tools::hide_organizer_icons()?;
-        crate::desktop_tools::apply_taskbar_policy(true, "default", false, true)?;
+        let hiding = crate::desktop_tools::TaskbarMode::new(false, true, previous_taskbar.release_space);
+        crate::desktop_tools::apply_taskbar_mode(true, "default", hiding)?;
         Ok(())
     })();
     if result.is_err() {
@@ -4569,9 +4555,8 @@ fn apply_minimal_beauty() -> Result<(), String> {
             d.open_widgets = previous_widgets.open_widgets;
         });
         let _ = crate::desktop_tools::set_desktop_icons_hidden(previous_icons);
-        let _ = crate::desktop_tools::apply_taskbar_policy(
-            previous_taskbar.enabled, &previous_taskbar.effect,
-            previous_taskbar.auto_hide, previous_taskbar.fully_hidden,
+        let _ = crate::desktop_tools::apply_taskbar_mode(
+            previous_taskbar.enabled, &previous_taskbar.effect, previous_taskbar.mode(),
         );
         let _ = startup.set(previous_mode);
         let _ = harbor_app_preferences::shell_state::update_in_env(|s| *s = previous);
@@ -5318,8 +5303,9 @@ fn launch_allowlisted_panel(flag: &str, extra: Option<&str>) -> Result<(), Strin
             _ => None,
         };
         if let Some(cmd_id) = routed_cmd {
-            send_dock_command(cmd_id);
-            return Ok(());
+            #[cfg(windows)]
+            crate::verify_running_copy(dock_window())?;
+            return post_dock_command(cmd_id, 0).then_some(()).ok_or_else(|| "Dock 未能接收打开请求，请重试".into());
         }
     }
     let exe = std::env::current_exe().map_err(|e| format!("无法获取程序路径：{e}"))?;
@@ -5493,13 +5479,14 @@ fn send_menubar_command(cmd_id: usize) {
 fn send_menubar_command(_cmd_id: usize) {}
 
 #[cfg(windows)]
-fn is_activity_island_running() -> bool {
+fn activity_island_window() -> windows_sys::Win32::Foundation::HWND {
     use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
-    let cls: Vec<u16> = "HarborDesk.ActivityIsland.v1"
-        .encode_utf16()
-        .chain([0])
-        .collect();
-    unsafe { FindWindowW(cls.as_ptr(), std::ptr::null()) != 0 }
+    unsafe { FindWindowW(windows_sys::core::w!("HarborDesk.ActivityIsland.v1"), std::ptr::null()) }
+}
+
+#[cfg(windows)]
+fn is_activity_island_running() -> bool {
+    activity_island_window() != 0
 }
 
 #[cfg(not(windows))]
@@ -5508,22 +5495,34 @@ fn is_activity_island_running() -> bool {
 }
 
 #[cfg(windows)]
-fn close_activity_island() {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_CLOSE};
-    let cls: Vec<u16> = "HarborDesk.ActivityIsland.v1"
-        .encode_utf16()
-        .chain([0])
-        .collect();
-    unsafe {
-        let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
-        if hwnd != 0 {
-            let _ = PostMessageW(hwnd, WM_CLOSE, 0, 0);
-        }
+pub fn toggle_activity_island(persist: bool, open: impl FnOnce() -> Result<(), String>) -> Result<bool, String> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    let island = activity_island_window();
+    let opening = island == 0;
+    if !opening {
+        crate::verify_running_copy(island)?;
     }
+    let dispatch = || {
+        if opening {
+            return open();
+        }
+        if unsafe { PostMessageW(island, WM_CLOSE, 0, 0) } == 0 {
+            return Err("无法关闭灵动岛，请重试".into());
+        }
+        Ok(())
+    };
+    if persist {
+        harbor_activity_island::apply_enabled_change(opening, dispatch)?;
+    } else {
+        dispatch()?;
+    }
+    Ok(opening)
 }
 
 #[cfg(not(windows))]
-fn close_activity_island() {}
+fn toggle_activity_island(_persist: bool, _open: impl FnOnce() -> Result<(), String>) -> Result<bool, String> {
+    Err("灵动岛需要 Windows".into())
+}
 
 fn send_dock_command(cmd_id: usize) {
     post_dock_command(cmd_id, 0);

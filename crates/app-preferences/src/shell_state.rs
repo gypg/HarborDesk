@@ -105,10 +105,6 @@ fn default_update_remember_last_channel() -> bool {
     true
 }
 
-fn default_update_include_prerelease() -> bool {
-    true
-}
-
 pub fn normalize_update_channel_mode(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
         "mirror" => "mirror",
@@ -305,7 +301,7 @@ impl Default for DockSize {
 impl DockSize {
     pub fn constrained(self, classic: bool) -> Self {
         Self {
-            scale: self.scale.clamp(70, 140),
+            scale: self.scale.clamp(50, 140),
             length: self.length.min(100),
             thickness: if classic {
                 self.thickness.clamp(91, 200)
@@ -354,6 +350,21 @@ pub struct DesktopLayout {
     pub edge: String,
     pub menubar: bool,
     pub island: bool,
+}
+
+impl DesktopLayout {
+    pub fn with_style(self, style: DockStyle) -> Self {
+        Self {
+            style: style.name().into(),
+            edge: self.edge,
+            menubar: style == DockStyle::Classic,
+            island: match style {
+                DockStyle::Fusion => true,
+                DockStyle::Classic => false,
+                DockStyle::Smooth => self.style != "macos" && self.island,
+            },
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -420,7 +431,6 @@ pub struct ShellState {
     pub update_preferred_ip: String,
     #[serde(default = "default_update_remember_last_channel")]
     pub update_remember_last_channel: bool,
-    #[serde(default = "default_update_include_prerelease")]
     pub update_include_prerelease: bool,
     pub desktop_style: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -493,6 +503,7 @@ pub struct ShellState {
     pub taskbar_effect: String,
     pub taskbar_auto_hide: bool,
     pub taskbar_fully_hidden: bool,
+    pub taskbar_release_space: bool,
     pub owned_taskbar_original_auto_hide: Option<bool>,
     pub desktop_icons_double_click: bool,
     pub desktop_icons_auto_hide: bool,
@@ -532,7 +543,7 @@ impl Default for ShellState {
             update_proxy_url: String::new(),
             update_preferred_ip: String::new(),
             update_remember_last_channel: true,
-            update_include_prerelease: true,
+            update_include_prerelease: false,
             desktop_style: "fusion".to_string(),
             layout_before_presets: None,
             menubar_enabled: false,
@@ -582,6 +593,7 @@ impl Default for ShellState {
             taskbar_effect: "transparent".to_string(),
             taskbar_auto_hide: false,
             taskbar_fully_hidden: false,
+            taskbar_release_space: false,
             owned_taskbar_original_auto_hide: None,
             desktop_icons_double_click: false,
             desktop_icons_auto_hide: false,
@@ -706,10 +718,7 @@ impl ShellState {
     }
 
     pub fn set_dock_style(&mut self, style: DockStyle) {
-        self.dock_original_macos.get_or_insert(self.desktop_style == "macos");
-        self.desktop_style = style.name().into();
-        self.menubar_enabled = style == DockStyle::Classic;
-        self.island_enabled = style == DockStyle::Fusion;
+        self.set_desktop_layout(self.desktop_layout().with_style(style));
     }
 
     pub fn desktop_layout(&self) -> DesktopLayout {
@@ -843,6 +852,7 @@ impl ShellState {
         self.taskbar_effect = normalized_tb.to_string();
         self.taskbar_fully_hidden &= self.taskbar_enabled;
         self.taskbar_auto_hide &= self.taskbar_enabled && !self.taskbar_fully_hidden;
+        self.taskbar_release_space &= self.taskbar_fully_hidden;
         self.desktop_icons_idle_seconds = self.desktop_icons_idle_seconds.clamp(3, 60);
         if self.owned_desktop_icons_original_hidden != Some(false) {
             self.desktop_icons_hide_source = IconHideSource::Manual;
@@ -1042,6 +1052,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn smooth_keeps_the_island_preference_when_switching_and_reopening() {
+        for enabled in [true, false] {
+            let mut state = ShellState { island_enabled: enabled, ..Default::default() };
+            state.set_dock_style(DockStyle::Smooth);
+            let mut reopened = serde_json::from_slice::<ShellState>(&serde_json::to_vec(&state).unwrap()).unwrap().sanitized();
+            reopened.set_dock_style(DockStyle::Smooth);
+            assert_eq!(reopened.island_enabled, enabled);
+            assert!(!reopened.menubar_enabled);
+        }
+    }
+
+    #[test]
+    fn every_dock_accepts_half_scale_but_not_smaller_previews() {
+        for style in [DockStyle::Fusion, DockStyle::Classic, DockStyle::Smooth] {
+            let smallest = DockSize { scale: 50, ..DockSize::default() };
+            let below = DockSize { scale: 49, ..smallest };
+            assert_eq!(below.constrained(style == DockStyle::Classic), smallest);
+            assert_eq!(DockSize::from_preview(below.preview_code(style), style), None);
+            assert_eq!(DockSize::from_preview(smallest.preview_code(style), style), Some(smallest));
+        }
+    }
+
+    #[test]
     fn smooth_is_independent_from_both_existing_profiles_and_preview_messages() {
         let mut state: ShellState = serde_json::from_str(r#"{"desktopStyle":"macos"}"#).unwrap();
         state.set_dock_style(DockStyle::Smooth);
@@ -1089,7 +1122,7 @@ mod tests {
     fn dock_size_round_trips_independently_across_styles() {
         let root = temp_root("style-size");
         let original = serde_json::json!({
-            "fusionDockSize":{"scale":120,"length":88,"thickness":80},
+            "fusionDockSize":{"scale":50,"length":88,"thickness":80},
             "classicDockSize":{"scale":85,"length":0,"thickness":125},
             "dockEdge":"right", "dockReflection":false
         });
@@ -1359,12 +1392,17 @@ mod tests {
         fs::write(&path, br#"{"taskbarEnabled":true,"taskbarAutoHide":true,"taskbarFullyHidden":true,"ownedTaskbarOriginalAutoHide":false}"#).unwrap();
         let full = load_in(&root);
         assert!(full.taskbar_fully_hidden && !full.taskbar_auto_hide);
+        assert!(!full.taskbar_release_space);
         assert_eq!(full.owned_taskbar_original_auto_hide, Some(false));
+        let expanded = update_in(&root, |state| state.taskbar_release_space = true).unwrap();
+        assert!(expanded.taskbar_release_space && !expanded.taskbar_auto_hide);
+        assert_eq!(load_in(&root), expanded);
+        assert!(!ShellState { taskbar_enabled: false, ..expanded }.sanitized().taskbar_release_space);
         let auto = update_in(&root, |state| {
             state.taskbar_auto_hide = true;
             state.taskbar_fully_hidden = false;
         }).unwrap();
-        assert!(auto.taskbar_auto_hide && !auto.taskbar_fully_hidden);
+        assert!(auto.taskbar_auto_hide && !auto.taskbar_fully_hidden && !auto.taskbar_release_space);
         let off = update_in(&root, |state| state.taskbar_enabled = false).unwrap();
         assert!(!off.taskbar_fully_hidden && !off.taskbar_auto_hide);
         assert_eq!(load_in(&root), off);
@@ -1453,6 +1491,18 @@ mod tests {
     }
 
     #[test]
+    fn release_channel_defaults_to_stable_and_preserves_saved_choices() {
+        assert!(!ShellState::default().update_include_prerelease);
+        for enabled in [true, false] {
+            let config = serde_json::json!({ "updateIncludePrerelease": enabled });
+            let state: ShellState = serde_json::from_value(config).unwrap();
+            assert_eq!(state.update_include_prerelease, enabled);
+            let saved = serde_json::to_value(state.sanitized()).unwrap();
+            assert_eq!(saved["updateIncludePrerelease"], enabled);
+        }
+    }
+
+    #[test]
     fn legacy_shell_state_gets_update_channel_defaults() {
         let root = temp_root("legacy-update-channel");
         let path = path_in(&root);
@@ -1466,7 +1516,7 @@ mod tests {
         assert_eq!(state.update_mirror_limit, DEFAULT_UPDATE_MIRROR_LIMIT);
         assert_eq!(state.update_mirrors, default_update_mirrors());
         assert!(state.update_remember_last_channel);
-        assert!(state.update_include_prerelease);
+        assert!(!state.update_include_prerelease);
 
         let _ = fs::remove_dir_all(&root);
     }

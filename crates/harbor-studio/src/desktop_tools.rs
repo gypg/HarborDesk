@@ -16,6 +16,8 @@ pub mod icon_policy;
 pub mod session;
 #[cfg(windows)]
 mod taskbar_visibility;
+#[cfg(all(test, windows))]
+mod taskbar_qa;
 #[cfg(windows)]
 pub use taskbar_visibility::taskbar_needs_repair;
 #[cfg(windows)]
@@ -37,12 +39,7 @@ fn restore_lock<Value>(lock: &std::sync::Mutex<Value>) -> Result<std::sync::Mute
 
 pub fn apply_saved_taskbar_policy(saved: &shell_state::ShellState) {
     if saved.taskbar_enabled && !harbor_app_preferences::trial::active() {
-        if let Err(error) = apply_taskbar_policy(
-            true,
-            &saved.taskbar_effect,
-            saved.taskbar_auto_hide,
-            saved.taskbar_fully_hidden,
-        ) {
+        if let Err(error) = apply_taskbar_mode(true, &saved.taskbar_effect, TaskbarMode::saved(saved)) {
             harbor_app_preferences::runtime_log::error("taskbar", error);
         }
     }
@@ -122,6 +119,74 @@ fn should_restore_icons_on_shutdown(saved: &shell_state::ShellState) -> bool {
     saved.owned_desktop_icons_original_hidden == Some(false)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TaskbarMode {
+    System,
+    AutoHide,
+    Hidden,
+    HiddenExpanded,
+}
+
+impl TaskbarMode {
+    pub(crate) fn new(auto_hide: bool, fully_hidden: bool, release_space: bool) -> Self {
+        match (fully_hidden, release_space, auto_hide) {
+            (true, true, _) => Self::HiddenExpanded,
+            (true, false, _) => Self::Hidden,
+            (false, _, true) => Self::AutoHide,
+            _ => Self::System,
+        }
+    }
+
+    fn saved(state: &shell_state::ShellState) -> Self {
+        Self::new(state.taskbar_auto_hide, state.taskbar_fully_hidden, state.taskbar_release_space)
+    }
+
+    fn fully_hidden(self) -> bool {
+        matches!(self, Self::Hidden | Self::HiddenExpanded)
+    }
+
+    fn system_auto_hide(self, original: bool) -> bool {
+        original || matches!(self, Self::AutoHide | Self::HiddenExpanded)
+    }
+}
+
+pub fn apply_taskbar_policy(
+    enabled: bool,
+    effect: &str,
+    auto_hide: bool,
+    fully_hidden: bool,
+) -> Result<TaskbarStatus, String> {
+    apply_taskbar_mode(enabled, effect, TaskbarMode::new(auto_hide, fully_hidden, false))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct WorkInsets {
+    pub left: u32,
+    pub top: u32,
+    pub right: u32,
+    pub bottom: u32,
+}
+
+#[cfg(windows)]
+impl WorkInsets {
+    pub(crate) fn from_info(info: &windows_sys::Win32::Graphics::Gdi::MONITORINFO) -> Option<Self> {
+        let screen = info.rcMonitor;
+        let work = info.rcWork;
+        if work.left >= work.right || work.top >= work.bottom
+            || work.left < screen.left || work.top < screen.top
+            || work.right > screen.right || work.bottom > screen.bottom
+        {
+            return None;
+        }
+        Some(Self {
+            left: work.left.abs_diff(screen.left),
+            top: work.top.abs_diff(screen.top),
+            right: screen.right.abs_diff(work.right),
+            bottom: screen.bottom.abs_diff(work.bottom),
+        })
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskbarStatus {
@@ -129,11 +194,19 @@ pub struct TaskbarStatus {
     pub effect: String,
     pub auto_hide: bool,
     pub fully_hidden: bool,
+    pub release_space: bool,
     pub system_auto_hide: Option<bool>,
     pub original_auto_hide: Option<bool>,
     pub system_visible: bool,
     pub taskbar_count: usize,
+    pub primary_work_insets: Option<WorkInsets>,
     pub windows_build: u32,
+}
+
+impl TaskbarStatus {
+    pub(crate) fn mode(&self) -> TaskbarMode {
+        TaskbarMode::new(self.auto_hide, self.fully_hidden, self.release_space)
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -263,6 +336,10 @@ mod win_impl {
     }
 
     pub(super) fn find_taskbar_windows() -> Vec<HWND> {
+        #[cfg(test)]
+        if let Some(windows) = taskbar_qa::windows() {
+            return windows;
+        }
         struct Collector {
             handles: Vec<HWND>,
             shell_pid: u32,
@@ -352,9 +429,21 @@ mod win_impl {
     }
 
     unsafe fn primary_taskbar() -> Option<HWND> {
+        #[cfg(test)]
+        if let Some(windows) = taskbar_qa::windows() {
+            return windows.first().copied();
+        }
         let primary = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
         let shell_pid = window_pid(GetShellWindow());
         (shell_pid != 0 && window_pid(primary) == shell_pid).then_some(primary)
+    }
+
+    unsafe fn app_bar(message: u32, data: &mut APPBARDATA) -> usize {
+        #[cfg(test)]
+        if let Some(result) = taskbar_qa::message(message, data) {
+            return result;
+        }
+        SHAppBarMessage(message, data)
     }
 
     fn read_system_taskbar_auto_hide() -> Option<bool> {
@@ -363,7 +452,7 @@ mod win_impl {
             let mut abd: APPBARDATA = zeroed();
             abd.cbSize = size_of::<APPBARDATA>() as u32;
             abd.hWnd = primary;
-            let state = SHAppBarMessage(ABM_GETSTATE, &mut abd);
+            let state = app_bar(ABM_GETSTATE, &mut abd);
             (IsWindow(primary) != 0).then_some(state & (ABS_AUTOHIDE as usize) != 0)
         }
     }
@@ -375,7 +464,7 @@ mod win_impl {
             let mut abd: APPBARDATA = zeroed();
             abd.cbSize = size_of::<APPBARDATA>() as u32;
             abd.hWnd = primary;
-            let current = SHAppBarMessage(ABM_GETSTATE, &mut abd);
+            let current = app_bar(ABM_GETSTATE, &mut abd);
             let next = if enable {
                 current | (ABS_AUTOHIDE as usize)
             } else {
@@ -383,9 +472,25 @@ mod win_impl {
             };
             if next != current {
                 abd.lParam = next as isize;
-                SHAppBarMessage(ABM_SETSTATE, &mut abd);
+                app_bar(ABM_SETSTATE, &mut abd);
             }
             Ok(())
+        }
+    }
+
+    fn primary_work_insets() -> Option<WorkInsets> {
+        use windows_sys::Win32::Foundation::POINT;
+        use windows_sys::Win32::Graphics::Gdi::{
+            GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
+        };
+        unsafe {
+            let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+            let mut info: MONITORINFO = zeroed();
+            info.cbSize = size_of::<MONITORINFO>() as u32;
+            if monitor == 0 || GetMonitorInfoW(monitor, &mut info) == 0 {
+                return None;
+            }
+            WorkInsets::from_info(&info)
         }
     }
 
@@ -398,10 +503,12 @@ mod win_impl {
             effect: saved.taskbar_effect,
             auto_hide: saved.taskbar_auto_hide,
             fully_hidden: saved.taskbar_fully_hidden,
+            release_space: saved.taskbar_release_space,
             system_auto_hide: read_system_taskbar_auto_hide(),
             original_auto_hide: saved.owned_taskbar_original_auto_hide,
             system_visible,
             taskbar_count: handles.len(),
+            primary_work_insets: primary_work_insets(),
             windows_build: windows_build_number(),
         }
     }
@@ -420,11 +527,10 @@ mod win_impl {
         }).collect()
     }
 
-    pub fn apply_taskbar_policy(
+    pub(crate) fn apply_taskbar_mode(
         enabled: bool,
         effect: &str,
-        auto_hide: bool,
-        fully_hidden: bool,
+        mode: TaskbarMode,
     ) -> Result<TaskbarStatus, String> {
         harbor_app_preferences::trial::require_daily()?;
         let mut live = restore_lock(&TASKBAR_LOCK)?;
@@ -451,53 +557,59 @@ mod win_impl {
         if enabled {
             *live = Some(original);
         }
-        let apply = |enabled: bool, effect: &str, auto_hide: bool, fully_hidden: bool| {
+        let verify_change = mode == TaskbarMode::HiddenExpanded || saved.taskbar_release_space;
+        let apply = |enabled: bool, effect: &str, mode: TaskbarMode| {
             if !enabled {
                 return release_taskbar_visuals(Some(original));
             }
-            if fully_hidden {
+            if mode.fully_hidden() {
                 for &hwnd in &handles {
                     taskbar_visibility::remember(hwnd)?;
                 }
             }
-            let target = system_auto_hide_target(original, auto_hide, fully_hidden);
+            let target = mode.system_auto_hide(original);
             set_system_taskbar_auto_hide(target)?;
-            if fully_hidden {
+            if mode.fully_hidden() {
                 for &hwnd in &handles {
                     taskbar_visibility::hide(hwnd)?;
                 }
-                Ok(())
             } else {
                 taskbar_visibility::restore_all(&handles)?;
-                apply_taskbar_accent_handles(&handles, effect)
+                apply_taskbar_accent_handles(&handles, effect)?;
             }
+            if verify_change {
+                verify_auto_hide(target, read_system_taskbar_auto_hide)?;
+            }
+            Ok(())
         };
-        let result = apply(enabled, clean_effect, auto_hide, fully_hidden).and_then(|()| {
+        let result = apply(enabled, clean_effect, mode).and_then(|()| {
             shell_state::update_in_env(|state| {
                 state.taskbar_enabled = enabled;
                 state.taskbar_effect = clean_effect.to_string();
-                state.taskbar_auto_hide = auto_hide;
-                state.taskbar_fully_hidden = fully_hidden;
+                state.taskbar_auto_hide = mode == TaskbarMode::AutoHide;
+                state.taskbar_fully_hidden = mode.fully_hidden();
+                state.taskbar_release_space = mode == TaskbarMode::HiddenExpanded;
                 state.owned_taskbar_original_auto_hide = enabled.then_some(original);
             })
         });
         if let Err(error) = result {
-            if previous.is_some() {
-                apply(saved.taskbar_enabled, &saved.taskbar_effect, saved.taskbar_auto_hide, saved.taskbar_fully_hidden)?;
+            let rollback = if previous.is_some() {
+                apply(saved.taskbar_enabled, &saved.taskbar_effect, TaskbarMode::saved(&saved))
             } else {
-                release_taskbar_visuals(Some(original))?;
-                shell_state::update_in_env(|state| state.owned_taskbar_original_auto_hide = None)?;
-                *live = None;
+                release_taskbar_visuals(Some(original)).and_then(|()| {
+                    shell_state::update_in_env(|state| state.owned_taskbar_original_auto_hide = None)?;
+                    *live = None;
+                    Ok(())
+                })
+            };
+            if let Err(restore_error) = rollback {
+                return Err(format!("{error}；恢复原任务栏时出错：{restore_error}"));
             }
             return Err(error);
         }
         *live = enabled.then_some(original);
         crate::bridge::reanchor_dock();
         Ok(read_taskbar_status())
-    }
-
-    pub(super) fn system_auto_hide_target(original: bool, auto_hide: bool, fully_hidden: bool) -> bool {
-        original || (auto_hide && !fully_hidden)
     }
 
     pub(super) fn verify_auto_hide(original: bool, mut read: impl FnMut() -> Option<bool>) -> Result<(), String> {
@@ -515,7 +627,7 @@ mod win_impl {
                 matches = 0;
             }
         }
-        Err("Windows 尚未恢复任务栏自动隐藏设置".into())
+        Err("Windows 尚未确认任务栏自动隐藏设置".into())
     }
 
     pub(super) fn release_taskbar_visuals(restore_auto_hide: Option<bool>) -> Result<(), String> {
@@ -547,8 +659,22 @@ mod win_impl {
             return;
         }
         if saved.taskbar_fully_hidden {
-            let mut repaired = false;
-            for hwnd in find_taskbar_windows() {
+            let handles = find_taskbar_windows();
+            let new_primary = saved.taskbar_release_space
+                && handles.iter().any(|&window| !taskbar_visibility::is_owned(window))
+                && unsafe { primary_taskbar() }.is_some_and(|primary| {
+                    handles.contains(&primary) && !taskbar_visibility::is_owned(primary)
+                });
+            if new_primary {
+                let result = handles.iter().try_for_each(|&window| taskbar_visibility::remember(window))
+                    .and_then(|()| set_system_taskbar_auto_hide(true))
+                    .and_then(|()| verify_auto_hide(true, read_system_taskbar_auto_hide));
+                if let Err(error) = result {
+                    harbor_app_preferences::runtime_log::warn("taskbar", format!("重建后未能确认系统自动隐藏：{error}"));
+                }
+            }
+            let mut repaired = new_primary;
+            for hwnd in handles {
                 let changed = !taskbar_visibility::is_owned(hwnd) || taskbar_visibility::taskbar_needs_repair(hwnd);
                 if taskbar_visibility::hide(hwnd).is_ok() && changed {
                     repaired = true;
@@ -581,6 +707,7 @@ mod win_impl {
             state.taskbar_effect = "default".into();
             state.taskbar_auto_hide = false;
             state.taskbar_fully_hidden = false;
+            state.taskbar_release_space = false;
             state.owned_taskbar_original_auto_hide = target;
         })?;
         *live = target;
@@ -1133,21 +1260,22 @@ mod win_impl {
             effect: saved.taskbar_effect,
             auto_hide: saved.taskbar_auto_hide,
             fully_hidden: saved.taskbar_fully_hidden,
+            release_space: saved.taskbar_release_space,
             system_auto_hide: None,
             original_auto_hide: None,
             system_visible: false,
             taskbar_count: 0,
+            primary_work_insets: None,
             windows_build: 0,
         }
     }
 
-    pub fn apply_taskbar_policy(
+    pub(crate) fn apply_taskbar_mode(
         enabled: bool,
         effect: &str,
-        auto_hide: bool,
-        fully_hidden: bool,
+        mode: TaskbarMode,
     ) -> Result<TaskbarStatus, String> {
-        let _ = (enabled, effect, auto_hide, fully_hidden);
+        let _ = (enabled, effect, mode);
         Err("仅支持 Windows".into())
     }
 
@@ -1219,11 +1347,12 @@ mod win_impl {
 }
 
 pub use win_impl::{
-    apply_taskbar_policy, apply_wallpaper_file, current_system_wallpaper,
+    apply_wallpaper_file, current_system_wallpaper,
     keep_taskbar_effect_alive, load_wallpaper_thumbnail_data_url, open_shell_uri_or_path,
     pick_backup_file_dialog, pick_wallpaper_file_dialog, read_desktop_icons_status, read_taskbar_status,
     reset_taskbar, reveal_in_explorer, send_media_key, set_desktop_icons_hidden,
 };
+pub(crate) use win_impl::apply_taskbar_mode;
 use win_impl::release_taskbar_visuals;
 
 pub fn toggle_desktop_icons() -> Result<DesktopIconsStatus, String> {
@@ -1524,12 +1653,40 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn full_hiding_never_enables_windows_auto_hide() {
+    fn work_insets_follow_monitor_coordinates_and_reject_invalid_areas() {
+        use windows_sys::Win32::Foundation::RECT;
+        use windows_sys::Win32::Graphics::Gdi::MONITORINFO;
+        let mut info: MONITORINFO = unsafe { std::mem::zeroed() };
+        info.rcMonitor = RECT { left: -1920, top: -200, right: 0, bottom: 880 };
+        info.rcWork = RECT { left: -1908, top: -165, right: -8, bottom: 832 };
+        assert_eq!(WorkInsets::from_info(&info), Some(WorkInsets { left: 12, top: 35, right: 8, bottom: 48 }));
+        info.rcWork = info.rcMonitor;
+        assert_eq!(WorkInsets::from_info(&info), Some(WorkInsets { left: 0, top: 0, right: 0, bottom: 0 }));
+        info.rcWork.right = 1;
+        assert!(WorkInsets::from_info(&info).is_none());
+        info.rcWork = info.rcMonitor;
+        info.rcWork.bottom = info.rcWork.top;
+        assert!(WorkInsets::from_info(&info).is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn full_hiding_preserves_windows_auto_hide_unless_space_is_explicitly_requested() {
         for original in [true, false] {
-            assert_eq!(win_impl::system_auto_hide_target(original, false, true), original);
-            assert_eq!(win_impl::system_auto_hide_target(original, true, true), original);
-            assert_eq!(win_impl::system_auto_hide_target(original, false, false), original);
-            assert!(win_impl::system_auto_hide_target(original, true, false));
+            for auto_hide in [true, false] {
+                let hidden = TaskbarMode::new(auto_hide, true, false);
+                assert!(hidden.fully_hidden());
+                assert_eq!(hidden.system_auto_hide(original), original);
+            }
+            for release in [true, false] {
+                assert_eq!(TaskbarMode::new(false, false, release).system_auto_hide(original), original);
+                assert!(TaskbarMode::new(true, false, release).system_auto_hide(original));
+            }
+            let expanded = TaskbarMode::new(false, true, true);
+            assert!(expanded.fully_hidden() && expanded.system_auto_hide(original));
+            let mut samples = [!original, original, original, original, original, original].into_iter();
+            win_impl::verify_auto_hide(original, || samples.next()).unwrap();
+            assert_eq!(samples.len(), 0);
         }
     }
 

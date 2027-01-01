@@ -59,7 +59,10 @@ pub struct Scene {
     pub drag_marker: Option<f32>,
     pub macos_style: bool,
     pub(crate) smooth: Option<smooth::Status>,
+    pub(crate) capsule: smooth::Capsule,
     pub(crate) smooth_hover: Option<smooth::Zone>,
+    pub(crate) smooth_pins: std::sync::Arc<[smooth::Pin]>,
+    pub(crate) pin_revision: u64,
     trash_id: Option<usize>,
     tray_id: Option<usize>,
     pub trash_count: u64,
@@ -74,10 +77,10 @@ impl Scene {
         self.density * self.full_icon_size()
     }
     fn gap_size(&self) -> f32 {
-        self.density * if self.smooth.is_some() { 12. } else if self.macos_style { 7. } else { GAP }
+        self.density * if self.compact_strip() { 12. } else if self.macos_style { 7. } else { GAP }
     }
     fn pad_size(&self) -> f32 {
-        if self.smooth.is_some() { 15. } else if self.macos_style { 12. } else { PADDING }
+        if self.compact_strip() { 15. } else if self.macos_style { 12. } else { PADDING }
     }
     pub(crate) fn bar_top(&self) -> f32 {
         HEADROOM + BAR_HEIGHT - self.bar_height()
@@ -148,6 +151,7 @@ impl Scene {
         self.width = self.rest_width();
         self.left = self.rest_left();
         self.anchor = Spring::at(self.left);
+        self.check_capsule_space();
     }
     fn refresh_folder_art(&mut self) {
         for (slot, key) in self.keys.iter().enumerate() {
@@ -209,7 +213,10 @@ impl Scene {
         }
         self.macos_style = style == DockStyle::Classic;
         self.smooth = (style == DockStyle::Smooth).then(smooth::Status::default);
+        self.capsule = Default::default();
         self.smooth_hover = None;
+        self.smooth_pins = Default::default();
+        self.pin_revision = self.pin_revision.wrapping_add(1);
         self.sync_smooth_order();
         self.scales.fill(Spring::at(1.));
         self.refresh_folder_art();
@@ -314,7 +321,10 @@ impl Scene {
             drag_marker: None,
             macos_style: false,
             smooth: None,
+            capsule: Default::default(),
             smooth_hover: None,
+            smooth_pins: Default::default(),
+            pin_revision: 0,
             trash_id: None,
             tray_id: None,
             trash_count: 0,
@@ -534,7 +544,10 @@ impl Scene {
         let mut base = Self::from_cached_layout(layout, &cache);
         base.macos_style = was_macos;
         base.smooth = self.smooth.take();
+        base.capsule = std::mem::take(&mut self.capsule);
         base.smooth_hover = self.smooth_hover;
+        base.smooth_pins = std::mem::take(&mut self.smooth_pins);
+        base.pin_revision = self.pin_revision;
         base.strip = self.strip;
         base.edit = self.edit;
 
@@ -844,8 +857,8 @@ impl Scene {
         let gap = self.gap_size();
         let icon_base = self.icon_base();
         let max_scale = self.max_scale();
-        let macos = self.macos_style;
-        let mut moving = false;
+        let reach = if self.macos_style { 2.6 } else if self.smooth.is_some() { 1.6 } else { dock::REACH };
+        let mut moving = self.capsule.step(clamped_dt, reduced);
         for (p, &i) in self.order.iter().enumerate() {
             let k = self.kinds[p];
             let slot = self.rest[p];
@@ -853,8 +866,8 @@ impl Scene {
                 (_, Tile::Icon) if self.drag_source_id == Some(i) => 0.84,
                 (Some(x), Tile::Icon) => {
                     let dist = (x - slot.x - slot.width / 2.).abs();
-                    if macos || self.smooth.is_some() {
-                        let t = dist / (icon_base + gap) / if macos { 2.6 } else { 1.6 };
+                    if self.macos_style || self.compact_strip() {
+                        let t = dist / (icon_base + gap) / reach;
                         if t >= 1.0 {
                             1.0
                         } else {
@@ -934,7 +947,7 @@ impl Scene {
             left: plate.x,
             width: plate.width,
             dpi,
-            radius: if self.macos_style { 17.5 } else { 34. },
+            radius: if self.macos_style { 17.5 } else { 34.0_f32.min(plate.height * 0.5) },
             icon_scale: 100,
             transparent: false,
             covered: false,

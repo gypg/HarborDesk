@@ -54,16 +54,37 @@ impl Transfer {
         (self.total != 0).then(|| (self.bytes as f64 / self.total as f64).min(1.0) as f32)
     }
 
+    pub fn percent(self) -> Option<u8> {
+        (self.total != 0).then(|| {
+            (u128::from(self.bytes.min(self.total)) * 100 / u128::from(self.total)) as u8
+        })
+    }
+
+    pub fn amount(self) -> String {
+        if let Some(percent) = self.percent() {
+            return format!("{percent}%");
+        }
+        if self.bytes < 1024 {
+            return format!("{} B", self.bytes);
+        }
+        let mut value = self.bytes as f64;
+        let mut unit = "B";
+        for next in ["KB", "MB", "GB", "TB", "PB", "EB"] {
+            if value < 1024. {
+                break;
+            }
+            value /= 1024.;
+            unit = next;
+        }
+        format!("{value:.1} {unit}")
+    }
+
     pub fn label(self, language: Language) -> String {
         let kind = match self.source {
             Source::Update => tr(language, "更新", "更新", "Update"),
             Source::Wallpaper => tr(language, "壁纸", "桌布", "Wallpaper"),
         };
-        let amount = match self.progress() {
-            Some(ratio) => format!("{}%", (ratio * 100.0).floor() as u32),
-            None => format!("{:.1} MB", self.bytes as f64 / 1_048_576.0),
-        };
-        format!("↓ {kind} {amount}")
+        format!("↓ {kind} {}", self.amount())
     }
 }
 
@@ -537,6 +558,14 @@ mod tests {
             None
         );
         assert_eq!(frame.downloads[1].bytes, 1234);
+        assert_eq!(frame.downloads[1].amount(), "1.2 KB");
+        assert_eq!(frame.downloads[1].percent(), None);
+        let mut large = frame.downloads[0];
+        large.bytes = u64::MAX - 1;
+        large.total = u64::MAX;
+        assert_eq!(large.percent(), Some(99));
+        large.total = 1;
+        assert_eq!(large.percent(), Some(100));
         island.command(Command::Select(Some(second)));
         drop(update);
         wallpaper.report(2000, 2000);

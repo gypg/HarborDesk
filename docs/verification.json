@@ -1,52 +1,47 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.1.0",
-  "binary_sha256": "b0f35fd23502d0dddb061802b2ccf3a2ceee16db569796b6f94505c4706b3173",
+  "version": "HarborDesk Dock 1.1.1-preview.1",
+  "binary_sha256": "a2993a921485f75f838b20ccb4a7a5469f1aa5146d6eadf37a6b71cb5efbce95",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "command": "F:\\Tools\\Invoke-DevBuild.ps1 -Mode HarborPublic -PeakCGiB 5 -PeakFGiB 30 -Offline",
+    "command": "F:\\Tools\\Invoke-DevBuild.ps1 -Mode HarborPublic -PeakCGiB 3 -PeakFGiB 24 -Offline",
     "cargo_arguments": ["build", "--release", "--locked", "--target", "x86_64-pc-windows-msvc", "-p", "harbor-dock-preview", "--offline"],
     "static_crt": true,
     "reproducible_path_remapping": true,
     "warnings": 0
   },
   "workspace_tests": {
-    "harbor_studio": { "passed": 216, "failed": 0, "ignored": 14 },
-    "harbor_dock_preview": { "passed": 166, "failed": 0, "ignored": 6, "test_threads": 1 },
-    "harbor_studio_rollback_and_build_info_after_bump": { "passed": 4, "failed": 0 },
-    "tools_package_and_native_suite": { "passed": 9, "failed": 0 }
-  },
-  "performance_and_network": {
-    "studio_500_wallpapers_get_state_fusion_ms": { "before_p50": 182.7, "before_p95": 190.9, "after_p50": 43.5, "after_p95": 48.1, "after_max": 49.7 },
-    "studio_500_wallpapers_get_state_macos_ms": { "before_p50": 179.9, "before_p95": 186.9, "after_p50": 43.6, "after_p95": 57.3, "after_max": 81.0 },
-    "get_organizer_status_ms": { "fusion_p50": 2.6, "fusion_p95": 3.5, "macos_p50": 2.7, "macos_p95": 4.9, "bytes": 907 },
-    "download_progress_60_tasks_1_active_bytes": { "full": 35679, "delta": 140, "dom_resync_coalesced": true },
-    "silent_source_abort_seconds": { "v106": 94.903, "v107": 36.470, "v110": 16.04, "wall_ms": 17043 },
-    "strict_etag_and_no_last_modified_fallback_tested": true,
-    "edge_auto_hide_exit_guard_tested": true
+    "scope": "targeted",
+    "harbor_studio": { "passed": 97, "failed": 0, "ignored": 8 },
+    "harbor_dock_preview": { "passed": 42, "failed": 0 },
+    "activity_island": { "passed": 59, "failed": 0 },
+    "app_preferences": { "passed": 23, "failed": 0 },
+    "update_catalog": { "passed": 28, "failed": 0 },
+    "update_installer": { "passed": 11, "failed": 0 },
+    "private_desktop_smooth_drag_and_taskbar": { "passed": 3, "failed": 0 },
+    "tools_package_and_native_suite": { "passed": 12, "failed": 0 }
   },
   "validation": {
     "git_diff_check": true,
     "release_build": true,
-    "studio_self_check": true,
     "isolated_desktop": {
-      "system": "Windows 10 19045, private Win32 desktop, WebView2 159.0.4402.78",
-      "smooth_4_edge_scenario_passed": true,
-      "smooth_activity_controls_tray_commands_verified": true,
-      "smooth_visual_no_duplicate_or_ghost_glyphs_verified": true,
-      "pending_field_check": "Windows 11 26200 shutdown, sign-in, 48px taskbar anchoring, Smooth visual review and tray behavior"
+      "system": "Windows 10 19045, private Win32 desktop, WebView2",
+      "studio_launches": 3,
+      "stable_only_by_default": true,
+      "channel_selection_persisted_in_both_directions": true,
+      "rollback_choices": 10,
+      "rollback_default": "1.1.0",
+      "rollback_review_opened": true,
+      "pending_field_check": "Windows 11 26200 taskbar work area, NetEase music controls and live tray icons"
     },
     "isolated_update": {
-      "offline_delta_pair": ["1.0.9", "1.1.0"],
-      "delta_bytes": 2498873,
-      "delta_sha256": "c3aa29ac96f6b5731662e9ee30ffc4569c7cfd608341903f777be09daf231684",
-      "restored_byte_exact": true,
-      "rollback_includes_109": true
-    },
-    "support_scope_windows_10_x64": true,
-    "isolated_trial_identity": true
+      "offline_delta_pair": ["1.1.0", "1.1.1-preview.1"],
+      "delta_bytes": 2758032,
+      "delta_sha256": "bf9be167f5f48fe7e19eea91916517a4d3dd48e4e1902856ae2b623fd3af8ba3",
+      "restored_byte_exact": true
+    }
   }
 }

@@ -223,6 +223,7 @@ pub(super) unsafe fn begin(dock: HWND, command: usize) {
     }
     with(|ui| {
         ui.sizing = Editor::default();
+        ui.scene.capsule = Default::default();
         ui.scene.edit = Some(mode);
     });
     settle(dock);

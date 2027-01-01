@@ -3,11 +3,14 @@
 //! apps even when the native Windows taskbar is completely hidden.
 
 use serde::Serialize;
+use harbor_tray_favorites::Key;
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
     thread::{Builder, JoinHandle},
 };
+
+pub mod favorites;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,6 +21,7 @@ pub struct TrayAppItem {
     pub icon: Option<String>,
     pub source: String,
     pub can_menu: bool,
+    pub favorite_key: Option<Key>,
 }
 
 #[derive(Clone)]
@@ -699,19 +703,31 @@ pub(crate) fn recall_program(path: &Path, pids: &[u32], last_pid: Option<u32>, a
     Ok(true)
 }
 
+struct Snapshot {
+    entries: Result<Vec<LiveTrayEntry>, String>,
+    favorites: Option<(usize, Result<Vec<Key>, String>)>,
+}
+
 #[derive(Default)]
 pub(crate) struct TrayCatalog {
     entries: Vec<(usize, LiveTrayEntry)>,
     next_id: usize,
-    reading: Option<JoinHandle<Result<Vec<LiveTrayEntry>, String>>>,
+    reading: Option<JoinHandle<Snapshot>>,
     confirming_loss: bool,
     invoking: Option<JoinHandle<Result<(), String>>>,
+    pub(crate) smooth: bool,
+    pub(crate) start_favorites: bool,
+    pub(crate) pins: favorites::Editor,
+    pub(crate) unavailable: Option<String>,
 }
 
 impl TrayCatalog {
+    pub(crate) fn new(smooth: bool) -> Self {
+        Self { smooth, ..Self::default() }
+    }
+
     fn update(&mut self, entries: Vec<LiveTrayEntry>) -> Vec<TrayAppItem> {
         let mut previous = std::mem::take(&mut self.entries);
-        let mut items = Vec::with_capacity(entries.len());
         for entry in entries {
             let id = if let Some(index) = previous.iter().position(|(_, known)| known.same_icon(&entry)) {
                 previous.swap_remove(index).0
@@ -719,17 +735,18 @@ impl TrayCatalog {
                 self.next_id += 1;
                 self.next_id
             };
-            items.push(TrayAppItem {
-                id,
+            self.entries.push((id, entry));
+        }
+        self.entries.iter().zip(favorites::keys(&self.entries))
+            .map(|((id, entry), favorite_key)| TrayAppItem {
+                id: *id,
                 name: entry.name.clone(),
                 exe_name: entry.exe_name.clone(),
                 icon: entry.icon.clone(),
                 source: entry.source.clone(),
                 can_menu: true,
-            });
-            self.entries.push((id, entry));
-        }
-        items
+                favorite_key: if self.smooth { favorite_key } else { None },
+            }).collect()
     }
 
     pub(crate) fn refresh(&mut self) -> Result<Option<Vec<TrayAppItem>>, String> {
@@ -737,7 +754,21 @@ impl TrayCatalog {
             if !task.is_finished() { return Ok(None); }
             let task = self.reading.take().unwrap();
             let confirming = std::mem::take(&mut self.confirming_loss);
-            let entries = task.join().map_err(|_| "托盘读取线程已退出。".to_string())??;
+            let snapshot = task.join().map_err(|_| "托盘读取线程已退出。".to_string())?;
+            if let Some((revision, saved)) = snapshot.favorites {
+                if revision == favorites::revision() {
+                    self.pins.replace(saved);
+                }
+            }
+            self.unavailable = None;
+            let entries = match snapshot.entries {
+                Ok(entries) => entries,
+                Err(error) if self.smooth => {
+                    self.unavailable = Some(error);
+                    return Ok(Some(self.update(Vec::new())));
+                }
+                Err(error) => return Err(error),
+            };
             if !confirming && self.entries.iter().any(|(_, known)| {
                 !entries.iter().any(|entry| known.same_icon(entry))
             }) {
@@ -748,8 +779,12 @@ impl TrayCatalog {
         }
         #[cfg(windows)]
         {
+            let smooth = self.smooth;
             self.reading = Some(Builder::new().name("harbor-tray-read".into())
-                .spawn(win_tray::enumerate_all).map_err(|error| {
+                .spawn(move || Snapshot {
+                    favorites: smooth.then(|| (favorites::revision(), favorites::read_keys())),
+                    entries: if smooth { favorites::published_entries() } else { win_tray::enumerate_all() },
+                }).map_err(|error| {
                     self.confirming_loss = false;
                     error.to_string()
                 })?);
@@ -888,7 +923,7 @@ mod tests {
     fn finish_read(catalog: &mut TrayCatalog, result: Result<Vec<LiveTrayEntry>, String>)
         -> Result<Option<Vec<TrayAppItem>>, String>
     {
-        catalog.reading = Some(std::thread::spawn(move || result));
+        catalog.reading = Some(std::thread::spawn(move || Snapshot { entries: result, favorites: None }));
         while !catalog.reading.as_ref().unwrap().is_finished() {
             std::thread::yield_now();
         }

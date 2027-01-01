@@ -486,6 +486,7 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
         hide();
         return;
     }
+    let tray_hint = with(|ui| super::smooth::pins::hint(ui)).flatten();
     let Some(info) = with(|u| {
         if let Some(hint) = &drop_hint {
             return Some((hint.item, hint.title.clone(), true));
@@ -495,6 +496,9 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
         }
         if u.pressed.is_some() {
             return None;
+        }
+        if let Some((_, text)) = &tray_hint {
+            return Some((None, text.clone(), false));
         }
         let id = u.scene.hot?;
         if u.scene.is_separator(id) {
@@ -526,6 +530,8 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
         super::input::item_screen_rect(dock_hwnd, id)
     } else if let Some(hint) = &drop_hint {
         Some(hint.anchor)
+    } else if let Some((area, _)) = tray_hint {
+        super::input::screen_rect(dock_hwnd, area)
     } else {
         let viewport = super::view(dock_hwnd);
         let mut origin: POINT = zeroed();

@@ -49,9 +49,20 @@ impl SyncedLyrics {
 
 pub(crate) fn parse_lrc(raw: &str) -> Vec<TimedLyricLine> {
     let mut parsed: Vec<TimedLyricLine> = Vec::new();
-    for line in raw.lines() {
+    let mut offset_ms = 0;
+    for line in raw.trim_start_matches('\u{feff}').lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
+            continue;
+        }
+        if let Some((_, value)) = trimmed.strip_prefix('[')
+            .and_then(|tag| tag.strip_suffix(']'))
+            .and_then(|tag| tag.split_once(':'))
+            .filter(|(key, _)| key.eq_ignore_ascii_case("offset"))
+        {
+            if let Some(value) = value.trim().parse::<i32>().ok().filter(|ms| ms.unsigned_abs() <= 86_400_000) {
+                offset_ms = value;
+            }
             continue;
         }
         let mut rest = trimmed;
@@ -71,24 +82,26 @@ pub(crate) fn parse_lrc(raw: &str) -> Vec<TimedLyricLine> {
         if timestamps.is_empty() {
             continue;
         }
-        let text = strip_inline_word_tags(rest).trim().to_string();
-        if text.is_empty() {
-            continue;
-        }
-        for ts in timestamps {
+        let text = strip_inline_word_tags(rest);
+        for time_secs in timestamps {
             parsed.push(TimedLyricLine {
-                time_secs: ts,
-                text: text.clone(),
+                time_secs,
+                text: text.trim().to_string(),
             });
         }
     }
-    parsed.sort_by(|a, b| a.time_secs.total_cmp(&b.time_secs));
+    if parsed.iter().all(|line| line.text.is_empty()) {
+        return Vec::new();
+    }
+    parsed.sort_by(|left, right| left.time_secs.total_cmp(&right.time_secs));
 
     let mut merged: Vec<TimedLyricLine> = Vec::with_capacity(parsed.len());
     for entry in parsed {
         if let Some(last) = merged.last_mut() {
             if (last.time_secs - entry.time_secs).abs() < 0.08 {
-                if !last.text.contains(&entry.text) {
+                if last.text.is_empty() {
+                    last.text = entry.text;
+                } else if !entry.text.is_empty() && !last.text.split(" · ").any(|part| part == entry.text) {
                     last.text.push_str(" · ");
                     last.text.push_str(&entry.text);
                 }
@@ -97,32 +110,37 @@ pub(crate) fn parse_lrc(raw: &str) -> Vec<TimedLyricLine> {
         }
         merged.push(entry);
     }
+    let offset_secs = f64::from(offset_ms) / 1000.0;
+    for line in &mut merged {
+        line.time_secs = (line.time_secs - offset_secs).max(0.0);
+    }
     merged
 }
 
 fn parse_lrc_timestamp(tag: &str) -> Option<f64> {
-    let (min_s, sec_s) = tag.trim().split_once(':')?;
-    if !min_s.chars().all(|c| c.is_ascii_digit()) || min_s.is_empty() {
+    let (minutes, seconds) = tag.trim().split_once(':')?;
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    let whole = match seconds.split_once('.') {
+        Some((whole, decimals)) if digits(decimals) => whole,
+        Some(_) => return None,
+        None => seconds,
+    };
+    if !digits(minutes) || !digits(whole) || whole.len() > 2 {
         return None;
     }
-    let mins: f64 = min_s.parse().ok()?;
-    let secs: f64 = sec_s.parse().ok()?;
-    if !mins.is_finite() || !secs.is_finite() || secs < 0.0 || secs >= 60.0 {
-        return None;
-    }
-    Some(mins * 60.0 + secs)
+    let minutes = minutes.parse::<u32>().ok()?;
+    let seconds = seconds.parse::<f64>().ok()?;
+    (seconds < 60.0).then_some(f64::from(minutes) * 60.0 + seconds)
 }
 
 fn strip_inline_word_tags(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
-    let mut in_angle = false;
-    for ch in input.chars() {
-        match ch {
-            '<' => in_angle = true,
-            '>' if in_angle => in_angle = false,
-            _ if !in_angle => out.push(ch),
-            _ => {}
-        }
+    for chunk in input.split_inclusive('>') {
+        let prefix = chunk.strip_suffix('>')
+            .and_then(|text| text.rsplit_once('<'))
+            .filter(|(_, tag)| parse_lrc_timestamp(tag).is_some())
+            .map(|(before, _)| before);
+        out.push_str(prefix.unwrap_or(chunk));
     }
     out
 }
@@ -144,7 +162,7 @@ fn cache_path_for(track_key: &str) -> Option<PathBuf> {
 }
 
 struct LyricsQuery {
-    target: u64,
+    recording: u64,
     track_key: String,
     title: String,
     artist: String,
@@ -160,11 +178,16 @@ struct LyricsResults {
 
 impl LyricsResults {
     fn accept(&mut self, query: &LyricsQuery, result: SyncedLyrics) -> bool {
-        if !self.pending.as_ref().is_some_and(|(target, key)| *target == query.target && *key == query.track_key) {
+        if !self.pending.as_ref().is_some_and(|(recording, key)| *recording == query.recording && *key == query.track_key) {
             return false;
         }
         self.pending = None;
-        if self.cache.len() >= 64 { self.cache.clear(); }
+        if self.cache.len() >= 64 && !self.cache.contains_key(&query.track_key) {
+            let oldest = self.cache.iter()
+                .min_by_key(|(_, (lyrics, checked))| (lyrics.instrumental || !lyrics.lines.is_empty(), *checked))
+                .map(|(key, _)| key.clone());
+            if let Some(key) = oldest { self.cache.remove(&key); }
+        }
         self.cache.insert(query.track_key.clone(), (result, Instant::now()));
         true
     }
@@ -185,6 +208,17 @@ pub(crate) struct LyricsSyncService {
 }
 
 impl LyricsSyncService {
+    #[cfg(test)]
+    pub(crate) fn buffered() -> (Self, impl Fn(SyncedLyrics) -> Option<bool>) {
+        let (tx, rx) = mpsc::channel();
+        let results = Arc::new(Mutex::new(LyricsResults::default()));
+        let service = Self { tx, results: results.clone() };
+        (service, move |lyrics| {
+            let query = rx.try_recv().ok()?;
+            Some(results.lock().unwrap().accept(&query, lyrics))
+        })
+    }
+
     pub(crate) fn start() -> Self {
         let (tx, rx) = mpsc::channel::<LyricsQuery>();
         let results = Arc::new(Mutex::new(LyricsResults::default()));
@@ -222,16 +256,16 @@ impl LyricsSyncService {
         if let Some(status) = state.status(&key, position, Instant::now()) {
             return Some(status);
         }
-        if !state.pending.as_ref().is_some_and(|(target, pending)| *target == track.target && *pending == key) {
+        if !state.pending.as_ref().is_some_and(|(recording, pending)| *recording == track.recording && *pending == key) {
             self.tx.send(LyricsQuery {
-                target: track.target,
+                recording: track.recording,
                 track_key: key.clone(),
                 title: track.title.clone(),
                 artist: track.artist.clone(),
                 album: track.album.clone(),
                 duration_secs: (timeline.duration_secs > 1.0).then_some(timeline.duration_secs),
             }).ok()?;
-            state.pending = Some((track.target, key));
+            state.pending = Some((track.recording, key));
         }
         Some(LyricStatus::Loading)
     }
@@ -249,11 +283,8 @@ fn resolve_lyrics(q: &LyricsQuery) -> (SyncedLyrics, Option<String>) {
     }
     #[cfg(windows)]
     {
-        if let Some((synced_lrc, instrumental)) = fetch_lrclib_windows(q) {
-            let lines = parse_lrc(&synced_lrc);
-            if instrumental || !lines.is_empty() {
-                return (SyncedLyrics { lines, instrumental }, Some(if instrumental { "[INSTRUMENTAL]".into() } else { synced_lrc }));
-            }
+        if let Some((lyrics, content)) = fetch_lrclib_windows(q) {
+            return (lyrics, Some(content));
         }
     }
     (SyncedLyrics::default(), None)
@@ -275,8 +306,12 @@ fn url_encode(s: &str) -> String {
 }
 
 #[cfg(windows)]
+fn folded(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+#[cfg(windows)]
 fn matches_recording(query: &LyricsQuery, row: &serde_json::Value) -> bool {
-    let folded = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
     let matches = |key: &str, expected: &str| row.get(key).and_then(serde_json::Value::as_str)
         .is_some_and(|text| !expected.is_empty() && folded(text) == folded(expected));
     matches("trackName", &query.title) && matches("artistName", &query.artist)
@@ -284,7 +319,14 @@ fn matches_recording(query: &LyricsQuery, row: &serde_json::Value) -> bool {
 }
 
 #[cfg(windows)]
-fn fetch_lrclib_windows(q: &LyricsQuery) -> Option<(String, bool)> {
+fn synced_recording(row: &serde_json::Value) -> Option<(SyncedLyrics, String)> {
+    let raw = row["syncedLyrics"].as_str()?;
+    let lines = parse_lrc(raw);
+    (!lines.is_empty()).then(|| (SyncedLyrics { lines, instrumental: false }, raw.to_owned()))
+}
+
+#[cfg(windows)]
+fn fetch_lrclib_windows(q: &LyricsQuery) -> Option<(SyncedLyrics, String)> {
     let mut exact = format!(
         "/api/get?track_name={}&artist_name={}",
         url_encode(&q.title),
@@ -299,15 +341,11 @@ fn fetch_lrclib_windows(q: &LyricsQuery) -> Option<(String, bool)> {
     }
     if let Some(body) = winhttp_get_https("lrclib.net", &exact) {
         if let Some(val) = serde_json::from_str::<serde_json::Value>(&body).ok().filter(|row| matches_recording(q, row)) {
-            if val.get("instrumental").and_then(|v| v.as_bool()) == Some(true) {
-                return Some((String::new(), true));
+            if val["instrumental"].as_bool() == Some(true) {
+                return Some((SyncedLyrics { lines: Vec::new(), instrumental: true }, "[INSTRUMENTAL]".into()));
             }
-            if let Some(lrc) = val
-                .get("syncedLyrics")
-                .and_then(|v| v.as_str())
-                .filter(|s| !s.trim().is_empty())
-            {
-                return Some((lrc.to_string(), false));
+            if let Some(recording) = synced_recording(&val) {
+                return Some(recording);
             }
         }
     }
@@ -318,17 +356,23 @@ fn fetch_lrclib_windows(q: &LyricsQuery) -> Option<(String, bool)> {
     );
     let body = winhttp_get_https("lrclib.net", &search)?;
     let arr: Vec<serde_json::Value> = serde_json::from_str(&body).ok()?;
-    for row in arr {
-        if !matches_recording(q, &row) { continue; }
-        if let Some(lrc) = row
-            .get("syncedLyrics")
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.trim().is_empty())
-        {
-            return Some((lrc.to_string(), false));
-        }
-    }
-    None
+    search_lyrics(q, &arr)
+}
+
+#[cfg(windows)]
+fn search_lyrics(query: &LyricsQuery, rows: &[serde_json::Value]) -> Option<(SyncedLyrics, String)> {
+    let album = folded(&query.album);
+    let mut matches: Vec<_> = rows.iter()
+        .filter(|row| matches_recording(query, row) && row["instrumental"].as_bool() != Some(true))
+        .map(|row| {
+            let other_album = !album.is_empty() && !row["albumName"].as_str().is_some_and(|name| folded(name) == album);
+            let difference = query.duration_secs.zip(row["duration"].as_f64())
+                .map_or(0.0, |(expected, actual)| (expected - actual).abs());
+            (other_album, difference, row)
+        })
+        .collect();
+    matches.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.total_cmp(&right.1)));
+    matches.into_iter().find_map(|(_, _, row)| synced_recording(row))
 }
 
 #[cfg(windows)]
@@ -429,6 +473,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn refreshing_one_expired_entry_does_not_drop_the_other_sixty_three() {
+        let mut results = LyricsResults::default();
+        let expired = Instant::now() - Duration::from_secs(61);
+        for index in 0..64 {
+            results.cache.insert(index.to_string(), (SyncedLyrics::default(), expired));
+        }
+        let mut query = LyricsQuery {
+            recording: 1, track_key: "0".into(), title: "海风".into(),
+            artist: "歌手".into(), album: String::new(), duration_secs: Some(180.0),
+        };
+        for key in ["0", "64"] {
+            query.track_key = key.into();
+            results.pending = Some((query.recording, query.track_key.clone()));
+            assert!(results.accept(&query, SyncedLyrics { instrumental: true, ..Default::default() }));
+            assert_eq!(results.cache.len(), 64);
+            assert_eq!(results.status("0", 0., Instant::now()), Some(LyricStatus::Instrumental));
+        }
+    }
+
+    #[test]
     fn transient_miss_retries_in_a_minute_without_repeating_instrumental_or_synced_tracks() {
         let now = Instant::now();
         let mut results = LyricsResults::default();
@@ -447,7 +511,7 @@ mod tests {
     #[test]
     fn rejects_search_results_for_another_artist_mix_or_duration() {
         let query = LyricsQuery {
-            target: 10, track_key: "track".into(), title: "歌曲".into(), artist: "歌手".into(),
+            recording: 10, track_key: "track".into(), title: "歌曲".into(), artist: "歌手".into(),
             album: String::new(), duration_secs: Some(202.0),
         };
         let row = |title: &str, artist: &str, seconds: u64| serde_json::json!({"trackName":title,"artistName":artist,"duration":seconds});
@@ -458,9 +522,31 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
+    fn lyric_search_checks_the_album_clock_and_timed_text_before_choosing() {
+        let mut query = LyricsQuery {
+            recording: 3, track_key: "track".into(), title: "海风".into(), artist: "示例".into(),
+            album: "  Morning  ".into(), duration_secs: Some(190.0),
+        };
+        let row = |album: &str, seconds: f64, text: &str| {
+            serde_json::json!({"trackName":"海风", "artistName":"示例", "duration":seconds, "albumName":album, "syncedLyrics":text})
+        };
+        let rows = [
+            row("Live", 190.0, "[00:02]现场"),
+            row("Morning", 195.0, "[00:03]慢版"),
+            row("morning", 190.0, "[00:00]\n[00:40]"),
+            row("morning", 190.2, "[00:01]原曲"),
+        ];
+        assert_eq!(search_lyrics(&query, &rows).unwrap().1, "[00:01]原曲");
+        query.album.clear();
+        assert_eq!(search_lyrics(&query, &rows[1..]).unwrap().1, "[00:01]原曲");
+        assert!(search_lyrics(&query, &rows[2..3]).is_none());
+    }
+
+    #[test]
     fn late_lyrics_for_another_session_album_or_closed_surface_are_discarded() {
         let query = LyricsQuery {
-            target: 12, track_key: "player-one/album-a".into(), title: "Song".into(),
+            recording: 12, track_key: "player-one/album-a".into(), title: "Song".into(),
             artist: "Artist".into(), album: "Album".into(), duration_secs: Some(200.0),
         };
         let mut state = LyricsResults::default();
@@ -473,6 +559,36 @@ mod tests {
         assert!(state.accept(&query, SyncedLyrics::default()));
         assert!(!state.accept(&query, SyncedLyrics::default()));
         assert_eq!(state.cache.len(), 1);
+    }
+
+    #[test]
+    fn offset_applies_to_the_entire_file_even_after_the_last_line() {
+        let early = parse_lrc("\u{feff}[00:00.300]开头\n[00:10]歌声\n[Offset: +1250]");
+        assert_eq!(early.len(), 2);
+        assert_eq!(early[0].time_secs, 0.0);
+        assert_eq!(early[1].time_secs, 8.75);
+        let late = parse_lrc("[offset:-1250]\n[00:10]歌声\n[offset:invalid]");
+        assert_eq!(late[0].time_secs, 11.25);
+        assert_eq!(parse_lrc("[offset:2147483647]\n[00:10]歌声")[0].time_secs, 10.0);
+    }
+
+    #[test]
+    fn timed_breaks_clear_the_previous_line_without_losing_bilingual_lyrics() {
+        let sample = "[00:02]清风\n[00:04] \n[00:12]\n[00:12]雨声\n[00:12]Rain\n[00:12]\n[00:15]";
+        let synced = SyncedLyrics { lines: parse_lrc(sample), instrumental: false };
+        assert_eq!(synced.line_at(3.0), Some("清风"));
+        assert_eq!(synced.line_at(4.5), None);
+        assert_eq!(synced.line_at(12.5), Some("雨声 · Rain"));
+        assert_eq!(synced.line_at(16.0), None);
+        assert!(parse_lrc("[00:00] \n[00:04]<00:04.01>").is_empty());
+    }
+
+    #[test]
+    fn only_valid_time_tags_are_removed_from_lyric_text() {
+        let lines = parse_lrc("[00:1e1]bad\n[00:+2]bad\n[00:60]bad\n[00:03.50]<风> <00:04.00>海 <3");
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].text, "<风> 海 <3");
+        assert_eq!(parse_lrc("[00:04]1 < 2 <00:04.50>以后")[0].text, "1 < 2 以后");
     }
 
     #[test]

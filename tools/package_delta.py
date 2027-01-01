@@ -43,10 +43,20 @@ def file_version(path):
         return ctypes.wstring_at(address, length.value).rstrip('\0')
 
     version = value('FileVersion')
-    if (value('OriginalFilename') != 'HarborDock.exe' or value('ProductVersion') != version
-            or not re.fullmatch(r'\d+\.\d+\.\d+', version)):
-        raise ValueError(f'Expected a stable HarborDock build: {path}')
+    if value('OriginalFilename') != 'HarborDock.exe' or value('ProductVersion') != version:
+        raise ValueError(f'Expected a HarborDock build with matching versions: {path}')
     return version
+
+
+def version_key(version):
+    segment = r'(0|[1-9][0-9]{0,19})'
+    match = re.fullmatch(fr'{segment}\.{segment}\.{segment}(?:-preview\.{segment})?', version)
+    if not match:
+        raise ValueError(f'Invalid HarborDock version: {version}')
+    parts = tuple(map(int, match.groups('0')))
+    if max(parts) >= 2**64:
+        raise ValueError('Version component overflow')
+    return parts[:3], match[4] is None, parts[3]
 
 
 def read_build(path):
@@ -92,7 +102,7 @@ def create_verified_delta(before, after):
 def package(previous, current, output):
     older, before = read_build(previous)
     newer, after = read_build(current)
-    if tuple(map(int, older.split('.'))) >= tuple(map(int, newer.split('.'))):
+    if version_key(older) >= version_key(newer):
         raise ValueError('Expected an upgrade to a newer release')
     if output.name != f'HarborDock-{older}-to-{newer}-windows-x64.hdelta':
         raise ValueError('Asset name must match both executable versions')

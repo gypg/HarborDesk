@@ -3,7 +3,7 @@
 mod moments;
 mod organizer;
 #[cfg(test)]
-mod desktop_qa;
+pub(crate) mod desktop_qa;
 
 use crate::bridge::{find_studio_theme, load_studio_theme_id, StudioBridge, WindowCommand};
 use crate::desktop_tools::desktop_layer::{self, Desktop};
@@ -19,7 +19,7 @@ use std::{
     path::PathBuf,
     ptr,
     rc::Rc,
-    sync::{mpsc, Mutex, OnceLock},
+    sync::{atomic::{AtomicIsize, Ordering}, mpsc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 use webview2_com::{
@@ -63,7 +63,7 @@ use windows::{
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect,
                 FindWindowW, GetClassNameW, GetCursorPos, GetMessageW, GetWindowLongPtrW, GetWindowPlacement,
-                GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
+                GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed,
                 KillTimer, LoadCursorW, LoadIconW, PostMessageW, PostQuitMessage, RegisterClassW, SendMessageW,
                 SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
                 SystemParametersInfoW, TranslateMessage, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA,
@@ -229,10 +229,9 @@ fn active_widgets() -> &'static Mutex<HashSet<String>> {
     ACTIVE_WIDGET_KEYS.get_or_init(|| Mutex::new(HashSet::new()))
 }
 
-static STUDIO_REFRESH_PENDING: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-static STUDIO_DL_PROGRESS_PENDING: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
+static STUDIO_REFRESH_PENDING: AtomicIsize = AtomicIsize::new(0);
+static QUICK_CENTER_REFRESH_PENDING: AtomicIsize = AtomicIsize::new(0);
+static STUDIO_DL_PROGRESS_PENDING: AtomicIsize = AtomicIsize::new(0);
 
 struct AsyncReply {
     hwnd_raw: isize,
@@ -272,28 +271,45 @@ fn enqueue_async_reply_opts(
     }
 }
 
-pub fn notify_studio_state_changed() {
-    if STUDIO_REFRESH_PENDING.swap(true, std::sync::atomic::Ordering::AcqRel) {
-        return;
-    }
-    if !post_studio_refresh(false) {
-        STUDIO_REFRESH_PENDING.store(false, std::sync::atomic::Ordering::Release);
+fn clear_pending(pending: &AtomicIsize, hwnd: HWND) {
+    let _ = pending.compare_exchange(hwnd.0 as isize, 0, Ordering::AcqRel, Ordering::Acquire);
+}
+
+fn clear_pending_refresh(hwnd: HWND) {
+    clear_pending(&STUDIO_REFRESH_PENDING, hwnd);
+    clear_pending(&QUICK_CENTER_REFRESH_PENDING, hwnd);
+}
+
+fn post_surface_update(class: &str, message: u32, desktop_changed: bool, pending: &AtomicIsize) {
+    let class = wide(class);
+    unsafe {
+        let Ok(hwnd) = FindWindowW(PCWSTR(class.as_ptr()), PCWSTR::null()) else { return };
+        let mut owner = 0;
+        if hwnd.0.is_null() || GetWindowThreadProcessId(hwnd, Some(&mut owner)) == 0 {
+            return;
+        }
+        let coalesce = owner == std::process::id() && !desktop_changed;
+        let raw = hwnd.0 as isize;
+        if coalesce && pending.swap(raw, Ordering::AcqRel) == raw {
+            return;
+        }
+        if PostMessageW(Some(hwnd), message, WPARAM(desktop_changed as usize), LPARAM(0)).is_err() && coalesce {
+            clear_pending(pending, hwnd);
+        }
     }
 }
 
-fn post_studio_refresh(desktop_changed: bool) -> bool {
-    let mut posted = false;
-    for cls in [STUDIO_CLASS, QUICK_CENTER_CLASS] {
-        let cls_w = wide(cls);
-        unsafe {
-            if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
-                if !hwnd.0.is_null() {
-                    posted |= PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(desktop_changed as usize), LPARAM(0)).is_ok();
-                }
-            }
-        }
+fn post_studio_refresh(desktop_changed: bool) {
+    for (class, pending) in [
+        (STUDIO_CLASS, &STUDIO_REFRESH_PENDING),
+        (QUICK_CENTER_CLASS, &QUICK_CENTER_REFRESH_PENDING),
+    ] {
+        post_surface_update(class, WM_STUDIO_REFRESH_STATE, desktop_changed, pending);
     }
-    posted
+}
+
+pub fn notify_studio_state_changed() {
+    post_studio_refresh(false);
 }
 
 pub(crate) fn publish_organizer_change(desktop_changed: bool) {
@@ -304,24 +320,7 @@ pub(crate) fn publish_organizer_change(desktop_changed: bool) {
 }
 
 pub fn notify_studio_download_progress() {
-    if STUDIO_DL_PROGRESS_PENDING.swap(true, std::sync::atomic::Ordering::AcqRel) {
-        return;
-    }
-    let cls_w = wide(STUDIO_CLASS);
-    unsafe {
-        if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
-            if !hwnd.0.is_null() {
-                let _ = PostMessageW(
-                    Some(hwnd),
-                    WM_STUDIO_DOWNLOAD_PROGRESS,
-                    WPARAM(0),
-                    LPARAM(0),
-                );
-                return;
-            }
-        }
-    }
-    STUDIO_DL_PROGRESS_PENDING.store(false, std::sync::atomic::Ordering::Release);
+    post_surface_update(STUDIO_CLASS, WM_STUDIO_DOWNLOAD_PROGRESS, false, &STUDIO_DL_PROGRESS_PENDING);
 }
 
 fn all_known_widget_keys() -> Vec<String> {
@@ -624,7 +623,7 @@ pub enum HostKind {
     Launcher,
     Spotlight,
     Widget { kind: String, toggle: bool },
-    TrayPopup { anchor: Option<[i32; 4]> },
+    TrayPopup { anchor: Option<[i32; 4]>, favorites: bool },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1191,7 +1190,7 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
                     h,
                 )
             }
-            HostKind::TrayPopup { anchor } => {
+            HostKind::TrayPopup { anchor, .. } => {
                 let w = 368;
                 let h = 412.min((work.bottom - work.top - 28).max(320));
                 if let Some([al, at, ar, ab]) = *anchor {
@@ -1700,9 +1699,7 @@ unsafe extern "system" fn wnd_proc(
                 }
             } else if wparam.0 == TIMER_DEFERRED_REFRESH {
                 let _ = KillTimer(Some(hwnd), TIMER_DEFERRED_REFRESH);
-                if STUDIO_REFRESH_PENDING.load(std::sync::atomic::Ordering::Acquire) {
-                    let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(1), LPARAM(0));
-                }
+                let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(1), LPARAM(0));
             }
             LRESULT(0)
         }
@@ -1769,9 +1766,9 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_STUDIO_REFRESH_STATE => {
+            clear_pending_refresh(hwnd);
             match state_cell.try_borrow_mut() {
                 Ok(mut st) => {
-                    STUDIO_REFRESH_PENDING.store(false, std::sync::atomic::Ordering::Release);
                     if matches!(st.mode, SurfaceMode::Studio | SurfaceMode::QuickCenter) {
                         st.bridge.invalidate_volatile_caches(wparam.0 != 0);
                         let payload = st.bridge.full_state_json();
@@ -1781,7 +1778,6 @@ unsafe extern "system" fn wnd_proc(
                     }
                 }
                 Err(_) => {
-                    STUDIO_REFRESH_PENDING.store(true, std::sync::atomic::Ordering::Release);
                     unsafe {
                         let _ = SetTimer(Some(hwnd), TIMER_DEFERRED_REFRESH, 60, None);
                     }
@@ -1790,7 +1786,7 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_STUDIO_DOWNLOAD_PROGRESS => {
-            STUDIO_DL_PROGRESS_PENDING.store(false, std::sync::atomic::Ordering::Release);
+            clear_pending(&STUDIO_DL_PROGRESS_PENDING, hwnd);
             if let Ok(st) = state_cell.try_borrow() {
                 if st.mode == SurfaceMode::Studio {
                     if let Some(wv) = st.webview.as_ref() {
@@ -2046,6 +2042,8 @@ unsafe extern "system" fn wnd_proc(
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         WM_DESTROY => {
+            clear_pending_refresh(hwnd);
+            clear_pending(&STUDIO_DL_PROGRESS_PENDING, hwnd);
             if let Ok(mut st) = state_cell.try_borrow_mut() {
                 if st.mode == SurfaceMode::Widget || st.mode.uses_telemetry(st.widget_kind.as_deref()) {
                     st.session_watch = Default::default();
@@ -2263,10 +2261,13 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         unsafe { windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd.0 as isize); }
         return Err(error);
     }
-    let initial_bridge = match widget_kind.as_deref() {
+    let mut initial_bridge = match widget_kind.as_deref() {
         Some(wk) => StudioBridge::new_widget(wk),
         None => StudioBridge::with_telemetry(initial_page, mode.uses_telemetry(None)),
     };
+    if matches!(&kind, HostKind::TrayPopup { favorites: true, .. }) {
+        initial_bridge.prefer_tray_favorites();
+    }
     let initial_blur = if let Some(wk) = widget_kind.as_deref() {
         let p = crate::widget_store::get_placement(wk);
         let effective_mat = p

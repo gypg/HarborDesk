@@ -32,41 +32,89 @@ fn caption(text: &str) -> Option<(String, String)> {
     Some((title.trim().to_owned(), artist.trim().to_owned()))
 }
 
-fn clock(text: &str) -> Option<u32> {
-    let (left, seconds) = text.trim().rsplit_once(':')?;
-    let (hours, minutes) = match left.split_once(':') {
-        Some((hours, minutes)) if (1..=2).contains(&hours.len()) && hours.bytes().all(|digit| digit.is_ascii_digit())
-            && minutes.len() == 2 && minutes.parse::<u32>().ok()? < 60 => (hours.parse::<u32>().ok()?, minutes),
-        Some(_) => return None,
-        None => (0, left),
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ClockRole {
+    Plain,
+    Position,
+    Duration,
+}
+
+fn clock(text: &str) -> Option<(ClockRole, u32)> {
+    fn digits(part: &str, lengths: std::ops::RangeInclusive<usize>) -> Option<u32> {
+        let mut value = 0;
+        let mut length = 0;
+        for digit in part.trim().chars() {
+            length += 1;
+            if length > *lengths.end() { return None; }
+            value = value * 10 + match digit {
+                '0'..='9' => digit as u32 - '0' as u32,
+                '０'..='９' => digit as u32 - '０' as u32,
+                _ => return None,
+            };
+        }
+        lengths.contains(&length).then_some(value)
+    }
+
+    let mut text = text.trim();
+    let mut role = ClockRole::Plain;
+    for prefix in ["播放进度", "播放進度", "歌曲进度", "歌曲進度", "已播放", "总时长", "總時長"] {
+        if let Some(value) = text.strip_prefix(prefix) {
+            role = if matches!(prefix, "总时长" | "總時長") { ClockRole::Duration } else { ClockRole::Position };
+            text = value.trim_start().trim_start_matches([':', '：']).trim_start();
+            break;
+        }
+    }
+    let (left, seconds) = text.rsplit_once([':', '：'])?;
+    let seconds = digits(seconds, 2..=2)?;
+    let (hours, minutes) = match left.split_once([':', '：']) {
+        Some((hours, minutes)) => (digits(hours, 1..=2)?, digits(minutes, 2..=2).filter(|value| *value < 60)?),
+        None => (0, digits(left, 1..=3)?),
     };
-    if !(1..=3).contains(&minutes.len()) || seconds.len() != 2
-        || !minutes.bytes().chain(seconds.bytes()).all(|digit| digit.is_ascii_digit()) { return None; }
-    let seconds = seconds.parse::<u32>().ok()?;
-    (seconds < 60).then_some(hours * 3600 + minutes.parse::<u32>().ok()? * 60 + seconds)
+    (seconds < 60).then_some((role, hours * 3600 + minutes * 60 + seconds))
+}
+
+fn skip_pair<Button>(buttons: impl IntoIterator<Item = (String, Button)>) -> Option<[Button; 2]> {
+    let mut previous = None;
+    let mut next = None;
+    for (name, button) in buttons {
+        let slot = match name.trim() {
+            "上一首" | "上一曲" | "Previous track" => &mut previous,
+            "下一首" | "下一曲" | "Next track" => &mut next,
+            _ => continue,
+        };
+        if slot.replace(button).is_some() { return None; }
+    }
+    Some([previous?, next?])
 }
 
 fn elapsed_pair(labels: &[String]) -> Option<(u32, u32)> {
-    let separators = ['/', '|', '／', '｜'];
-    let combined = labels.iter().any(|label| label.split_once(separators)
-        .is_some_and(|(left, right)| clock(left).is_some() && clock(right).is_some()));
+    let mut single_count = 0;
+    let mut fallback = None;
     let mut found = None;
     let mut previous = None;
     for label in labels {
-        let current = clock(label);
-        let pair = if combined {
-            let Some((left, right)) = label.split_once(separators) else { continue };
+        if matches!(label.trim(), "/" | "|" | "／" | "｜") { continue; }
+        let combined = label.split_once(['/', '|', '／', '｜']);
+        let pair = if let Some((left, right)) = combined {
+            previous = None;
             clock(left).zip(clock(right))
         } else {
-            previous.zip(current)
+            let current = clock(label);
+            single_count += usize::from(current.is_some());
+            std::mem::replace(&mut previous, current).zip(current)
         };
-        if let Some((position, duration)) = pair.filter(|&(position, duration)| duration > 1 && position <= duration) {
-            if found.is_some_and(|prior| prior != (position, duration)) { return None; }
-            found = Some((position, duration));
+        let Some(((start, position), (end, duration))) = pair else { continue };
+        if start == ClockRole::Duration || end == ClockRole::Position || duration <= 1 || position > duration {
+            continue;
         }
-        if !matches!(label.trim(), "/" | "|" | "／" | "｜") { previous = current; }
+        if combined.is_none() && (start == ClockRole::Plain || end == ClockRole::Plain) {
+            fallback = Some((position, duration));
+            continue;
+        }
+        if found.is_some_and(|prior| prior != (position, duration)) { return None; }
+        found = Some((position, duration));
     }
-    found
+    found.or(fallback.filter(|_| single_count == 2))
 }
 
 fn merge(track: &mut ExternalMediaSnapshot, title: &str, artist: &str) -> bool {
@@ -97,14 +145,20 @@ pub(super) fn normalize(track: &mut ExternalMediaSnapshot) {
 mod windows_player {
     use super::*;
     use crate::media_volume::{active_cloudmusic, process_image};
+    use crate::MusicAction;
     use std::collections::HashMap;
     use windows::{
-        core::Interface,
+        core::{BSTR, Interface},
         Win32::{
             Foundation::HWND,
             System::{Com::{CoCreateInstance, CLSCTX_INPROC_SERVER}, Variant::VARIANT},
-            UI::Accessibility::{CUIAutomation8, IUIAutomation, IUIAutomation2, TreeScope_Descendants,
-                UIA_ControlTypePropertyId, UIA_NamePropertyId, UIA_TextControlTypeId},
+            UI::Accessibility::{
+                CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationInvokePattern,
+                TreeScope_Descendants, UIA_ButtonControlTypeId, UIA_ControlTypePropertyId, UIA_InvokePatternId,
+                UIA_IsEnabledPropertyId, UIA_IsInvokePatternAvailablePropertyId, UIA_LegacyIAccessibleValuePropertyId,
+                UIA_NamePropertyId, UIA_ProcessIdPropertyId, UIA_ProgressBarControlTypeId, UIA_SliderControlTypeId,
+                UIA_TextControlTypeId, UIA_ValueValuePropertyId,
+            },
         },
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -132,6 +186,7 @@ mod windows_player {
         caption(&String::from_utf16_lossy(&buffer[..len as usize]))
     }
 
+    #[derive(PartialEq, Eq)]
     struct SongWindow {
         handle: isize,
         pid: u32,
@@ -177,9 +232,35 @@ mod windows_player {
         }
     }
 
-    fn read_clock(automation: &IUIAutomation, window: isize) -> Option<MediaTimeline> {
+    fn progress_labels(automation: &IUIAutomation, root: &IUIAutomationElement) -> Option<Vec<String>> {
         unsafe {
-            let root = automation.ElementFromHandle(HWND(window as *mut _)).ok()?;
+            let slider = automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_SliderControlTypeId.0)).ok()?;
+            let bar = automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_ProgressBarControlTypeId.0)).ok()?;
+            let meters = automation.CreateOrCondition(&slider, &bar).ok()?;
+            let cache = automation.CreateCacheRequest().ok()?;
+            let properties = [UIA_NamePropertyId, UIA_ValueValuePropertyId, UIA_LegacyIAccessibleValuePropertyId];
+            for property in properties { cache.AddProperty(property).ok()?; }
+            let nodes = root.FindAllBuildCache(TreeScope_Descendants, &meters, &cache).ok()?;
+            let count = nodes.Length().ok()?;
+            if !(1..=32).contains(&count) { return None; }
+            let mut labels = Vec::new();
+            for index in 0..count {
+                let node = nodes.GetElement(index).ok()?;
+                for property in properties {
+                    let Ok(value) = node.GetCachedPropertyValue(property) else { continue };
+                    let Ok(label) = BSTR::try_from(&value) else { continue };
+                    let label = label.to_string();
+                    if label.split_once(['/', '|', '／', '｜']).is_some_and(|(left, right)| clock(left).is_some() && clock(right).is_some()) {
+                        labels.push(label);
+                    }
+                }
+            }
+            (!labels.is_empty()).then_some(labels)
+        }
+    }
+
+    fn text_labels(automation: &IUIAutomation, root: &IUIAutomationElement) -> Option<Vec<String>> {
+        unsafe {
             let text = automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_TextControlTypeId.0)).ok()?;
             let cache = automation.CreateCacheRequest().ok()?;
             cache.AddProperty(UIA_NamePropertyId).ok()?;
@@ -190,35 +271,97 @@ mod windows_player {
             for index in 0..count {
                 labels.push(nodes.GetElement(index).ok()?.CachedName().ok()?.to_string());
             }
-            let (position, duration) = elapsed_pair(&labels)?;
-            Some(MediaTimeline {
-                seek: None, position_secs: f64::from(position), duration_secs: f64::from(duration),
-                captured_at: Instant::now(), rate: 0.0, reported_at: 0, pending: None,
-            })
+            Some(labels)
+        }
+    }
+
+    fn read_clock(automation: &IUIAutomation, root: &IUIAutomationElement) -> Option<MediaTimeline> {
+        let labels = progress_labels(automation, root).or_else(|| text_labels(automation, root))?;
+        let (position, duration) = elapsed_pair(&labels)?;
+        Some(MediaTimeline {
+            seek: None, position_secs: f64::from(position), duration_secs: f64::from(duration),
+            captured_at: Instant::now(), rate: 0.0, reported_at: 0, pending: None,
+        })
+    }
+
+    fn buttons(automation: &IUIAutomation, root: &IUIAutomationElement, pid: u32) -> Option<[IUIAutomationElement; 2]> {
+        unsafe {
+            let button = automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_ButtonControlTypeId.0)).ok()?;
+            let invokes = automation.CreatePropertyCondition(UIA_IsInvokePatternAvailablePropertyId, &VARIANT::from(true)).ok()?;
+            let filter = automation.CreateAndCondition(&button, &invokes).ok()?;
+            let cache = automation.CreateCacheRequest().ok()?;
+            for property in [UIA_NamePropertyId, UIA_ProcessIdPropertyId, UIA_IsEnabledPropertyId] {
+                cache.AddProperty(property).ok()?;
+            }
+            let nodes = root.FindAllBuildCache(TreeScope_Descendants, &filter, &cache).ok()?;
+            let count = nodes.Length().ok()?;
+            if !(2..=160).contains(&count) { return None; }
+            let mut candidates = Vec::new();
+            for index in 0..count {
+                let node = nodes.GetElement(index).ok()?;
+                if node.CachedProcessId().ok()? as u32 == pid && node.CachedIsEnabled().ok()?.as_bool() {
+                    candidates.push((node.CachedName().ok()?.to_string(), node));
+                }
+            }
+            skip_pair(candidates)
         }
     }
 
     #[derive(Default)]
     pub(crate) struct Probe {
         automation: Option<IUIAutomation>,
-        retry: Option<(isize, Instant)>,
+        retry: Option<(SongWindow, Instant, Option<bool>)>,
         idle_until: Option<Instant>,
     }
 
     impl Probe {
         pub(crate) fn supplement(&mut self, track: &mut ExternalMediaSnapshot, active: Option<&(u32, String)>) {
             if !track.title.is_empty() && !track.artist.is_empty() && track.timeline.is_some() { return; }
-            let Some(SongWindow { handle: window, pid, title, artist }) = find_song(active) else { return };
-            if !merge(track, &title, &artist) || track.timeline.is_some() { return; }
-            if self.retry.is_some_and(|(last, until)| last == window && Instant::now() < until) { return; }
-            if self.automation.is_none() { self.automation = accessibility(); }
-            if !owns_window(window, pid) { return; }
-            let clock = self.automation.as_ref().and_then(|automation| read_clock(automation, window));
-            if clock.is_none() {
-                self.retry = Some((window, Instant::now() + Duration::from_secs(6)));
-            } else if read_title(window, pid) == Some((title, artist)) {
-                self.retry = None;
+            let Some(song) = find_song(active) else { return };
+            if !merge(track, &song.title, &song.artist) || track.timeline.is_some() { return; }
+            let window = song.handle;
+            let pid = song.pid;
+            let audio = track.origin == MediaOrigin::Audio;
+            let can_skip = if let Some((_, _, cached)) = self.retry.as_ref()
+                .filter(|(last, until, skip)| *last == song && skip.is_some() == audio && Instant::now() < *until) {
+                cached.unwrap_or(false)
+            } else {
+                if self.automation.is_none() { self.automation = accessibility(); }
+                if !owns_window(window, pid) { return; }
+                let root = self.automation.as_ref().and_then(|automation| unsafe {
+                    automation.ElementFromHandle(HWND(window as *mut _)).ok().map(|root| (automation, root))
+                });
+                let clock = root.as_ref().and_then(|(automation, root)| read_clock(automation, root));
+                let can_skip = audio && root.as_ref().is_some_and(|(automation, root)| buttons(automation, root, pid).is_some());
+                if !read_title(window, pid).is_some_and(|(title, artist)| title == song.title && artist == song.artist) { return; }
+                self.retry = clock.is_none().then(|| (song, Instant::now() + Duration::from_secs(6), audio.then_some(can_skip)));
                 track.timeline = clock;
+                can_skip
+            };
+            if audio && can_skip {
+                track.skip_window = Some((window, pid));
+                track.actions = [Some(MusicAction::Previous), None, Some(MusicAction::Next)];
+            }
+        }
+
+        pub(crate) fn skip(&self, track: &ExternalMediaSnapshot, action: MusicAction, sent: Instant) {
+            let Some((window, pid)) = track.skip_window else { return };
+            let Some(automation) = &self.automation else { return };
+            if track.origin != MediaOrigin::Audio || !owns_window(window, pid) || sent.elapsed() >= Duration::from_secs(2) { return; }
+            let Some((_, path)) = active_cloudmusic() else { return };
+            if process_image(pid).as_ref() != Some(&path) { return; }
+            unsafe {
+                let Ok(root) = automation.ElementFromHandle(HWND(window as *mut _)) else { return };
+                let Some([previous, next]) = buttons(automation, &root, pid) else { return };
+                let button = match action {
+                    MusicAction::Previous => previous,
+                    MusicAction::Next => next,
+                    _ => return,
+                };
+                let Ok(invoke) = button.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId) else { return };
+                if button.CurrentProcessId().ok() != Some(pid as i32) || !button.CurrentIsEnabled().is_ok_and(|state| state.as_bool()) { return; }
+                if !read_title(window, pid).is_some_and(|(title, artist)| title == track.title && artist == track.artist) { return; }
+                if sent.elapsed() < Duration::from_secs(2) { let _ = invoke.Invoke(); }
             }
         }
 
@@ -227,12 +370,13 @@ mod windows_player {
             let Some(active) = active_cloudmusic() else {
                 self.idle_until = Some(Instant::now() + Duration::from_secs(2));
                 self.automation = None;
+                self.retry = None;
                 return None;
             };
             let mut track = ExternalMediaSnapshot {
-                target: 0, origin: MediaOrigin::Audio, source_id: "cloudmusic.exe".into(), platform: "网易云音乐".into(),
+                target: 0, recording: 0, origin: MediaOrigin::Audio, source_id: "cloudmusic.exe".into(), platform: "网易云音乐".into(),
                 title: String::new(), artist: String::new(), album: String::new(), playing: true,
-                artwork: None, timeline: None, preview_actions: [None; 3],
+                artwork: None, timeline: None, actions: [None; 3], preview_blocked: true, skip_window: None,
             };
             self.supplement(&mut track, Some(&active));
             Some(track)
@@ -242,6 +386,9 @@ mod windows_player {
 
 #[cfg(windows)]
 pub(super) use windows_player::{confirm_caption, Probe};
+
+#[cfg(all(windows, test))]
+mod native_tests;
 
 #[cfg(test)]
 mod tests {
@@ -258,10 +405,47 @@ mod tests {
     }
 
     #[test]
+    fn cloud_skip_requires_one_exact_pair_of_transport_buttons() {
+        let pair = |names: &[&str]| skip_pair(names.iter().enumerate().map(|(index, name)| (name.to_string(), index)));
+        assert_eq!(pair(&["下一首", "播放", "上一首"]), Some([2, 0]));
+        assert_eq!(pair(&["上一曲", "下一曲"]), Some([0, 1]));
+        assert_eq!(pair(&["上一首", "下一首播放"]), None);
+        assert_eq!(pair(&["上一首", "上一首", "下一首"]), None);
+        assert_eq!(pair(&["下一曲"]), None);
+    }
+
+    #[test]
+    fn labelled_progress_wins_over_playlist_durations_without_guessing_a_clock() {
+        let parse = |labels: &[&str]| elapsed_pair(&labels.iter().map(|label| label.to_string()).collect::<Vec<_>>());
+        assert_eq!(parse(&["03:10", "04:12", "已播放 00:24", "总时长 03:10", "05:10"]), Some((24, 190)));
+        assert_eq!(parse(&["已播放 00:24", "总时长 03:10", "已播放 00:26", "总时长 03:10"]), None);
+        assert_eq!(parse(&["總時長 01:23", "已播放 03:00"]), None);
+        assert_eq!(parse(&["03:10", "00:24", "04:12"]), None);
+        assert_eq!(parse(&["已播放 ００ ：２４", "／", "總時長： ０３：１０"]), Some((24, 190)));
+        assert_eq!(parse(&["播放进度：０:３:１２ / １:０３:１０"]), None);
+    }
+
+    #[test]
+    fn never_pairs_a_partial_player_label_with_a_playlist_or_conflicting_display() {
+        let parse = |labels: &[&str]| elapsed_pair(&labels.iter().map(|label| label.to_string()).collect::<Vec<_>>());
+        assert_eq!(parse(&["已播放 00:24", "03:10", "04:12"]), None);
+        assert_eq!(parse(&["04:12", "00:24", "总时长 03:10"]), None);
+        assert_eq!(parse(&["00:21/03:10", "已播放 00:24", "总时长 03:10"]), None);
+        assert_eq!(parse(&["00:24/03:10", "已播放 00:24", "总时长 03:10"]), Some((24, 190)));
+        assert_eq!(parse(&["已播放 00:24", "03:10"]), Some((24, 190)));
+    }
+
+    #[test]
     fn only_accepts_unambiguous_elapsed_and_total_labels() {
         let parse = |labels: &[&str]| elapsed_pair(&labels.iter().map(|label| label.to_string()).collect::<Vec<_>>());
         assert_eq!(parse(&["00:24", "03:10"]), Some((24, 190)));
         assert_eq!(parse(&["00:24 / 03:10"]), Some((24, 190)));
+        assert_eq!(parse(&["播放进度：00：24 ／ 03：10"]), Some((24, 190)));
+        assert_eq!(parse(&["已播放 0:24", "总时长：3:10"]), Some((24, 190)));
+        assert_eq!(parse(&["歌曲进度 01:02/03:04", "01:02/03:04"]), Some((62, 184)));
+        assert_eq!(parse(&["歌曲进度 01:02/03:04", "01:04/03:04"]), None);
+        assert_eq!(parse(&["歌曲列表 0:24/3:10"]), None);
+        assert_eq!(parse(&["播放进度 32%", "03:10"]), None);
         assert_eq!(parse(&["03:10", "04:10", "00:24 | 03:10"]), Some((24, 190)));
         assert_eq!(parse(&["0:00:24", "／", "1:03:10"]), Some((24, 3790)));
         assert_eq!(parse(&["0:60:24 / 1:03:10"]), None);

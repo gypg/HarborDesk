@@ -197,12 +197,16 @@ fn query_monitors_summary() -> Vec<Value> {
                 96
             };
             let scale_pct = ((dpi as f64 / 96.0) * 100.0).round() as u32;
+            let work = info.rcWork;
             list.push(json!({
                 "index": list.len() + 1,
                 "primary": (info.dwFlags & 1) != 0,
                 "width": w,
                 "height": h,
                 "origin": [r.left, r.top],
+                "rcMonitor": [r.left, r.top, r.right, r.bottom],
+                "rcWork": [work.left, work.top, work.right, work.bottom],
+                "workInsets": crate::desktop_tools::WorkInsets::from_info(&info),
                 "dpi": dpi,
                 "scalePercent": scale_pct,
             }));
@@ -2158,6 +2162,22 @@ pub fn export_diagnostic_report(state: &Value) -> Result<DiagnosticExportResult,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn monitor_summary_reports_each_edge_in_screen_coordinates() {
+        for monitor in query_monitors_summary() {
+            let screen: [i32; 4] = serde_json::from_value(monitor["rcMonitor"].clone()).unwrap();
+            let work: [i32; 4] = serde_json::from_value(monitor["rcWork"].clone()).unwrap();
+            assert_eq!(monitor["origin"], json!([screen[0], screen[1]]));
+            assert_eq!(monitor["workInsets"], json!({
+                "left": work[0] - screen[0],
+                "top": work[1] - screen[1],
+                "right": screen[2] - work[2],
+                "bottom": screen[3] - work[3],
+            }));
+        }
+    }
 
     #[test]
     fn builds_redacted_markdown_report_with_actionable_advice() {

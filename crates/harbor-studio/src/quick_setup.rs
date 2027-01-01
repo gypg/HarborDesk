@@ -1,40 +1,38 @@
 //! First-run choices and the four-feature desktop preset.
-use harbor_app_preferences::shell_state::{self, DesktopLayout, ShellState};
+use harbor_app_preferences::shell_state::{self, DesktopLayout, DockStyle, ShellState};
 use serde_json::{json, Value};
 
 pub const ONBOARDING_VERSION: u16 = 1;
 pub const APPLY_SAVED_LAYOUT: usize = 198;
 pub const APPLY_SAVED_MENUBAR: usize = 199;
+pub const APPLY_SAVED_STYLE: usize = 8202;
 
-fn layouts() -> impl Iterator<Item = (&'static str, &'static str, DesktopLayout)> {
-    [
-        ("fusion", "海港融合", "bottom", "fusion"),
-        ("macos", "macOS 经典", "bottom", "macos"),
-        ("smooth", "Smooth 分区", "bottom", "smooth"),
-        ("left", "左侧 Dock", "left", "fusion"),
-        ("right", "右侧 Dock", "right", "macos"),
-    ].into_iter().map(|(key, title, edge, style)| {
-        let layout = DesktopLayout {
-            style: style.into(),
-            edge: edge.into(),
-            menubar: style == "macos",
-            island: style == "fusion",
-        };
-        (key, title, layout)
-    })
+const LAYOUTS: [(&str, &str, &str, DockStyle); 5] = [
+    ("fusion", "海港融合", "bottom", DockStyle::Fusion),
+    ("macos", "macOS 经典", "bottom", DockStyle::Classic),
+    ("smooth", "Smooth 分区", "bottom", DockStyle::Smooth),
+    ("left", "左侧 Dock", "left", DockStyle::Fusion),
+    ("right", "右侧 Dock", "right", DockStyle::Classic),
+];
+
+fn preset(state: &ShellState, edge: &str, style: DockStyle) -> DesktopLayout {
+    let original = state.layout_before_presets.clone().unwrap_or_else(|| state.desktop_layout());
+    DesktopLayout { edge: edge.into(), ..original.with_style(style) }
 }
 
 pub(crate) fn layout_options(state: &ShellState) -> Value {
     let current = state.desktop_layout();
-    let presets: Vec<_> = layouts().map(|(key, title, layout)| {
+    let presets: Vec<_> = LAYOUTS.into_iter().map(|(key, title, edge, style)| {
+        let layout = preset(state, edge, style);
         json!({"key":key, "title":title, "edge":layout.edge, "menubar":layout.menubar,
             "active":layout == current})
     }).collect();
     json!({"presets":presets, "canUndo":state.layout_before_presets.is_some()})
 }
 
-fn preview_layout(state: &mut ShellState, layout: DesktopLayout) {
+fn preview_layout(state: &mut ShellState, edge: &str, style: DockStyle) {
     let current = state.desktop_layout();
+    let layout = preset(state, edge, style);
     if layout != current {
         state.layout_before_presets.get_or_insert(current);
         state.set_desktop_layout(layout);
@@ -58,8 +56,8 @@ pub(crate) fn choose_layout(key: &str) -> Result<String, String> {
             Ok("已保留当前布局".into())
         }
         _ => {
-            let (_, title, layout) = layouts().find(|(id, _, _)| *id == key).ok_or("未知桌面布局")?;
-            shell_state::update_in_env(|state| preview_layout(state, layout))?;
+            let (_, title, edge, style) = LAYOUTS.into_iter().find(|(id, ..)| *id == key).ok_or("未知桌面布局")?;
+            shell_state::update_in_env(|state| preview_layout(state, edge, style))?;
             Ok(format!("已选择「{title}」布局"))
         }
     }
@@ -67,10 +65,9 @@ pub(crate) fn choose_layout(key: &str) -> Result<String, String> {
 
 pub fn configure_minimal_shell(state: &mut ShellState) {
     state.minimal_beauty_enabled = true;
-    let macos = state.desktop_style == "macos";
-    state.menubar_enabled = macos;
-    state.island_enabled = state.desktop_style == "fusion";
-    if state.island_enabled {
+    let style = state.dock_style();
+    state.set_dock_style(style);
+    if style == DockStyle::Fusion {
         state.island_auto_hide = false;
     }
     state.taskbar_enabled = true;
@@ -152,11 +149,11 @@ mod tests {
             ..ShellState::default()
         };
         let mut state = original.clone();
-        for (_, _, layout) in layouts() {
+        for (_, _, edge, style) in LAYOUTS {
             let mut direct = original.clone();
-            preview_layout(&mut direct, layout.clone());
-            preview_layout(&mut state, layout.clone());
-            preview_layout(&mut state, layout);
+            preview_layout(&mut direct, edge, style);
+            preview_layout(&mut state, edge, style);
+            preview_layout(&mut state, edge, style);
             assert_eq!(state, direct);
             assert_eq!(state.layout_before_presets, Some(original.desktop_layout()));
             assert!(state.taskbar_fully_hidden);
@@ -176,6 +173,19 @@ mod tests {
     }
 
     #[test]
+    fn smooth_presets_keep_the_original_island_even_after_previewing_classic() {
+        for enabled in [true, false] {
+            let mut state = ShellState { island_enabled: enabled, ..Default::default() };
+            preview_layout(&mut state, "bottom", DockStyle::Classic);
+            preview_layout(&mut state, "bottom", DockStyle::Smooth);
+            assert_eq!(state.island_enabled, enabled);
+            configure_minimal_shell(&mut state);
+            assert_eq!(state.island_enabled, enabled);
+            assert!(!state.menubar_enabled);
+        }
+    }
+
+    #[test]
     fn minimal_preset_is_idempotent_and_preserves_wallpaper_and_personal_choices() {
         let mut state = ShellState { live_wallpaper_path: "D:/personal.mp4".into(),
             desktop_style: "macos".into(), menubar_enabled: true, ..ShellState::default() };
@@ -183,7 +193,7 @@ mod tests {
         configure_minimal_shell(&mut state);
         assert_eq!(state.desktop_style, "macos");
         assert!(state.menubar_enabled && state.taskbar_fully_hidden && !state.island_enabled);
-        assert!(state.taskbar_enabled && !state.taskbar_auto_hide);
+        assert!(state.taskbar_enabled && !state.taskbar_auto_hide && !state.taskbar_release_space);
         assert_eq!(state.island_auto_hide, original.island_auto_hide);
         assert_eq!(state.live_wallpaper_path, original.live_wallpaper_path);
         assert_eq!(state.live_wallpaper_muted, original.live_wallpaper_muted);
@@ -239,7 +249,7 @@ mod tests {
                 for (label, actual, expected) in [
                     ("dock.running", state["dock"]["running"].as_bool(), true),
                     ("dock.visible", state["dock"]["visible"].as_bool(), true),
-                    ("island.running", state["activityIsland"]["running"].as_bool(), before.desktop_style == "fusion"),
+                    ("island.running", state["activityIsland"]["running"].as_bool(), before.desktop_layout().with_style(before.dock_style()).island),
                     ("menuBar.running", state["menuBar"]["running"].as_bool(), before.desktop_style == "macos"),
                     ("taskbar.hidden", state["taskbar"]["systemVisible"].as_bool(), false),
                     ("icons.hidden", state["desktopIcons"]["hidden"].as_bool(), true),
@@ -251,7 +261,7 @@ mod tests {
                     return Err("系统壁纸发生变化".into());
                 }
                 let saved = harbor_app_preferences::shell_state::load_from_env();
-                if saved.desktop_style != before.desktop_style || (saved.island_enabled && saved.island_auto_hide)
+                if saved.desktop_style != before.desktop_style || (saved.dock_style() == DockStyle::Fusion && saved.island_auto_hide)
                     || saved.live_wallpaper_path != before.live_wallpaper_path {
                     return Err("风格、顶部组件或壁纸偏好不正确".into());
                 }
@@ -267,8 +277,8 @@ mod tests {
         let desktop_restored = !crate::desktop_tools::read_desktop_icons_status().hidden
             && crate::desktop_tools::read_taskbar_status().system_visible
             && !crate::is_any_organizer_running();
-        let _ = crate::desktop_tools::apply_taskbar_policy(before_taskbar.enabled,
-            &before_taskbar.effect, before_taskbar.auto_hide, before_taskbar.fully_hidden);
+        let _ = crate::desktop_tools::apply_taskbar_mode(before_taskbar.enabled,
+            &before_taskbar.effect, before_taskbar.mode());
         let _ = crate::desktop_tools::set_desktop_icons_hidden(before_icons);
         let _ = harbor_app_preferences::shell_state::update_in_env(|s| *s = before);
         if let Some(path) = std::env::var_os("HARBORDOCK_NATIVE_REPORT") {

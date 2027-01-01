@@ -3,7 +3,7 @@
 //! playback from a queue file, a wall-clock deadline, or a system media scan.
 
 mod gsmtc;
-pub use gsmtc::{player_program, AlbumArt, MediaOrigin, PlayerControls};
+pub use gsmtc::{player_program, AlbumArt, MediaOrigin, MediaSelection, PlayerControls};
 #[cfg(windows)]
 pub mod activities;
 #[cfg(windows)]
@@ -11,6 +11,7 @@ pub mod progress;
 mod lyrics_sync;
 pub use lyrics_sync::LyricStatus;
 mod media_volume;
+pub use media_volume::{MediaWheel, VolumeAdjustOutcome};
 mod model;
 mod profile;
 mod seek;
@@ -43,6 +44,7 @@ pub struct SystemMediaInfo {
     pub position_secs: Option<u64>,
     pub duration_secs: Option<u64>,
     pub seek: Option<SeekRange>,
+    pub actions: [Option<MusicAction>; 3],
 }
 
 pub fn prefer_local(local_playing: Option<bool>, external_playing: Option<bool>, pinned: bool) -> bool {
@@ -77,6 +79,15 @@ impl SystemMediaObserver {
 
     pub fn latest(&self) -> Option<SystemMediaInfo> {
         Self::info(self.monitor.latest()?)
+    }
+
+    pub fn selection(&self) -> Option<MediaSelection> {
+        self.monitor.selection()
+    }
+
+    pub fn selected(&self) -> Option<(MediaSelection, SystemMediaInfo)> {
+        let (selection, track) = self.monitor.selected()?;
+        Some((selection, Self::info(track)?))
     }
 
     pub fn players(&self) -> Vec<SystemMediaInfo> {
@@ -125,12 +136,18 @@ impl SystemMediaObserver {
             position_secs: snap.timeline.map(|clock| clock.current_position(snap.playing) as u64),
             duration_secs: snap.timeline.map(|clock| clock.duration_secs as u64),
             seek: snap.timeline.and_then(|clock| clock.seek),
+            actions: snap.actions,
         })
     }
 
     pub fn control(&self, target: u64, action: MusicAction) -> bool {
-        self.monitor.latest().is_some_and(|current| current.target == target && current.origin != MediaOrigin::Audio)
+        self.monitor.latest().is_some_and(|current| current.target == target && current.actions.contains(&Some(action)))
             && self.sender.send(target, action)
+    }
+
+    pub fn adjust_volume(&self, target: u64, steps: i32) -> Option<VolumeAdjustOutcome> {
+        let current = self.monitor.latest().filter(|track| track.target == target)?;
+        media_volume::adjust_source_volume(&current.source_id, &current.platform, steps)
     }
 
     pub fn seek(&self, drag: SeekDrag) -> bool {
@@ -142,6 +159,8 @@ impl SystemMediaObserver {
 pub struct LocalMediaObserver {
     profile: Profile,
     directory: channel::MusicDirectory,
+    revision: u32,
+    reader: Option<MusicReader>,
     controls: Option<channel::MusicControls>,
     target: u64,
 }
@@ -155,11 +174,27 @@ impl LocalMediaObserver {
 
     fn open(profile: Profile) -> Option<Self> {
         let directory = channel::MusicDirectory::open(&profile).ok()?;
-        Some(Self { profile, directory, controls: None, target: 1 << 63 })
+        Some(Self { profile, directory, revision: 0, reader: None, controls: None, target: 1 << 63 })
+    }
+
+    pub fn has_update(&self) -> bool {
+        let current = self.directory.revision();
+        (current != self.revision && current & 1 == 0)
+            || self.reader.as_ref().is_some_and(MusicReader::has_update)
     }
 
     pub fn poll(&mut self) -> Option<SystemMediaInfo> {
-        let Some((sample, controls)) = self.sample() else {
+        let revision = self.directory.revision();
+        if self.reader.is_none() || self.revision != revision {
+            self.revision = revision;
+            self.reader = self.connect();
+        }
+        let Some(sample) = self.reader.as_mut().and_then(|reader| reader.sample().ok()) else {
+            self.reader = None;
+            self.controls = None;
+            return None;
+        };
+        let Some(controls) = self.reader.as_ref()?.controls(&Observation::Live(sample.clone())) else {
             self.controls = None;
             return None;
         };
@@ -179,21 +214,34 @@ impl LocalMediaObserver {
             position_secs: sample.position_ms.map(|value| value / 1000),
             duration_secs: sample.duration_ms.map(|value| value / 1000),
             seek: None,
+            actions: [
+                Some(MusicAction::Previous),
+                Some(if sample.state == MusicState::Playing { MusicAction::Pause } else { MusicAction::Resume }),
+                Some(MusicAction::Next),
+            ],
         })
     }
 
-    fn sample(&self) -> Option<(MusicSnapshot, channel::MusicControls)> {
+    fn connect(&self) -> Option<MusicReader> {
         let binding = self.directory.binding().ok()??;
-        let mut reader = MusicReader::connect(&self.profile, &binding).ok()?;
+        MusicReader::connect(&self.profile, &binding).ok()
+    }
+
+    fn current_controls(&self) -> Option<channel::MusicControls> {
+        let mut reader = self.connect()?;
         let sample = reader.sample().ok()?;
-        let controls = reader.controls(&Observation::Live(sample.clone()))?;
-        Some((sample, controls))
+        reader.controls(&Observation::Live(sample))
     }
 
     pub fn control(&self, target: u64, action: MusicAction) -> bool {
-        self.target == target && self.sample().is_some_and(|(_, controls)| {
+        self.target == target && self.current_controls().is_some_and(|controls| {
             self.controls.as_ref() == Some(&controls) && controls.post(action)
         })
+    }
+
+    pub fn adjust_volume(&self, target: u64, steps: i32) -> Option<VolumeAdjustOutcome> {
+        if self.target != target || self.controls.as_ref() != Some(&self.current_controls()?) { return None; }
+        media_volume::adjust_source_volume("harbordock.exe", "HarborDock 音乐", steps)
     }
 }
 
@@ -250,16 +298,41 @@ impl Options {
 pub fn run() -> Result<(), String> {
     #[cfg(windows)]
     {
-        let mut options = Options::new(Profile::default_profile()?);
-        options.discover_music = true;
-        options.discover_system_media = true;
-        options.reminders = Some(reminders::Binding::default_tasks(&options.profile)?);
-        run_with(options)
+        run_notifying(|| {})
     }
     #[cfg(not(windows))]
     {
         Err("活动小岛需要 Windows".into())
     }
+}
+
+#[cfg(windows)]
+pub fn run_notifying(notify: impl Fn()) -> Result<(), String> {
+    let mut options = Options::new(Profile::default_profile()?);
+    options.discover_music = true;
+    options.discover_system_media = true;
+    options.reminders = Some(reminders::Binding::default_tasks(&options.profile)?);
+    let result = win32::run_window(options, |_| notify());
+    notify();
+    result
+}
+
+pub fn apply_enabled_change(enabled: bool, dispatch: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    use harbor_app_preferences::shell_state::update_in_env;
+
+    let mut previous = enabled;
+    update_in_env(|state| {
+        previous = state.island_enabled;
+        state.island_enabled = enabled;
+    })?;
+    if let Err(error) = dispatch() {
+        if previous != enabled {
+            update_in_env(|state| state.island_enabled = previous)
+                .map_err(|restore| format!("{error}；还原灵动岛开关失败：{restore}"))?;
+        }
+        return Err(error);
+    }
+    Ok(())
 }
 
 #[cfg(windows)]

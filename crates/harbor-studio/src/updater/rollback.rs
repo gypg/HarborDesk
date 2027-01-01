@@ -7,7 +7,14 @@ struct Published {
     executable: &'static str,
 }
 
+const ROLLBACK_LIMIT: usize = 10;
 const RELEASES: &[Published] = &[
+    Published {
+        version: "1.1.0",
+        size: 9_974_996,
+        archive: "2aad18fcecebfa2601e271baa430a489af41ca66fc5d51c70527f7d5383d5b48",
+        executable: "b0f35fd23502d0dddb061802b2ccf3a2ceee16db569796b6f94505c4706b3173",
+    },
     Published {
         version: "1.0.9",
         size: 9_938_689,
@@ -32,12 +39,49 @@ const RELEASES: &[Published] = &[
         archive: "5cf992fdfb7710b03463db9b8348a3322d71b42b49c035748993b3dad723f61e",
         executable: "01f4c5dc34af539f3b8b35c3de5ef9be2afe33e98cb56f624304d2f16c0b76c0",
     },
+    Published {
+        version: "1.0.5",
+        size: 9_830_194,
+        archive: "cc1194ca306025d89aa8aac735aa1ab3500d5d934a7dc60e33019d354b85686a",
+        executable: "918ecfbf9795e4857b2597fcd453bfd657839bd5865fdc5aa854c72c66d98582",
+    },
+    Published {
+        version: "1.0.4",
+        size: 9_822_137,
+        archive: "859dcb1e503a3293e01c54f9cf9fc7a03d53be3a2aaceb9294c1abe09771abb7",
+        executable: "dac416b201fa5b50d6ad1423e69faffc57a8c5fc43908842ddbf9e0f050cff40",
+    },
+    Published {
+        version: "1.0.3",
+        size: 9_822_890,
+        archive: "dc4f640f6bdf87a07e4da4a5301b26041dc5a2546b7ff2d5b4d86c7253e1fdd0",
+        executable: "26b7f6b08239fd610a5050858926944d5f81861e96b51a0af54f0a2dba5368ca",
+    },
+    Published {
+        version: "1.0.2",
+        size: 9_802_666,
+        archive: "ecfe229ba4fb3de0afb37475dacc5736424c5a3b048969937b36fe083d660db4",
+        executable: "80143ef5a85d8d55c63dcc5c2b3d4803736f8e544cd2c3ce973409fc7ca932f6",
+    },
+    Published {
+        version: "1.0.1",
+        size: 9_769_552,
+        archive: "746d3a8a98bd0a9f7bb5d162d49596febb60dc80c1d30be19656370d18aa1ce1",
+        executable: "975d54a871a70469b8b80c35c97b87d403184c093efdac118cff09599de7f996",
+    },
+    Published {
+        version: "1.0.0",
+        size: 9_749_625,
+        archive: "af56b685f71bf73d1415028e31c0ccc8dfe4818dc3e9868ba9576f1184a8b753",
+        executable: "b1df3f8dd7111911d037dcc4b3aa5629317604e30aa146dfa9b5ab70a1a5a44c",
+    },
 ];
 
 pub(super) fn options(current: &str) -> Vec<&'static str> {
     let Ok(current) = Version::parse(current) else { return Vec::new() };
     RELEASES.iter().map(|item| item.version)
         .filter(|version| Version::parse(version).is_ok_and(|target| target < current))
+        .take(ROLLBACK_LIMIT)
         .collect()
 }
 
@@ -105,11 +149,33 @@ mod tests {
     use crate::updater::StagedPackage;
 
     #[test]
+    fn rollback_lists_the_ten_most_recent_older_pinned_releases() {
+        let versions = options("1.1.0");
+        assert_eq!(versions, ["1.0.9", "1.0.8", "1.0.7", "1.0.6", "1.0.5",
+                              "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0.0"]);
+        for version in versions {
+            let target = release("1.1.0", version).unwrap();
+            assert!(target.has_download() && target.delta_asset().is_none());
+            let sums = target.official_checksums.unwrap();
+            for digest in [sums.package, sums.executable.unwrap()] {
+                assert_eq!(digest.len(), 64);
+                assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
+            }
+        }
+        let next = options("1.1.1");
+        assert_eq!(options("1.1.1-preview.1"), next);
+        assert_eq!(next.len(), 10);
+        assert_eq!((next[0], next[9]), ("1.1.0", "1.0.1"));
+        assert!(release("1.1.1", "1.0.0").is_none());
+        assert!(options("1.0.0").is_empty());
+    }
+
+    #[test]
     fn rollback_only_accepts_exact_older_stable_versions_on_explicit_request() {
         let mut state = UpdaterRuntime { current_version: "1.0.9".into(), ..Default::default() };
-        assert_eq!(options("1.0.7"), vec!["1.0.6"]);
+        assert_eq!(options("1.0.1"), ["1.0.0"]);
         assert!(options("unknown").is_empty());
-        for invalid in ["", "1.0.9", "1.0.10", "1.0.7-preview.1", "v1.0.7", "../1.0.7", "1.0.5"] {
+        for invalid in ["", "1.0.9", "1.0.10", "1.0.7-preview.1", "v1.0.7", "../1.0.7", "0.9.9"] {
             assert!(state.select_rollback(invalid).is_err());
         }
         for status in ["checking", "downloading", "verifying", "installing"] {

@@ -415,11 +415,13 @@ svg { display: block; }
   display: flex;
   justify-content: flex-end;
 }
+.toolbar-right[hidden] { display: none; }
 .module-search {
   width: min(100%, 248px);
   height: 40px;
   padding: 0 13px;
   border-radius: 999px;
+  cursor: text;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -436,11 +438,13 @@ svg { display: block; }
 .module-search:focus-within {
   width: min(100%, 290px);
   border-color: var(--accent);
+  outline: 1px solid var(--accent);
 }
+.module-search input:focus-visible { outline: 0; }
 .module-search svg { width: 15px; height: 15px; opacity: 0.6; flex-shrink: 0; }
 .home-mode .module-search svg { color: rgba(255,255,255,0.75); }
 .module-search input {
-  width: 100%; border: 0; outline: 0; background: transparent;
+  width: 100%; min-width: 0; border: 0; outline: 0; background: transparent;
   font-size: 12.5px; font-weight: 550; color: var(--search-text);
 }
 .home-mode .module-search input { color: rgba(255,255,255,0.95); }
@@ -471,8 +475,14 @@ svg { display: block; }
 
 /* ===== HOME VIEW (Full-Bleed Lume Hero) ===== */
 .home-hero {
+  --hero-gutter: clamp(68px, 5.5vw, 84px);
   position: relative;
   width: 100%; height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 var(--hero-gutter) 20px;
+  gap: 16px;
   overflow: hidden;
   background: #0c1118;
 }
@@ -528,7 +538,7 @@ svg { display: block; }
 
 .hero-preview-desk {
   position: absolute;
-  right: clamp(44px, 5.5vw, 92px);
+  right: var(--hero-gutter);
   top: 40%;
   transform: translateY(-50%);
   width: clamp(312px, 31vw, 412px);
@@ -604,10 +614,10 @@ svg { display: block; }
 }
 
 .hero-overlay {
-  position: absolute;
+  position: relative;
   z-index: 4;
-  left: clamp(44px, 5.5vw, 84px);
-  bottom: 162px;
+  align-self: flex-start;
+  flex-shrink: 0;
   max-width: min(500px, 48vw);
   display: flex;
   flex-direction: column;
@@ -615,6 +625,10 @@ svg { display: block; }
   gap: 12px;
 }
 .hero-tag {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.9px;
@@ -627,6 +641,8 @@ svg { display: block; }
   backdrop-filter: blur(12px);
 }
 .hero-title {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: clamp(32px, 3.6vw, 44px);
   font-weight: 800;
   line-height: 1.14;
@@ -641,6 +657,7 @@ svg { display: block; }
 .hero-meta {
   font-size: 13.5px;
   line-height: 1.6;
+  text-wrap: balance;
   color: rgba(255, 255, 255, 0.80);
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.48);
 }
@@ -711,11 +728,10 @@ svg { display: block; }
 .hero-arrow svg { width: 18px; height: 18px; }
 
 .hero-dots {
-  position: absolute;
+  position: relative;
   z-index: 5;
-  left: 50%;
-  bottom: 146px;
-  transform: translateX(-50%);
+  align-self: center;
+  margin-bottom: min(15vh, 118px);
   display: flex;
   gap: 8px;
   align-items: center;
@@ -753,11 +769,9 @@ svg { display: block; }
     linear-gradient(180deg, rgba(8, 12, 20, 0.44) 0%, rgba(8, 12, 20, 0.14) 42%, rgba(8, 12, 20, 0.86) 100%);
 }
 .home-wp-strip {
-  position: absolute;
+  position: relative;
   z-index: 6;
-  left: clamp(44px, 5.5vw, 84px);
-  right: clamp(44px, 5.5vw, 84px);
-  bottom: 20px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -771,9 +785,11 @@ svg { display: block; }
   font-size: 12px;
   font-weight: 650;
 }
-.home-wp-head-actions { display: flex; align-items: center; gap: 10px; }
+#homeWpHeading { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-wp-head-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .home-wp-link {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  white-space: nowrap;
   font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, 0.84);
   padding: 4px 11px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.18);
@@ -789,6 +805,8 @@ svg { display: block; }
 }
 .home-wp-tile {
   position: relative;
+  width: 100%;
+  max-height: 16vh;
   aspect-ratio: 16 / 9;
   border-radius: 12px;
   overflow: hidden;
@@ -885,6 +903,12 @@ svg { display: block; }
   grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
   gap: 24px;
   padding-bottom: 24px;
+}
+.card-grid [role="status"] {
+  grid-column: 1 / -1;
+  padding: 40px 12px;
+  text-align: center;
+  color: var(--muted);
 }
 .beauty-card {
   position: relative;
@@ -1140,7 +1164,7 @@ svg { display: block; }
   align-items: center;
   transition: background-color 200ms ease;
 }
-.lume-switch:disabled { cursor: not-allowed; opacity: 0.45; }
+.lume-switch:disabled, .lume-switch[aria-disabled="true"] { cursor: not-allowed; opacity: 0.45; }
 .lume-switch::after {
   content: "";
   position: absolute;
@@ -2313,11 +2337,17 @@ svg { display: block; }
 [data-theme="porcelain"] .upd-link:hover,
 [data-theme="warm-sand"] .upd-link:hover { color: var(--text); background: rgba(15, 23, 42, 0.06); }
 
+@media (max-height: 600px) {
+  .hero-overlay { gap: 8px; }
+  .hero-title { font-size: 32px; }
+}
 @media (max-width: 960px) {
   .hero-preview-desk { display: none; }
-  .hero-overlay { max-width: 82%; }
+  .hero-overlay { max-width: 100%; }
+  .home-wp-head-actions { gap: 6px; }
+  .home-wp-link { padding-inline: 9px; }
   .mat-grid { grid-template-columns: repeat(2, 1fr); }
-  .module-tab { min-width: 76px; padding: 0 10px; }
+  .module-tab { min-width: 92px; padding: 0 5px; }
   .module-search { min-width: 0; width: 100%; }
   .settings-shell { grid-template-columns: 156px minmax(0, 1fr); gap: 8px; }
   .setting-row:has(.seg-group) { flex-wrap: wrap; gap: 8px; }
@@ -2411,8 +2441,41 @@ svg { display: block; }
   backdrop-filter: blur(14px); transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 .hero-btn-mini:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.30); color: #fff; }
-#heroToggleStyle { cursor: pointer; color-scheme: dark; padding-right: 6px; }
-#heroToggleStyle option { color: #f6f8ff; background: #202331; }
+#heroToggleStyle {
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr);
+  margin: 0; padding: 3px; min-width: 0; max-width: 100%;
+  border: 1px solid rgba(255,255,255,.22); border-radius: 999px;
+  background: rgba(9,17,31,.54); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.14);
+}
+#heroToggleStyle::before {
+  content: ''; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 3);
+  border-radius: inherit; background: #f6f9ff;
+  box-shadow: 0 2px 7px rgba(0,0,0,.22), inset 0 1px 0 #fff;
+  transition: transform 240ms cubic-bezier(.25,1.25,.4,1);
+}
+#heroToggleStyle:has([value="macos"]:checked)::before { transform: translateX(100%); }
+#heroToggleStyle:has([value="smooth"]:checked)::before { transform: translateX(200%); }
+#heroToggleStyle label { position: relative; border-radius: inherit; cursor: pointer; }
+#heroToggleStyle input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+  opacity: 0; cursor: inherit;
+}
+#heroToggleStyle span {
+  display: block; padding: 0 14px; border-radius: inherit; text-align: center; white-space: nowrap;
+  color: rgba(255,255,255,.86); font-size: 12px; font-weight: 600; line-height: 30px;
+  transition: color 140ms ease, background 140ms ease;
+}
+#heroToggleStyle label:hover input:not(:checked) + span { background: rgba(255,255,255,.1); color: #fff; }
+#heroToggleStyle input:checked + span { color: #142239; }
+#heroToggleStyle input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+#heroToggleStyle:disabled label { cursor: wait; }
+@media (prefers-reduced-motion: reduce) {
+  #heroToggleStyle::before, #heroToggleStyle span { transition: none; }
+}
+@media (forced-colors: active) {
+  #heroToggleStyle input:checked + span { border: 2px solid Highlight; line-height: 26px; }
+}
 .upd-channel-meta {
   display: none; align-items: center; gap: 8px; flex-wrap: wrap;
   margin: 0 0 10px; padding: 7px 11px; border-radius: 10px;
@@ -2527,11 +2590,11 @@ svg { display: block; }
       <button class="module-tab" data-tab="beauty" data-idx="2">桌面美化</button>
       <button class="module-tab" data-tab="settings" data-idx="3">应用设置</button>
     </div>
-    <div class="toolbar-right">
-      <div class="module-search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input id="globalSearch" type="text" placeholder="搜索模块、组件或壁纸" />
-      </div>
+    <div class="toolbar-right" id="moduleSearchArea">
+      <label class="module-search" for="globalSearch">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="globalSearch" type="search" placeholder="搜索桌面功能" aria-label="搜索桌面功能" />
+      </label>
     </div>
   </nav>
 
@@ -2547,7 +2610,7 @@ svg { display: block; }
         <div class="hero-wp-scrim"></div>
 
         <div class="hero-preview-desk">
-          <button type="button" class="mini-island" id="heroStatusPill" title="前往灵动岛 / 顶栏设置">
+          <button type="button" class="mini-island" id="heroStatusPill" title="打开灵动岛设置">
             <span class="mini-island-left">
               <span class="mini-island-dot" id="heroStatusDot"></span>
               <span id="heroIslandStatus">灵动岛就绪</span>
@@ -2586,19 +2649,19 @@ svg { display: block; }
         <div class="hero-overlay">
           <div class="hero-tag" id="heroTag">HARBORDOCK · 沉浸桌面</div>
           <h1 class="hero-title" id="heroTitle">静谧海港 · 液态玻璃桌面</h1>
-          <p class="hero-meta" id="heroMeta">单进程统一托管贴边 Dock、灵动岛、控制中心与毛玻璃启动台，轻盈低耗，开箱即美。</p>
+          <p class="hero-meta" id="heroMeta">切换 Dock 风格，快速打开灵动岛、控制中心和启动台。</p>
           <div class="hero-actions">
             <button class="hero-btn-primary" id="homeMinimalBeauty" title="按当前风格开启 Dock、隐藏任务栏并自动分类收纳桌面">一键极简美化</button>
             <button class="hero-btn-glass" id="heroApplyWp" style="display:none;">设为当前壁纸</button>
             <button class="hero-btn-glass" id="heroGoBeauty">探索桌面美化</button>
           </div>
+          <fieldset id="heroToggleStyle" aria-label="桌面风格">
+            <label><input type="radio" name="heroStyle" value="fusion" checked><span>海港融合</span></label>
+            <label><input type="radio" name="heroStyle" value="macos"><span>macOS 经典</span></label>
+            <label><input type="radio" name="heroStyle" value="smooth"><span>Smooth 分区</span></label>
+          </fieldset>
           <div class="hero-quick-links">
             <button class="hero-btn-mini" id="homeRestoreDesktop" title="恢复任务栏、图标和壁纸，关闭这些美化的启动设置。普通退出会保留设置。">恢复系统桌面</button>
-            <select class="hero-btn-mini" id="heroToggleStyle" aria-label="桌面风格">
-              <option value="fusion">海港融合</option>
-              <option value="macos">macOS 经典</option>
-              <option value="smooth">Smooth 分区</option>
-            </select>
             <button class="hero-btn-mini" id="heroToggleIsland">开启灵动岛</button>
             <button class="hero-btn-mini" data-launch="--quick-center">控制中心</button>
             <button class="hero-btn-mini" data-launch="--launcher">启动台</button>
@@ -3098,7 +3161,7 @@ svg { display: block; }
   let lastDiagReportPath = '';
   let diagOverview = null;
   let updateState = null;
-  let rollbackChoice = '1.0.7';
+  let rollbackChoice = '';
   let updatePollTimer = null;
   let installRequested = false;
   let autoUpdateCheckedOnce = false;
@@ -3486,7 +3549,8 @@ svg { display: block; }
       ${rel.assetSize ? `<span class="upd-meta-pill">${fmtBytes(rel.assetSize)}</span>` : ''}`;
 
     const cleanNotes = rollback
-      ? (rel.version === '1.0.8' ? uiText('1.0.8 有桌面图标恢复和 Dock 定位问题反馈。建议选用 1.0.7。\n\n','1.0.8 有桌面圖示復原和 Dock 定位問題回報。建議選用 1.0.7。\n\n','Desktop icon and Dock positioning issues were reported in 1.0.8. Consider 1.0.7.\n\n') : '')
+      ? (rel.version === '1.0.8' ? uiText('1.0.8 有桌面图标恢复和 Dock 定位问题反馈。\n\n','1.0.8 有桌面圖示復原和 Dock 定位問題回報。\n\n','Desktop icon and Dock positioning issues were reported in 1.0.8.\n\n') : '')
+        + (/^1\.0\.[0-7]$/.test(rel.version) ? uiText('该版本早于任务栏恢复修复。建议先恢复系统桌面，再回退。\n\n','此版本早於工作列復原修正。建議先還原系統桌面，再回復版本。\n\n','This version predates taskbar restoration fixes. Restore the system desktop before rolling back.\n\n') : '')
         + uiText('下载 GitHub 正式版完整包，并核对安装包和程序的 SHA-256。只有确认重启后才会切换版本。','下載 GitHub 正式版完整套件，並核對套件和程式的 SHA-256。確認重新啟動後才會切換版本。','Both the GitHub release archive and program are checked against pinned SHA-256 hashes. Switching versions requires your confirmation.')
       : (rel.notes || '').trim() || '包含界面精修、性能优化与问题修复，推荐立即更新以获得最佳体验。';
     notes.innerHTML = rel.version ? renderUpdateNotesMarkdown(cleanNotes) : '';
@@ -3840,7 +3904,9 @@ svg { display: block; }
     else if (activeTab === 'wallpapers') renderWallpaperGrid();
     else loadHomeWallpapers();
   });
-  let searchQuery = '';
+  const moduleSearch = document.getElementById('globalSearch');
+  let beautyQuery = '';
+  let wallpaperQuery = '';
   let heroIndex = 0;
   let heroTimer = null;
   let lastHeroKey = null;
@@ -3850,7 +3916,7 @@ svg { display: block; }
   const gpuHist = new Array(28).fill(null);
 
   const HERO_SCENES = [
-    { tag: 'HARBORDOCK · 沉浸桌面', title: '静谧海港 · 液态玻璃桌面', desc: '单进程统一托管贴边 Dock、灵动岛、控制中心与毛玻璃启动台，轻盈低耗，开箱即美。' },
+    { tag: 'HARBORDOCK · 沉浸桌面', title: '静谧海港 · 液态玻璃桌面', desc: '切换 Dock 风格，快速打开灵动岛、控制中心和启动台。' },
     { tag: 'OBSIDIAN · 哑光黑主题', title: '极简曜石 · 纯净无噪点', desc: '克制高对比哑光质感，告别刺眼荧光色，让注意力回归壁纸与内容本身。' },
     { tag: 'PORCELAIN · 晴空浅白', title: '晨光瓷白 · 清透自然', desc: '支持 7 套精心调校的深浅主题，一键同步主控台、控制中心与 Dock 底板。' },
     { tag: 'WIDGETS · 全材质同步', title: '全系桌面组件 · 统一玻璃质感', desc: '时钟、日历、天气、番茄钟与频谱支持一键统一切换液态玻璃或磨砂材质。' },
@@ -4177,12 +4243,12 @@ svg { display: block; }
     document.querySelectorAll('.hero-slide').forEach((el, i) => el.classList.toggle('active', i === heroIndex));
     document.querySelectorAll('.hero-dot').forEach((el, i) => el.classList.toggle('active', i === heroIndex));
     const sc = uiText(HERO_SCENES[heroIndex], [
-      { tag:'HARBORDOCK · 沉浸桌面', title:'靜謐海港 · 液態玻璃桌面', desc:'使用 Dock、頂部狀態列或動態島、控制中心與啟動台。' },
+      { tag:'HARBORDOCK · 沉浸桌面', title:'靜謐海港 · 液態玻璃桌面', desc:'切換 Dock 風格，快速開啟動態島、控制中心和啟動台。' },
       { tag:'OBSIDIAN · 霧黑主題', title:'極簡曜石', desc:'高對比霧面質感，讓注意力回到桌布與內容。' },
       { tag:'PORCELAIN · 晴空淺白', title:'晨光瓷白', desc:'主控台、控制中心與 Dock 同步切換主題。' },
       { tag:'WIDGETS · 材質同步', title:'桌面小工具', desc:'同步時鐘、日曆、天氣與專注鐘的玻璃材質。' },
     ][heroIndex], [
-      { tag:'HARBORDOCK · DESKTOP', title:'A glass desktop', desc:'Bring the Dock, Menu Bar or Island, Control Center and Launchpad together.' },
+      { tag:'HARBORDOCK · DESKTOP', title:'A glass desktop', desc:'Choose a Dock style or open the Island, Control Center or Launchpad.' },
       { tag:'OBSIDIAN · DARK', title:'Matte obsidian', desc:'A quiet, high-contrast finish that keeps your wallpaper in focus.' },
       { tag:'PORCELAIN · LIGHT', title:'Morning light', desc:'Use the same theme in Studio, Control Center and the Dock.' },
       { tag:'WIDGETS · MATERIALS', title:'Desktop widgets', desc:'Match the glass finish on the clock, calendar, weather and focus timer.' },
@@ -4308,21 +4374,18 @@ svg { display: block; }
     row.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     const heading = document.getElementById('homeWpHeading');
     if (heading) {
-      if (picked.pinnedCount > 0 && picked.randomCount > 0) {
-        heading.textContent = `首页轮播（已自选 ${picked.pinnedCount} 张 + 随机补齐 ${picked.randomCount} 张）· 点击预览，双击直接应用`;
-      } else if (picked.pinnedCount > 0) {
-        heading.textContent = `自选轮播（${picked.pinnedCount} 张 / 本地共 ${total} 项）· 点击预览，双击直接应用`;
-      } else if (total > homeWallpapers.length) {
-        heading.textContent = `随机精选（每次随机 ${homeWallpapers.length} / 本地共 ${total} 项）· 点击预览，双击直接应用`;
-      } else {
-        heading.textContent = `随机精选（本地共 ${total} 项）· 点击预览，双击直接应用`;
-      }
+      const {pinnedCount, randomCount} = picked;
+      const parts = [];
+      if (pinnedCount) parts.push(uiText(`自选 ${pinnedCount} 张`,`自選 ${pinnedCount} 張`,`${pinnedCount} pinned`));
+      if (randomCount) parts.push(uiText(`随机 ${randomCount} 张`,`隨機 ${randomCount} 張`,`${randomCount} random`));
+      parts.push(uiText(`本地共 ${total} 项`,`本機共 ${total} 項`,`${total} local`));
+      heading.title = heading.textContent = parts.join(' · ');
     }
     const shuffleBtn = document.getElementById('homeShuffleWp');
     if (shuffleBtn) {
       const showShuffle = picked.randomCount > 0 && locals.length > 1;
       shuffleBtn.style.display = showShuffle ? 'inline-flex' : 'none';
-      shuffleBtn.textContent = picked.pinnedCount > 0 ? '换补齐' : '换一批';
+      shuffleBtn.textContent = picked.pinnedCount > 0 ? uiText('换随机项','換隨機項','Shuffle') : uiText('换一批','換一批','Shuffle');
     }
     const clearBtn = document.getElementById('homeClearCarouselWp');
     if (clearBtn) {
@@ -4330,7 +4393,7 @@ svg { display: block; }
     }
     const allBtn = document.getElementById('homeGoAllWp');
     if (allBtn) {
-      allBtn.textContent = picked.pinnedCount > 0 ? '调整自选 →' : '自选轮播 →';
+      allBtn.textContent = picked.pinnedCount > 0 ? uiText('调整自选 →','調整自選 →','Edit picks →') : uiText('自选轮播 →','自選輪播 →','Pick images →');
     }
     row.innerHTML = homeWallpapers.map((f, i) => {
       const isLive = f.kind === 'video' || f.kind === 'gif';
@@ -4341,7 +4404,7 @@ svg { display: block; }
       return `
         <button class="home-wp-tile ${i === homeWpIndex ? 'active' : ''}" data-home-wp-idx="${i}" data-home-wp-path="${esc(f.path)}" title="${esc(f.name)}">
           <div class="home-wp-tile-bg" data-wp-thumb="${esc(f.path)}" style="${bgStyle}"></div>
-          <span class="home-wp-tile-badge${f.homePinned ? ' pinned' : ''}">${f.homePinned ? '★ ' : ''}${isLive ? '动态' : esc(f.ext || '高清')}</span>
+          <span class="home-wp-tile-badge${f.homePinned ? ' pinned' : ''}">${f.homePinned ? '★ ' : ''}${isLive ? uiText('动态','動態','Live') : esc(f.ext || uiText('高清','高畫質','HD'))}</span>
           <div class="home-wp-tile-cap">${esc(f.name)}</div>
           <span class="home-wp-tile-prog" aria-hidden="true"></span>
         </button>`;
@@ -4364,11 +4427,24 @@ svg { display: block; }
     }, 6500);
   }
 
+  function syncModuleSearch() {
+    const wallpapers = activeTab === 'wallpapers';
+    const label = wallpapers ? uiText('搜索壁纸','搜尋桌布','Find wallpaper') : uiText('搜索桌面功能','搜尋桌面功能','Find tools');
+    moduleSearch.placeholder = label;
+    moduleSearch.setAttribute('aria-label', label);
+    const query = wallpapers ? wallpaperQuery : beautyQuery;
+    if (moduleSearch.value !== query) moduleSearch.value = query;
+    document.getElementById('moduleSearchArea').hidden = wallpapers && ['online','downloads','favorites'].includes(wpFilter);
+  }
+
   function updateChromeMode() {
     const app = document.getElementById('app');
     const isHome = activeTab === 'home' && !activeDetail;
     app.classList.toggle('home-mode', isHome);
-    document.getElementById('moduleToolbar').classList.toggle('hidden', !!activeDetail);
+    const toolbar = document.getElementById('moduleToolbar');
+    toolbar.classList.toggle('hidden', !!activeDetail);
+    toolbar.inert = !!activeDetail;
+    if (!activeDetail) syncModuleSearch();
     document.getElementById('backBtn').classList.toggle('visible', !!activeDetail);
     document.getElementById('brandChip').style.display = activeDetail ? 'none' : 'inline-flex';
   }
@@ -4584,8 +4660,12 @@ svg { display: block; }
   function renderBeautyGrid() {
     const grid = document.getElementById('beautyGrid');
     if (!S) return;
-    const q = searchQuery.trim().toLowerCase();
+    const q = beautyQuery.trim().toLowerCase();
     const list = BEAUTY_MODULES.map(localizeModule).filter(m => !q || m.title.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q));
+    if (!list.length) {
+      grid.innerHTML = `<div role="status">${uiText('没有匹配的桌面功能。换个关键词，或按 Esc 清空搜索。','找不到符合的桌面功能。換個關鍵字，或按 Esc 清空搜尋。','No tools found. Try another keyword or press Esc to clear the search.')}</div>`;
+      return;
+    }
     grid.innerHTML = list.map(m => {
       let toggleHtml = '';
       if (m.toggle === 'dock') {
@@ -4631,13 +4711,30 @@ svg { display: block; }
     return size > 0 ? `${size} B` : '';
   }
 
+  function wallpaperTransfer(task) {
+    const received = task.receivedBytes || 0;
+    const amount = fmtSize(received) || '0 B';
+    if (!(task.totalBytes > 0)) return {pct:null, amount};
+    const pct = Math.min(100, Math.floor(100 * received / task.totalBytes));
+    return {pct, amount:`${amount} / ${fmtSize(task.totalBytes)} (${pct}%)`};
+  }
+
+  function onlineTransferLabel(task) {
+    if (task.status === 'queued') return '等待中…';
+    if (/尝试|重试/.test(task.stage)) return '重试中…';
+    if (!task.receivedBytes) return '连接中…';
+    const {pct, amount} = wallpaperTransfer(task);
+    if (pct === null) return `已收 ${amount}`;
+    return pct === 100 ? '处理中…' : `下载中 ${pct}%`;
+  }
+
   function wallpaperTaskStats(task) {
-    const pct = task.totalBytes > 0 ? Math.min(100, Math.round(task.receivedBytes / task.totalBytes * 100)) : (task.status === 'done' ? 100 : 0);
+    const {pct, amount} = wallpaperTransfer(task);
     const downloading = task.status === 'downloading';
     const meta = [
       task.sourceLabel || task.source,
       downloading && task.stage ? task.stage : '',
-      task.totalBytes ? `${fmtSize(task.receivedBytes)} / ${fmtSize(task.totalBytes)} (${pct}%)` : fmtSize(task.receivedBytes),
+      amount,
       downloading && task.speedBytesPerSec ? fmtSpeed(task.speedBytesPerSec) : '',
       downloading && task.connections ? (task.connections > 1 ? `${task.connections} 路并发` : '单连接') : '',
       task.resumed ? '断点续传' : '',
@@ -4657,7 +4754,7 @@ svg { display: block; }
     if (!homeCarouselPaths.length) wpCarouselOnly = false;
     if (isLocalTab) {
       const query = {
-        filter:wpFilter, category:wpCategory, search:searchQuery.trim(),
+        filter:wpFilter, category:wpCategory, search:wallpaperQuery.trim(),
         carouselOnly:wpCarouselOnly, selected:wpCarouselOnly ? homeCarouselPaths : [],
       };
       const filterKey = JSON.stringify(query);
@@ -4684,7 +4781,7 @@ svg { display: block; }
         <button class="action-pill" data-cancel-wp-preview="1">结束预览并还原</button>
         ${preview.path && !preview.needsRecovery ? `<button class="action-pill primary" data-apply-wp="${esc(preview.path)}">设为桌面 · 退出还原，下次启动应用</button>` : ''}
       </div>` : '';
-    const q = searchQuery.trim().toLowerCase();
+    const q = wallpaperQuery.trim().toLowerCase();
     const allScenes = S.wallpapers.scenes || [];
     const scanInfo = S.wallpapers.scan || {};
     const categories = isLocalTab ? wpPage.categories : [];
@@ -4734,9 +4831,7 @@ svg { display: block; }
     const preservedOnlineDraft = onlineSearchFocused ? document.activeElement.value : null;
     if (curBar) {
       const mpvInst = storage.mpvInstall || { active: false, stage: 'idle', message: '', receivedBytes: 0, totalBytes: 0, speedBytesPerSec: 0, connections: 0, error: '' };
-      const mpvInstPct = mpvInst.totalBytes > 0
-        ? Math.min(100, Math.round((mpvInst.receivedBytes / mpvInst.totalBytes) * 100))
-        : (mpvInst.stage === 'extracting' ? 96 : (mpvInst.stage === 'done' ? 100 : 8));
+      const mpvTransfer = mpvInst.active && mpvInst.stage === 'downloading' ? wallpaperTransfer(mpvInst) : null;
       const mpvLocDesc = storage.mpvPath
         ? `当前解码器：${storage.mpvPath}${storage.mpvIsCustom ? '（手动指定）' : '（自动检测）'}`
         : '尚未安装 mpv 硬解组件（点击「一键安装硬解组件」即可自动下载并配置）';
@@ -4745,11 +4840,11 @@ svg { display: block; }
           <div class="row-copy" style="flex:1;min-width:220px;">
             <div class="row-desc" style="${mpvInst.stage === 'error' ? 'color:#ff8a8a;' : ''}">
               ${esc(mpvInst.message || (mpvInst.active ? '正在准备安装 mpv 硬解组件...' : ''))}
-              ${mpvInst.active && mpvInst.stage === 'downloading' && mpvInst.totalBytes ? ` · ${fmtSize(mpvInst.receivedBytes)} / ${fmtSize(mpvInst.totalBytes)} (${mpvInstPct}%)` : ''}
+              ${mpvTransfer ? ` · ${mpvTransfer.amount}` : ''}
               ${mpvInst.active && mpvInst.speedBytesPerSec ? ` · ${fmtSpeed(mpvInst.speedBytesPerSec)}` : ''}
               ${mpvInst.active && mpvInst.connections > 1 ? ` · ${mpvInst.connections} 线程` : ''}
             </div>
-            ${mpvInst.active ? `<div class="wp-dl-bar"><div class="wp-dl-fill" style="width:${mpvInstPct}%"></div></div>` : ''}
+            ${mpvTransfer?.pct != null ? `<div class="wp-dl-bar"><div class="wp-dl-fill" style="width:${mpvTransfer.pct}%"></div></div>` : ''}
           </div>
           ${mpvInst.stage === 'error' ? `<button class="action-pill primary" data-install-mpv="1">重试安装</button>` : ''}
         </div>` : '';
@@ -4972,7 +5067,7 @@ svg { display: block; }
               <span class="wp-dl-badge ${esc(t.status)}">${esc(stLabel(t.status))}</span>
             </div>
             <div class="wp-dl-meta">${esc(meta)}</div>
-            ${(t.status === 'downloading' || t.status === 'paused') ? `<div class="wp-dl-bar"><div class="wp-dl-fill" style="width:${pct || 6}%"></div></div>` : ''}
+            ${(t.status === 'downloading' || t.status === 'paused') ? `<div class="wp-dl-bar" ${pct === null ? 'hidden' : ''}><div class="wp-dl-fill" style="width:${pct ?? 0}%"></div></div>` : ''}
           </div>
           <div class="wp-dl-ops">
             ${t.status === 'downloading' ? `<button class="action-pill" data-dl-pause="${esc(t.id)}">暂停</button><button class="action-pill" data-dl-cancel="${esc(t.id)}">取消</button>` : ''}
@@ -5032,13 +5127,8 @@ svg { display: block; }
       }
       const onlineCards = onlineItems.map((it, i) => {
         const isLiveMedia = it.kind === 'video' || it.kind === 'gif';
-        const activeTask = dlTasks.find(t => t.itemId === it.id && (t.status === 'downloading' || t.status === 'queued'));
-        const isDownloading = !!activeTask || (online.download && online.download.active && online.download.itemId === it.id);
-        const taskPct = activeTask && activeTask.totalBytes > 0
-          ? Math.min(99, Math.round((activeTask.receivedBytes / activeTask.totalBytes) * 100))
-          : ((online.download && online.download.active && online.download.itemId === it.id && online.download.totalBytes > 0)
-            ? Math.min(99, Math.round((online.download.receivedBytes / online.download.totalBytes) * 100))
-            : 0);
+        const activeTask = dlTasks.find(t => t.itemId === it.id && (t.status === 'downloading' || t.status === 'queued'))
+          || (online.download?.active && online.download.itemId === it.id ? online.download : null);
         const meta = [it.category || '精选', it.resolution, fmtSize(it.sizeBytes)].filter(Boolean).join(' · ');
         const srcTag = `${it.sourceLabel || it.source} · ${isLiveMedia ? '动态' : '静态'}`;
         const localLower = (it.localPath || '').toLowerCase();
@@ -5059,8 +5149,8 @@ svg { display: block; }
               <button class="wp-pill ghost" data-preview-online-wp="${esc(it.id)}" title="查看高清大图或在线动态预览">预览</button>
               ${it.downloaded && it.localPath
                 ? `<button class="wp-pill" data-apply-wp="${esc(it.localPath)}">${isActive ? '使用中' : (isLiveMedia ? '设为动态桌面' : '设为桌面')}</button>`
-                : (isDownloading
-                  ? `<button class="wp-pill" data-wp-filter="downloads" data-online-dl-btn="${esc(it.id)}" title="${esc(activeTask?.stage || '点击前往下载中心查看进度与暂停/取消')}">${taskPct > 0 ? `下载中 ${taskPct}%` : '连接中…'}</button>`
+                : (activeTask
+                  ? `<button class="wp-pill" data-wp-filter="downloads" data-online-dl-btn="${esc(it.id)}" title="${esc(activeTask.stage || '点击前往下载中心查看进度与暂停/取消')}">${onlineTransferLabel(activeTask)}</button>`
                   : `<button class="wp-pill" data-download-online-wp="${esc(it.id)}">设为桌面</button>`)}
             </div>
           </div>
@@ -5467,6 +5557,18 @@ svg { display: block; }
         </div>
         ${(() => {
           const current = updateState || S.update || {};
+          const preview = current.channelConfig?.includePrerelease === true;
+          const busy = ['checking','downloading','verifying','installing'].includes(current.status);
+          const label = uiText('版本通道','版本通道','Release channel');
+          return `<div class="setting-row"><div class="row-copy"><div class="row-title">${label}</div>
+            <div class="row-desc">${uiText('切换后点「检查更新」。切回仅正式版不会自动降级，可用「版本回退」立即返回。','切換後點「檢查更新」。切回僅正式版不會自動降級，可用「版本回復」立即返回。','Check for updates after switching. To return to an earlier stable version, use Version rollback.')}</div></div>
+            <div class="seg-group" role="group" aria-label="${label}">
+              <button class="seg-btn ${preview ? '' : 'active'}" data-upd-toggle="includePrerelease" data-value="false" aria-pressed="${!preview}" ${busy ? 'disabled' : ''}>${uiText('仅正式版','僅正式版','Stable only')}</button>
+              <button class="seg-btn ${preview ? 'active' : ''}" data-upd-toggle="includePrerelease" data-value="true" aria-pressed="${preview}" ${busy ? 'disabled' : ''}>${uiText('正式版和预览版','正式版和預覽版','Stable and preview')}</button>
+            </div></div>`;
+        })()}
+        ${(() => {
+          const current = updateState || S.update || {};
           const versions = current.rollbackVersions || [];
           if (!versions.length) return '';
           if (!versions.includes(rollbackChoice)) rollbackChoice = versions[0];
@@ -5618,10 +5720,6 @@ svg { display: block; }
           <div class="row-copy"><div class="row-title">记住最近可用通道</div><div class="row-desc">智能自动模式下优先复用上次检查或下载成功的通道，减少无效等待</div></div>
           <button class="lume-switch" role="switch" aria-checked="${cfg.rememberLastChannel !== false}" data-upd-toggle="rememberLastChannel"></button>
         </div>
-        <div class="setting-row">
-          <div class="row-copy"><div class="row-title">接收预览版更新</div><div class="row-desc">关闭后仅检查并提示正式稳定版 GitHub Release</div></div>
-          <button class="lume-switch" role="switch" aria-checked="${cfg.includePrerelease !== false}" data-upd-toggle="includePrerelease"></button>
-        </div>
       </div>`;
       })()}
       <div class="group-label">在线壁纸下载线路</div>
@@ -5736,6 +5834,27 @@ svg { display: block; }
     return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   }
 
+  function renderMusicControls(controls, song) {
+    const key = JSON.stringify([song?.target, song?.playing, song?.canPrevious, song?.canToggle, song?.canNext]);
+    if (controls.dataset.actions !== key) {
+      controls.dataset.actions = key;
+      controls.replaceChildren();
+      delete controls.dataset.target;
+      if (song) {
+        controls.dataset.target = String(song.target);
+        if (song.canPrevious) controls.insertAdjacentHTML('beforeend', '<button class="action-pill" data-media-cmd="prev">上一首</button>');
+        if (song.canToggle) controls.insertAdjacentHTML('beforeend', `<button class="action-pill primary" data-media-cmd="${song.playing ? 'pause' : 'resume'}">${song.playing ? '暂停' : '继续'}</button>`);
+        if (song.canNext) controls.insertAdjacentHTML('beforeend', '<button class="action-pill" data-media-cmd="next">下一首</button>');
+      }
+    }
+    const wheel = document.getElementById('musicWheelState');
+    if (wheel) {
+      const skip = !song ? '等待播放' : song.canPrevious && song.canNext ? 'Shift + 滚轮切歌'
+        : song.canPrevious ? 'Shift + 上滚切上一首' : song.canNext ? 'Shift + 下滚切下一首' : '当前播放器未提供切歌';
+      wheel.textContent = `滚轮调音 · ${skip}`;
+    }
+  }
+
   async function refreshMusicSession() {
     clearTimeout(musicPoll);
     if (activeDetail !== 'music' || document.hidden) return;
@@ -5751,6 +5870,8 @@ svg { display: block; }
     const player = document.getElementById('musicPlayer');
     const source = document.getElementById('musicSource');
     const lyric = document.getElementById('musicLyric');
+    const lyricState = document.getElementById('musicLyricState');
+    renderMusicControls(controls, song);
     player.hidden = !song?.players?.length;
     lyric.classList.toggle('synced', !!song?.lyric);
     if (song?.hasCover && song.cover?.startsWith('data:image/png;base64,')) {
@@ -5767,15 +5888,17 @@ svg { display: block; }
         ? `${trackTime(song.position)} / ${trackTime(song.duration)}` : '未提供进度';
       const state = song.audioOnly ? '检测到音频' : song.playing ? '播放中' : '已暂停';
       subtitle.textContent = [song.untitled ? '' : song.platform,state,time].filter(Boolean).join(' · ');
-      const messages = {
-        track:'等待播放器提供曲名和歌手', clock:'等待播放进度，暂时无法同步歌词',
-        loading:'正在匹配同步歌词…', unavailable:'暂无匹配的同步歌词，稍后自动重试',
-        instrumental:'纯音乐', synced:'同步歌词已就绪'
+      const states = {
+        track:'等待曲名和歌手', clock:'等待播放进度', loading:'正在匹配…',
+        unavailable:'暂无匹配，稍后自动重试', instrumental:'纯音乐', synced:'已同步'
       };
-      lyric.textContent = song.lyric ? `♪ ${song.lyric}` : messages[song.lyricStatus] || '';
+      const status = states[song.lyricStatus] || '等待读取';
+      if (lyricState) lyricState.textContent = `逐行歌词 · ${status}`;
+      lyric.textContent = song.lyric ? `♪ ${song.lyric}` : `歌词：${status}`;
       const origin = song.audioOnly ? '音频会话' : 'Windows 系统媒体会话';
       source.textContent = `${origin}${song.caption ? ' + 网易云窗口曲名' : ''}。` + (song.audioOnly
-        ? '请在播放器设置中开启系统媒体控制（SMTC，如有），再切歌获取封面和快控。'
+        ? (song.canPrevious || song.canNext ? '已识别网易云窗口的切歌按钮。' : '未识别到快控按钮。') +
+          '如播放器支持，请开启系统媒体控制（SMTC）以获取更多信息。'
         : '可指定一个播放器，或自动跟随正在播放的音乐。');
       const choices = JSON.stringify([song.players, song.pinned ? song.target : 0]);
       if (!player.hidden && player.dataset.choices !== choices) {
@@ -5784,22 +5907,12 @@ svg { display: block; }
         player.value = song.pinned ? String(song.target) : '0';
         player.dataset.choices = choices;
       }
-      if (song.audioOnly) {
-        delete controls.dataset.target;
-        controls.replaceChildren();
-      } else if (controls.dataset.target !== String(song.target)) {
-        controls.dataset.target = String(song.target);
-        controls.innerHTML = `<button class="action-pill" data-media-cmd="prev">上一首</button>
-          <button class="action-pill primary" data-media-cmd="${song.playing ? 'pause' : 'resume'}">${song.playing ? '暂停' : '继续'}</button>
-          <button class="action-pill" data-media-cmd="next">下一首</button>`;
-      }
     } else {
       title.textContent = result?.error || '正在等待音乐播放器';
       subtitle.textContent = '打开桌面音乐播放器并播放一首歌。浏览器和哔哩哔哩等视频来源会被过滤。';
       source.textContent = '频谱和媒体快捷键可以独立工作。若没有曲名，请检查播放器是否已开启系统媒体控制（SMTC）。';
       lyric.textContent = '';
-      delete controls.dataset.target;
-      controls.replaceChildren();
+      if (lyricState) lyricState.textContent = '逐行歌词 · 等待播放';
     }
     musicPoll = setTimeout(refreshMusicSession, 1000);
   }
@@ -5952,7 +6065,7 @@ svg { display: block; }
     };
     return `<div class="group-label">${uiText('Dock 大小','Dock 大小','Dock size')} · ${style}</div>
       <div class="setting-group dock-sizing">
-        ${row('scale',uiText('整体大小','整體大小','Overall size'),70,140)}
+        ${row('scale',uiText('整体大小','整體大小','Overall size'),50,140)}
         <div class="row-desc">${uiText('图标与底板一起缩放，各风格分别保存。','圖示與底板一起縮放，各風格分別儲存。','Scale icons and background together. Saved separately for each style.')}</div>
         <details ${expanded ? 'open' : ''}><summary>${uiText('单独调底板','單獨調底板','Adjust background separately')}</summary>
           <div class="row-desc">${uiText('只改变留白，图标大小不变。长度按可用屏幕空间计算，至少容纳现有图标。','只改變留白，圖示大小不變。長度依可用螢幕空間計算，至少容納目前的圖示。','Keep icon size. Length is a share of the work area and always fits your icons.')}</div>
@@ -6503,21 +6616,38 @@ svg { display: block; }
 
       if (activeDetailSub === 0) {
         const effectLabel = { transparent: '全透明', blur: '磨砂玻璃', acrylic: '亚克力', default: '系统默认' }[tb.effect] || '全透明';
-        const statusLine = !tb.enabled
-          ? (tb.systemAutoHide == null ? 'Windows 任务栏尚未就绪' : `Windows 任务栏${tb.systemAutoHide ? '已开启系统自动隐藏' : '使用系统设置'} · 检测到 ${tb.taskbarCount || 0} 块屏幕任务栏`)
-          : (tb.fullyHidden
-            ? '已完全隐藏 Windows 任务栏 · 适合搭配 macOS 经典 Dock 单独使用'
-            : `已启用「${effectLabel}」${tb.autoHide ? ' · 已开启自动隐藏' : ''} · 系统版本 Build ${tb.windowsBuild || '--'}`);
+        const focusedToggle = document.activeElement?.dataset.tbToggle;
+        const focusedCheck = document.activeElement?.hasAttribute('data-tb-check');
+        const insets = tb.primaryWorkInsets;
+        const edges = [['bottom','底部'],['top','顶部'],['left','左侧'],['right','右侧']];
+        const workArea = edges.every(([side]) => Number.isInteger(insets?.[side]) && insets[side] >= 0)
+          ? '主屏工作区：' + edges.filter(([side]) => side === 'bottom' || insets[side])
+            .map(([side, label]) => `${label}保留 ${insets[side]} px`).join('，')
+          : '';
+        let statusLine = 'Windows 任务栏尚未就绪';
+        if (tb.systemAutoHide != null) {
+          if (!tb.enabled) {
+            statusLine = `Windows 任务栏${tb.systemAutoHide ? '已开启系统自动隐藏' : '使用系统设置'} · 检测到 ${tb.taskbarCount || 0} 块屏幕任务栏`;
+          } else if (tb.fullyHidden) {
+            statusLine = `已完全隐藏 Windows 任务栏 · 系统自动隐藏已${tb.systemAutoHide ? '开启' : '关闭'}`;
+            if (tb.releaseSpace && !tb.systemAutoHide) {
+              statusLine += '。最大化扩展尚未生效，请关闭再打开下方的最大化选项。';
+            }
+          } else {
+            statusLine = `已启用「${effectLabel}」${tb.systemAutoHide ? ' · 已开启自动隐藏' : ''} · 系统版本 Build ${tb.windowsBuild || '--'}`;
+          }
+        }
         body.innerHTML = `
           <h3 class="settings-page-title">任务栏美化</h3>
-          <div class="group-label">透明材质与沉浸隐藏（借鉴 Lume 任务栏体验，实时生效且可随时一键恢复）</div>
+          <div class="group-label">外观与隐藏方式</div>
           <div class="setting-group">
             <div class="setting-row">
               <div class="row-copy">
-                <div class="row-title">启用任务栏美化</div>
-                <div class="row-desc">${esc(statusLine)}</div>
+                <div class="row-title" id="taskbarEnabledLabel">启用任务栏美化</div>
+                <div class="row-desc" role="status">${esc(statusLine)}${workArea ? `<br>${esc(workArea)}` : ''}</div>
               </div>
-              <button class="lume-switch" role="switch" aria-checked="${!!tb.enabled}" data-tb-toggle="enabled"></button>
+              <button class="action-pill" data-tb-check>重新检测</button>
+              <button class="lume-switch" role="switch" aria-labelledby="taskbarEnabledLabel" aria-checked="${!!tb.enabled}" data-tb-toggle="enabled"></button>
             </div>
             <div class="setting-row">
               <div class="row-copy">
@@ -6530,18 +6660,28 @@ svg { display: block; }
             </div>
             <div class="setting-row">
               <div class="row-copy">
-                <div class="row-title">自动隐藏系统任务栏</div>
-                <div class="row-desc">平时收起，鼠标移到任务栏所在的屏幕边缘时滑出</div>
+                <div class="row-title" id="taskbarAutoLabel">自动隐藏系统任务栏</div>
+                <div class="row-desc">收起任务栏，最大化窗口可用更多空间。鼠标碰到屏幕边缘时任务栏滑出。</div>
               </div>
-              <button class="lume-switch" role="switch" aria-checked="${!!tb.autoHide}" data-tb-toggle="autoHide"></button>
+              <button class="lume-switch" role="switch" aria-labelledby="taskbarAutoLabel" aria-checked="${!!tb.autoHide}" data-tb-toggle="autoHide"></button>
             </div>
             <div class="setting-row">
               <div class="row-copy">
-                <div class="row-title">完全隐藏系统任务栏</div>
-                <div class="row-desc">只在 HarborDock 运行时隐藏，不开启 Windows 自动隐藏。最大化窗口可能保留任务栏区域。</div>
+                <div class="row-title" id="taskbarHiddenLabel">完全隐藏系统任务栏</div>
+                <div class="row-desc">碰到屏幕边缘也不弹出。默认沿用 Windows 原有的自动隐藏设置。</div>
               </div>
-              <button class="lume-switch" role="switch" aria-checked="${!!tb.fullyHidden}" data-tb-toggle="fullyHidden"></button>
+              <button class="lume-switch" role="switch" aria-labelledby="taskbarHiddenLabel" aria-checked="${!!tb.fullyHidden}" data-tb-toggle="fullyHidden"></button>
             </div>
+            ${tb.fullyHidden ? `
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title" id="taskbarReleaseLabel">最大化窗口使用任务栏区域</div>
+                <div class="row-desc">${tb.originalAutoHide
+                  ? 'Windows 原本已开启自动隐藏，关闭此选项也会沿用原设置。'
+                  : '运行期间临时开启 Windows 自动隐藏，任务栏仍完全隐藏。关闭此选项或退出后恢复原设置。'}已有窗口可先还原再最大化。</div>
+              </div>
+              <button class="lume-switch" role="switch" aria-labelledby="taskbarReleaseLabel" aria-checked="${!!tb.releaseSpace}" data-tb-toggle="releaseSpace"></button>
+            </div>` : ''}
           </div>
           <div class="group-label">安全恢复与说明</div>
           <div class="setting-group">
@@ -6553,6 +6693,8 @@ svg { display: block; }
               <button class="action-pill" data-tb-reset="1">一键恢复默认</button>
             </div>
           </div>`;
+        if (focusedToggle) body.querySelector(`[data-tb-toggle="${focusedToggle}"]`)?.focus({preventScroll:true});
+        if (focusedCheck) body.querySelector('[data-tb-check]')?.focus({preventScroll:true});
         return;
       }
 
@@ -6894,6 +7036,8 @@ svg { display: block; }
       const outDev = (S.audio && S.audio.deviceName) ? `当前输出：${S.audio.deviceName}` : '网易云音乐、QQ 音乐、Spotify 等桌面播放器';
       const specRunning = !!((S.widgets || []).find(w => w.key === 'spectrum' && w.running));
       const top = topSurface(S);
+      const smooth = S.desktopStyle === 'smooth';
+      const capsule = smooth && S.dock?.visible;
       const audioSessions = (S.audio && Array.isArray(S.audio.sessions)) ? S.audio.sessions : [];
       body.innerHTML = `
         <h3 class="settings-page-title">音乐与音频频谱</h3>
@@ -6928,12 +7072,12 @@ svg { display: block; }
               : `<button class="action-pill primary" data-menubar-toggle="1">${uiText('开启顶栏','開啟頂部狀態列','Show Menu Bar')}</button>`}
           </div>
         </div>` : `
-        <div class="group-label">灵动岛歌词与快控</div>
+        <div class="group-label">${smooth ? '灵动岛与 Smooth 活动胶囊' : '灵动岛歌词与快控'}</div>
         <div class="setting-group">
           <div class="setting-row">
             <div class="row-copy">
-              <div class="row-title">跟随播放逐行显示歌词</div>
-              <div class="row-desc">灵动岛显示曲名和播放器提供的封面、进度。曲名、歌手和进度齐全时，自动从 LRCLIB 匹配同步歌词；缺少歌词时保留曲目信息。</div>
+              <div class="row-title" id="musicLyricState">逐行歌词 · 等待读取</div>
+              <div class="row-desc">获取曲名、歌手和播放进度后，从 LRCLIB 匹配歌词。没有歌词时保留曲名。${smooth ? '单击活动胶囊查看歌词和可用快控，右键打开菜单。' : ''}</div>
             </div>
             <div style="display:flex;gap:8px;flex-shrink:0;">
               ${top.running
@@ -6943,10 +7087,10 @@ svg { display: block; }
           </div>
           <div class="setting-row">
             <div class="row-copy">
-              <div class="row-title">灵动岛滚轮独立调音与切歌</div>
-              <div class="row-desc">在收起的灵动岛上滚动调节播放器音量，找不到对应音频会话时调节系统音量。播放器支持快控时，按住 Shift 滚动可切歌。展开后滚动切换标签页。</div>
+              <div class="row-title" id="musicWheelState">滚轮调音 · 等待读取</div>
+              <div class="row-desc">收起的灵动岛${smooth ? '或右侧活动胶囊' : ''}显示音乐时，滚动调播放器音量。找不到对应会话时调系统音量，匹配冲突时不调整。灵动岛展开后滚动切换标签页。</div>
             </div>
-            <span class="badge-tag" style="white-space:nowrap">${top.running ? '灵动岛运行中' : '需开启灵动岛'}</span>
+            <span class="badge-tag" style="white-space:nowrap">${capsule ? (top.running ? '灵动岛 + 胶囊' : '活动胶囊') : top.running ? '灵动岛运行中' : '需开启灵动岛'}</span>
           </div>
         </div>`}
         <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;">
@@ -7210,79 +7354,83 @@ svg { display: block; }
 
   function applyDownloadProgress(msg) {
     if (!S || !S.wallpapers || !msg) return;
+    let changedIndices = null;
     if (msg.downloadCenter) {
-      S.wallpapers.downloadCenter = msg.downloadCenter;
       S.wallpapers.downloads = msg.downloadCenter;
-      if (typeof msg.seq === 'number') lastProgressSeq = msg.seq;
+      lastProgressSeq = typeof msg.seq === 'number' ? msg.seq : null;
     } else if (Array.isArray(msg.delta)) {
       if (typeof msg.seq !== 'number' || typeof msg.baseSeq !== 'number' || lastProgressSeq !== msg.baseSeq) {
         scheduleDownloadResync();
         return;
       }
-      const dc = S.wallpapers.downloadCenter || S.wallpapers.downloads;
-      const tasks = dc && Array.isArray(dc.tasks) ? dc.tasks : null;
-      if (!tasks) {
+      const tasks = S.wallpapers.downloads?.tasks;
+      if (!Array.isArray(tasks)) {
         scheduleDownloadResync();
         return;
       }
-      const byId = new Map(tasks.map(task => [task.id, task]));
+      const byId = new Map(tasks.map((task, index) => [task.id, index]));
       if (msg.delta.some(entry => !entry || !byId.has(entry.id))) {
         scheduleDownloadResync();
         return;
       }
-      msg.delta.forEach(entry => {
-        const task = byId.get(entry.id);
+      changedIndices = msg.delta.map(entry => {
+        const index = byId.get(entry.id);
+        const task = tasks[index];
         if (entry.receivedBytes !== undefined) task.receivedBytes = entry.receivedBytes;
         if (entry.totalBytes !== undefined) task.totalBytes = entry.totalBytes;
         if (entry.speedBytesPerSec !== undefined) task.speedBytesPerSec = entry.speedBytesPerSec;
         if (entry.connections !== undefined) task.connections = entry.connections;
         if (entry.stage !== undefined) task.stage = entry.stage;
         if (entry.updatedAt !== undefined) task.updatedAt = entry.updatedAt;
+        return index;
       });
       lastProgressSeq = msg.seq;
     }
     if (S.wallpapers.online && msg.onlineDownload !== undefined) {
       S.wallpapers.online.download = msg.onlineDownload;
     }
-    const dc = S.wallpapers.downloadCenter || {};
+    const dc = S.wallpapers.downloads || {};
     const tasks = Array.isArray(dc.tasks) ? dc.tasks : [];
     const dlTabBtn = document.getElementById('wpDownloadsTab');
-    if (dlTabBtn) {
+    if (dlTabBtn && !changedIndices) {
       dlTabBtn.textContent = '下载中心' + (dc.activeCount ? ` (${dc.activeCount} 进行中)` : (tasks.length ? ` (${tasks.length})` : ''));
     }
-    if (activeTab !== 'wallpapers' || activeDetail) return;
+    if (activeTab !== 'wallpapers' || activeDetail || !['downloads','online'].includes(wpFilter) || changedIndices?.length === 0) return;
+    const indices = changedIndices ?? Array.from(tasks.keys());
     if (wpFilter === 'downloads') {
       const rows = document.querySelectorAll('#wallpaperGrid .wp-dl-row');
-      if (rows.length !== tasks.length || tasks.some((task, index) =>
-        rows[index].dataset.taskId !== task.id || rows[index].dataset.taskStatus !== task.status)) {
+      if (rows.length !== tasks.length || indices.some(index =>
+        rows[index].dataset.taskId !== tasks[index].id || rows[index].dataset.taskStatus !== tasks[index].status)) {
         renderWallpaperGrid();
         return;
       }
-      tasks.forEach((task, index) => {
+      indices.forEach(index => {
+        const task = tasks[index];
         const row = rows[index];
         const { pct, meta } = wallpaperTaskStats(task);
         const details = row.querySelector('.wp-dl-meta');
         if (details.textContent !== meta) details.textContent = meta;
         const bar = row.querySelector('.wp-dl-fill');
-        if (bar) bar.style.width = `${pct || 6}%`;
+        if (bar) {
+          bar.parentElement.toggleAttribute('hidden', pct === null);
+          bar.style.width = `${pct ?? 0}%`;
+        }
       });
       return;
     }
-    if (wpFilter === 'online') {
-      tasks.forEach(t => {
-        if (t.status !== 'downloading' && t.status !== 'queued') return;
-        const btn = document.querySelector(`[data-online-dl-btn="${CSS.escape(t.itemId || '')}"]`);
-        if (btn) {
-          const pct = t.totalBytes > 0 ? Math.min(99, Math.round((t.receivedBytes / t.totalBytes) * 100)) : 0;
-          btn.title = t.stage || '点击前往下载中心查看进度与暂停/取消';
-          btn.textContent = t.stage ? (/尝试|重试/.test(t.stage) ? '重试中…' : '连接中…') : `下载中 ${pct}%`;
-        }
-      });
-    }
+    indices.forEach(index => {
+      const task = tasks[index];
+      if (task.status !== 'downloading' && task.status !== 'queued') return;
+      const btn = document.querySelector(`[data-online-dl-btn="${CSS.escape(task.itemId || '')}"]`);
+      if (btn) {
+        btn.title = task.stage || '点击前往下载中心查看进度与暂停/取消';
+        btn.textContent = onlineTransferLabel(task);
+      }
+    });
   }
 
   function beautyGridKey() {
-    return `beauty:${JSON.stringify([S.app?.studioTheme, S.app?.language, S.desktopStyle, dockReflectionVisible(S), searchQuery])}:`;
+    return `beauty:${JSON.stringify([S.app?.studioTheme, S.app?.language, S.desktopStyle, dockReflectionVisible(S), beautyQuery])}:`;
   }
 
   function computeCurrentViewSig() {
@@ -7314,7 +7462,7 @@ svg { display: block; }
           desktopOrgQuery,
         };
       } else if (activeDetail === 'music') {
-        slice = { spectrum: S.widgets?.find(widget => widget.key === 'spectrum'), top: topSurface(S), audio: S.audio };
+        slice = { spectrum: S.widgets?.find(widget => widget.key === 'spectrum'), top: topSurface(S), style:S.desktopStyle, dock:S.dock?.visible, audio: S.audio };
       } else if (activeDetail === 'performance') {
         slice = { perfOnly: true };
       } else {
@@ -7326,7 +7474,7 @@ svg { display: block; }
       return beautyGridKey() + !!S.dock?.visible + ':' + topSurface(S).enabled;
     }
     if (activeTab === 'wallpapers') {
-      return 'wallpapers:' + theme + ':' + wpFilter + ':' + wpCategory + ':' + (wpCarouselOnly ? 1 : 0) + ':' + searchQuery + ':' + JSON.stringify(S.wallpapers || {});
+      return 'wallpapers:' + theme + ':' + wpFilter + ':' + wpCategory + ':' + (wpCarouselOnly ? 1 : 0) + ':' + wallpaperQuery + ':' + JSON.stringify(S.wallpapers || {});
     }
     if (activeTab === 'settings') {
       return 'settings:' + activeSettingsSec + ':' + theme + ':' + JSON.stringify({
@@ -7347,7 +7495,7 @@ svg { display: block; }
   }
 
   function computeHomeWpSig() {
-    return JSON.stringify([S.wallpapers.revision, S.wallpapers.homeCarouselPaths, homeWpShuffleNonce]);
+    return JSON.stringify([S.wallpapers.revision, S.wallpapers.homeCarouselPaths, homeWpShuffleNonce, S.app.language]);
   }
 
   function applyStudioLanguage(language) {
@@ -7363,10 +7511,30 @@ svg { display: block; }
     document.querySelectorAll('#moduleTabs [data-tab]').forEach(button => button.textContent = tabs[button.dataset.tab]);
     document.querySelectorAll('#appSettingsNav [data-sec]').forEach(button => button.querySelector('span').textContent = sections[button.dataset.sec]);
     document.querySelector('#view-settings .settings-nav-title').textContent = tabs.settings;
-    document.getElementById('globalSearch').placeholder = uiText('搜索模块、组件或壁纸','搜尋模組、小工具或桌布','Search desktop and wallpapers');
+    document.getElementById('moduleToolbar').setAttribute('aria-label', uiText('主导航','主導覽','Main navigation'));
+    syncModuleSearch();
+    const guide = document.querySelector('.setup-entry[data-open-onboarding]');
+    guide.textContent = uiText('新手引导','新手引導','Guide');
+    guide.title = uiText('重新查看新手引导','重新查看新手引導','Review the guide');
     document.getElementById('heroGoBeauty').textContent = uiText('探索桌面美化','探索桌面美化','Customize desktop');
     document.getElementById('homeMinimalBeauty').textContent = uiText('一键极简美化','一鍵極簡美化','Minimal setup');
     document.getElementById('homeRestoreDesktop').textContent = uiText('恢复系统桌面','還原系統桌面','Restore desktop');
+    document.querySelector('.hero-quick-links [data-launch="--quick-center"]').textContent = uiText('控制中心','控制中心','Control Center');
+    document.querySelector('.hero-quick-links [data-launch="--launcher"]').textContent = uiText('启动台','啟動台','Launcher');
+    document.querySelector('.mini-island-arrow').textContent = uiText('配置 →','設定 →','Settings →');
+    const meters = [
+      [uiText('处理器','處理器','CPU'), uiText('查看处理器实时监控曲线','檢視處理器即時監控曲線','View live CPU usage')],
+      [uiText('物理内存','實體記憶體','Memory'), uiText('查看物理内存占用详情','檢視實體記憶體使用情形','View memory usage')],
+      [uiText('图形 GPU','圖形 GPU','GPU'), uiText('查看图形处理器监控详情','檢視圖形處理器使用情形','View GPU usage')],
+    ];
+    document.querySelectorAll('.mini-wcard').forEach((card, index) => {
+      card.querySelector('.mini-wcard-k').textContent = meters[index][0];
+      card.title = meters[index][1];
+    });
+    document.getElementById('homeShuffleWp').title = uiText('重新随机抽取本地壁纸','重新隨機選取本機桌布','Shuffle local wallpapers');
+    document.getElementById('homeClearCarouselWp').textContent = uiText('切回随机','切回隨機','Reset picks');
+    document.getElementById('homeClearCarouselWp').title = uiText('清空自选，恢复每次随机 6 张','清空自選，恢復每次隨機 6 張','Clear picks and show six random wallpapers');
+    document.getElementById('homeGoOnlineWp').textContent = uiText('在线壁纸','線上桌布','Online');
     lastHeroKey = null;
     setHero(heroIndex, false);
   }
@@ -7404,9 +7572,13 @@ svg { display: block; }
     const top = topSurface(S);
     const style = desktopStyleName(S.desktopStyle);
     const smooth = S.desktopStyle === 'smooth';
-    const activeTop = smooth ? !!S.dock?.visible : top.running;
-    const statusLabel = smooth ? uiText('活动胶囊','活動膠囊','Activity pill') : top.title;
-    document.getElementById('heroIslandStatus').textContent = `${style} · ${statusLabel} ${activeTop ? uiText('已开启','已開啟','On') : uiText('未运行','未執行','Off')}`;
+    const capsule = smooth && !!S.dock?.visible;
+    const activeTop = top.running || capsule;
+    const onOff = active => active ? uiText('开','開','On') : uiText('关','關','Off');
+    document.getElementById('heroIslandStatus').textContent = smooth
+      ? `${top.title} ${onOff(top.running)} · ${uiText('活动胶囊','活動膠囊','Activity pill')} ${onOff(capsule)}`
+      : `${style} · ${top.title} ${top.running ? uiText('已开启','已開啟','On') : uiText('未运行','未執行','Off')}`;
+    document.getElementById('heroStatusPill').title = uiText(`打开${top.title}设置`,`開啟${top.title}設定`,`Open ${top.title} settings`);
     const statusDot = document.getElementById('heroStatusDot');
     if (statusDot) {
       statusDot.style.background = activeTop ? '#34d399' : '#94a3b8';
@@ -7416,19 +7588,14 @@ svg { display: block; }
     if (heroWidgetsLabel) {
       const widgets = galleryWidgets(S.widgets);
       const activeW = widgets.filter(widget => widget.running).length;
-      heroWidgetsLabel.textContent = `${uiText('桌面组件','桌面小工具','Widgets')} · ${activeW} / ${widgets.length} ${uiText('运行中','執行中','active')}`;
+      heroWidgetsLabel.textContent = uiText(`组件 · ${activeW}/${widgets.length} 运行中`,`小工具 · ${activeW}/${widgets.length} 執行中`,`Widgets · ${activeW}/${widgets.length}`);
     }
     const heroDockLabel = document.getElementById('heroDockLabel');
     if (heroDockLabel) {
       const dockVis = !!(S.dock && S.dock.visible);
       heroDockLabel.textContent = dockVis ? uiText('Dock 栏 · 显示中','Dock 欄 · 顯示中','Dock · Visible') : uiText('Dock 栏 · 已隐藏','Dock 欄 · 已隱藏','Dock · Hidden');
     }
-    const styleBtn = document.getElementById('heroToggleStyle');
-    if (styleBtn) {
-      styleBtn.setAttribute('aria-label', uiText('桌面风格','桌面風格','Desktop style'));
-      for (const option of styleBtn.options) option.textContent = desktopStyleName(option.value);
-      styleBtn.value = S.desktopStyle || 'fusion';
-    }
+    syncHeroStyle();
     document.getElementById('heroToggleIsland').textContent = (top.enabled ? uiText('关闭','關閉','Hide ') : uiText('开启','開啟','Show ')) + top.title;
 
     function navigateToPage(page) {
@@ -7599,12 +7766,13 @@ svg { display: block; }
     }
     const updToggleBtn = e.target.closest('[data-upd-toggle]');
     if (updToggleBtn) {
+      if (updToggleBtn.getAttribute('aria-pressed') === 'true') return;
       const key = updToggleBtn.dataset.updToggle;
-      const nextVal = updToggleBtn.getAttribute('aria-checked') !== 'true';
+      const nextVal = key === 'includePrerelease' ? updToggleBtn.dataset.value === 'true' : updToggleBtn.getAttribute('aria-checked') !== 'true';
       const payload = { [key]: nextVal };
       if (key === 'mirrorsEnabled') payload.toast = nextVal ? '已启用 GitHub 镜像加速' : '已暂停 GitHub 镜像加速';
       if (key === 'rememberLastChannel') payload.toast = nextVal ? '已开启记住最近可用通道' : '已关闭记住最近可用通道';
-      if (key === 'includePrerelease') payload.toast = nextVal ? '已开启接收预览版更新' : '已切换为仅接收正式版更新';
+      if (key === 'includePrerelease') payload.toast = nextVal ? '已选择正式版和预览版' : '已选择仅正式版';
       const res = await rpc('setUpdateChannelConfig', payload);
       if (res && res.update) syncUpdateState(res.update);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
@@ -7930,22 +8098,36 @@ svg { display: block; }
     if (res && res.state) syncState(res.state);
     if (res && (res.message || res.error)) toast(res.message || res.error);
   });
+  function syncHeroStyle() {
+    const group = document.getElementById('heroToggleStyle');
+    group.setAttribute('aria-label', uiText('桌面风格','桌面風格','Desktop style'));
+    for (const option of group.elements) {
+      option.nextElementSibling.textContent = desktopStyleName(option.value);
+      if (!group.disabled) option.checked = option.value === (S?.desktopStyle || 'fusion');
+    }
+  }
+
   document.getElementById('heroToggleStyle').addEventListener('change', async event => {
-    const choice = event.currentTarget;
-    choice.disabled = true;
+    const group = event.currentTarget;
+    if (group.disabled || !event.target.checked) return;
+    const hadFocus = group.contains(document.activeElement);
+    group.disabled = true;
     try {
-      const res = await rpc('setDesktopStyle', { style: choice.value });
+      const res = await rpc('setDesktopStyle', { style: event.target.value });
       if (res?.state) syncState(res.state);
       if (res?.error || res?.toast) toast(res.error || res.toast);
     } finally {
-      choice.value = S?.desktopStyle || 'fusion';
-      choice.disabled = false;
+      group.disabled = false;
+      syncHeroStyle();
+      if (hadFocus && (document.activeElement === document.body || group.contains(document.activeElement))) {
+        group.querySelector(':checked')?.focus({preventScroll:true});
+      }
     }
   });
   document.getElementById('heroToggleIsland').addEventListener('click', async () => {
     const res = await rpc(topSurface(S).action);
     if (res && res.state) syncState(res.state);
-    if (res && res.toast) toast(res.toast);
+    toast(res?.error || res?.toast);
   });
   document.getElementById('heroPrev').addEventListener('click', () => { setHero(heroIndex - 1); resetHeroAuto(); });
   document.getElementById('heroNext').addEventListener('click', () => { setHero(heroIndex + 1); resetHeroAuto(); });
@@ -7959,12 +8141,22 @@ svg { display: block; }
     if (btn) switchTab(btn.dataset.tab);
   });
 
-  document.getElementById('globalSearch').addEventListener('input', (e) => {
-    searchQuery = e.target.value;
-    if (activeTab === 'home' && searchQuery.trim()) switchTab('beauty');
+  function filterModules(event) {
+    if (event.isComposing || activeDetail) return;
+    const query = moduleSearch.value;
+    if (activeTab === 'wallpapers') {
+      if (wallpaperQuery === query) return;
+      wallpaperQuery = query;
+      renderWallpaperGrid();
+      return;
+    }
+    if (beautyQuery === query) return;
+    beautyQuery = query;
     if (activeTab === 'beauty') renderBeautyGrid();
-    if (activeTab === 'wallpapers') renderWallpaperGrid();
-  });
+    else if (query.trim()) switchTab('beauty');
+  }
+  moduleSearch.addEventListener('input', filterModules);
+  moduleSearch.addEventListener('compositionend', filterModules);
 
   const themePop = document.getElementById('themePopover');
   document.getElementById('themeBtn').addEventListener('click', (e) => {
@@ -7995,7 +8187,7 @@ svg { display: block; }
       const action = tog.dataset.toggle === 'dock' ? 'toggleDock' : topSurface(S).action;
       const res = await rpc(action);
       if (res && res.state) syncState(res.state);
-      if (res && res.toast) toast(res.toast);
+      toast(res?.error || res?.toast);
       return;
     }
     const det = e.target.closest('[data-detail]');
@@ -8234,18 +8426,46 @@ svg { display: block; }
       if (res && res.error) toast(res.error);
       return;
     }
+    const tbCheck = e.target.closest('[data-tb-check]');
+    if (tbCheck) {
+      if (tbCheck.getAttribute('aria-disabled') === 'true') return;
+      tbCheck.setAttribute('aria-disabled', 'true');
+      try {
+        const result = await rpc('getTaskbarStatus');
+        if (!tbCheck.isConnected) return;
+        if (!result?.ok || !result.taskbar) {
+          toast(result?.error || '未能读取任务栏状态');
+        } else {
+          S.taskbar = result.taskbar;
+          const viewSig = computeCurrentViewSig();
+          if (viewSig !== lastSyncViewSig) {
+            lastSyncViewSig = viewSig;
+            renderDetail();
+          }
+        }
+      } finally {
+        tbCheck.removeAttribute('aria-disabled');
+      }
+      return;
+    }
     const tbTog = e.target.closest('[data-tb-toggle]');
     if (tbTog) {
+      if (tbTog.getAttribute('aria-disabled') === 'true') return;
       const tb = (S && S.taskbar) || { enabled: false, effect: 'transparent', autoHide: false, fullyHidden: false };
       const field = tbTog.dataset.tbToggle;
-      const next = field === 'enabled' ? { enabled: !tb.enabled } : {
+      const next = field === 'enabled' ? { enabled: !tb.enabled } : field === 'releaseSpace' ? { releaseSpace: !tb.releaseSpace } : {
         enabled: true,
         autoHide: field === 'autoHide' && !tb.autoHide,
         fullyHidden: field === 'fullyHidden' && !tb.fullyHidden
       };
-      const res = await rpc('setTaskbarPolicy', next);
-      if (res && res.state) syncState(res.state);
-      if (res && (res.message || res.error)) toast(res.message || res.error);
+      tbTog.setAttribute('aria-disabled', 'true');
+      try {
+        const res = await rpc('setTaskbarPolicy', next);
+        if (res && res.state) syncState(res.state);
+        if (res && (res.message || res.error)) toast(res.message || res.error);
+      } finally {
+        tbTog.removeAttribute('aria-disabled');
+      }
       return;
     }
     const tbEff = e.target.closest('[data-tb-effect]');
@@ -8785,6 +9005,7 @@ svg { display: block; }
     const wpF = e.target.closest('[data-wp-filter]');
     if (wpF) {
       wpFilter = wpF.dataset.wpFilter;
+      syncModuleSearch();
       renderWallpaperGrid();
       animateStagger(document.getElementById('wallpaperGrid'), '.wp-card', 12);
       return;

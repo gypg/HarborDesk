@@ -88,6 +88,11 @@ pub fn webview2_runtime_version() -> Option<String> {
     None
 }
 
+#[cfg(windows)]
+pub fn run_activity_island() -> Result<(), String> {
+    harbor_activity_island::run_notifying(notify_studio_state_changed)
+}
+
 pub fn run_studio(initial_page: Option<&str>) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -159,17 +164,26 @@ fn open_glass_widget(kind: &str, toggle: bool) -> Result<(), String> {
 pub fn run_tray_popup(anchor: Option<[i32; 4]>) -> Result<(), String> {
     #[cfg(windows)]
     {
-        if !harbor_app_preferences::shell_state::load_from_env().taskbar_fully_hidden
+        let shell = harbor_app_preferences::shell_state::load_from_env();
+        if shell.dock_style() != harbor_app_preferences::shell_state::DockStyle::Smooth
+            && !shell.taskbar_fully_hidden
             && tray_popup::open_native_tray_overflow(anchor) {
             return Ok(());
         }
-        host::run_host(host::HostKind::TrayPopup { anchor })
+        host::run_host(host::HostKind::TrayPopup { anchor, favorites: false })
     }
     #[cfg(not(windows))]
     {
         let _ = anchor;
         Err("harbor-studio 仅支持 Windows".into())
     }
+}
+
+pub fn run_tray_favorites(anchor: Option<[i32; 4]>) -> Result<(), String> {
+    #[cfg(windows)]
+    return host::run_host(host::HostKind::TrayPopup { anchor, favorites: true });
+    #[cfg(not(windows))]
+    run_tray_popup(anchor)
 }
 
 pub fn prewarm_launcher_catalog() {

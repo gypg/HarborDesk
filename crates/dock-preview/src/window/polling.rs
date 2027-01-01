@@ -21,6 +21,7 @@ unsafe fn schedule(dock: HWND, mode: Mode) {
         ui.polling = mode;
         if mode != Mode::Idle {
             ui.smooth_feed = None;
+            ui.scene.capsule = Default::default();
         }
     });
     KillTimer(dock, RUNNING_POLL_TIMER);

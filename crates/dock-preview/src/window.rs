@@ -126,6 +126,7 @@ struct Ui {
     reflection: bool,
     macos_style: bool,
     smooth_feed: Option<smooth::Feed>,
+    tray_feed: smooth::pins::Feed,
     dock_size: harbor_app_preferences::shell_state::DockSize,
     sizing: sizing::Editor,
     motion: harbor_app_preferences::shell_state::DockMotion,
@@ -159,6 +160,7 @@ impl Ui {
         self.macos_style = style == DockStyle::Classic;
         if style != DockStyle::Smooth {
             self.smooth_feed = None;
+            self.tray_feed.invalidate();
         }
         self.scene.set_style(style);
         self.running_signature.clear();
@@ -498,7 +500,9 @@ unsafe fn command(h: HWND, id: u32) {
         SYNC_DOCK_SIZE => return sizing::reload(h),
         _ => {}
     }
-    if matches!(id, 113 | 121..=124 | 182 | 187 | 188 | smooth::STYLE) || id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT {
+    let saved_layout = id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT;
+    let saved_style = id as usize == harbor_studio::quick_setup::APPLY_SAVED_STYLE;
+    if matches!(id, 113 | 121..=124 | 182 | 187 | 188 | smooth::STYLE) || saved_layout || saved_style {
         sizing::cancel(h);
     }
     if matches!(id, smooth::ACTIVITY | smooth::CONTROLS | smooth::TRAY) {
@@ -523,19 +527,12 @@ unsafe fn command(h: HWND, id: u32) {
     }
     if id == 181 {
         let interactive = with(|u| u.action_log.is_none()).unwrap_or(false);
-        let was_open = FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null()) != 0;
-        let _ = crate::actions::toggle_activity_island_in_process();
-        if interactive {
-            let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
-                s.island_enabled = !was_open;
-            });
+        if let Err(error) = harbor_studio::bridge::toggle_activity_island(
+            interactive, crate::actions::open_activity_island_in_process,
+        ) {
+            with(|ui| ui.notice = Some(error));
+            refresh(h);
         }
-        let _ = std::thread::Builder::new()
-            .name("harbor-sync-island".into())
-            .spawn(|| {
-                std::thread::sleep(std::time::Duration::from_millis(240));
-                harbor_studio::notify_studio_state_changed();
-            });
         return;
     }
     if id as usize == harbor_studio::bridge::SYNC_DOCK_BEHAVIOR {
@@ -574,6 +571,7 @@ unsafe fn command(h: HWND, id: u32) {
         } else {
             ShowWindow(h, SW_SHOWNORMAL);
         }
+        harbor_studio::notify_studio_state_changed();
         return;
     }
     if id == 183 {
@@ -621,8 +619,7 @@ unsafe fn command(h: HWND, id: u32) {
         harbor_studio::notify_studio_state_changed();
         return;
     }
-    let saved_layout = id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT;
-    if matches!(id, 187 | 188 | smooth::STYLE) || saved_layout {
+    if matches!(id, 187 | 188 | smooth::STYLE) || saved_layout || saved_style {
         let style = match id {
             188 => DockStyle::Classic,
             smooth::STYLE => DockStyle::Smooth,
@@ -630,7 +627,7 @@ unsafe fn command(h: HWND, id: u32) {
         };
         let interactive = with(|u| u.action_log.is_none()).unwrap_or(false);
         if !interactive {
-            if !saved_layout {
+            if !saved_layout && !saved_style {
                 with(|ui| {
                     ui.dock_size = Default::default();
                     ui.set_style(style);
@@ -640,7 +637,7 @@ unsafe fn command(h: HWND, id: u32) {
             }
             return;
         }
-        let shell = if saved_layout {
+        let shell = if saved_layout || saved_style {
             let state = harbor_app_preferences::shell_state::load_from_env();
             edge_host::set_edge(h, layout_edge(&state.dock_edge));
             state
@@ -657,10 +654,11 @@ unsafe fn command(h: HWND, id: u32) {
             }
         };
         let (menubar, island) = (shell.menubar_enabled, shell.island_enabled);
+        let sync_island = saved_layout || shell.dock_style() != DockStyle::Smooth;
         if !menubar {
             crate::actions::close_menubar_in_process();
         }
-        if !island {
+        if sync_island && !island {
             crate::actions::close_activity_island_in_process();
         }
         with(|ui| {
@@ -672,7 +670,7 @@ unsafe fn command(h: HWND, id: u32) {
             smooth::poll(ui);
         });
         window_preview::theme_changed();
-        if island && FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null()) == 0 {
+        if sync_island && island && FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null()) == 0 {
             let _ = crate::actions::open_activity_island_in_process();
         }
         if menubar {
@@ -682,12 +680,7 @@ unsafe fn command(h: HWND, id: u32) {
         edge_host::reanchor(h);
         update_menu(h);
         refresh(h);
-        let _ = std::thread::Builder::new()
-            .name("harbor-sync-layout".into())
-            .spawn(|| {
-                std::thread::sleep(std::time::Duration::from_millis(240));
-                harbor_studio::notify_studio_state_changed();
-            });
+        harbor_studio::notify_studio_state_changed();
         return;
     }
     if id == 189 {
@@ -1059,6 +1052,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             telemetry::finish("gdi");
             0
         }
+        WM_MOUSEWHEEL if smooth::wheel(h, w, l) => 0,
         WM_MOUSEMOVE | LEAVE if with(|ui| ui.drop_hint.is_some()) == Some(true) => 0,
         WM_MOUSEMOVE => {
             if sizing::active() {
@@ -1069,8 +1063,15 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                 hover_label::hide();
                 return 0;
             }
-            let pos = view(h).pos(l as i16 as i32, ((l as usize) >> 16) as i16 as i32);
-            let change = with(|u| u.scene.pointer(Some(pos))).unwrap_or(false);
+            let viewport = view(h);
+            let horizontal = l as i16 as i32;
+            let vertical = (l >> 16) as i16 as i32;
+            let pos = viewport.pos(horizontal, vertical);
+            let change = with(|ui| {
+                let hover = ui.scene.card_at(viewport, horizontal, vertical);
+                let old = std::mem::replace(&mut ui.scene.capsule.hover, hover);
+                ui.scene.pointer(Some(pos)) || old != hover
+            }).unwrap_or(false);
             if telemetry::track_system_cursor() && with(|u| !u.tracking) == Some(true) {
                 let mut track = TRACKMOUSEEVENT {
                     cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
@@ -1095,7 +1096,8 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             }
             if with(|u| {
                 u.tracking = false;
-                u.scene.pointer(None)
+                let hovered = u.scene.capsule.hover.take().is_some();
+                u.scene.pointer(None) || hovered
             }) == Some(true)
             {
                 animate(h);
@@ -1147,6 +1149,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             input::drop_file(h, w);
             0
         }
+        WM_KILLFOCUS => {
+            smooth::card::close(h);
+            DefWindowProcW(h, msg, w, l)
+        }
         WM_KEYDOWN => {
             let key = w as u32;
             if key == 27 && sizing::cancel(h) {
@@ -1161,6 +1167,9 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             // A key repeat while the mouse is held must not dispatch a second
             // action. Esc above still cancels without closing the Dock.
             if with(|u| u.pressed.is_some()).unwrap_or(false) {
+                return 0;
+            }
+            if smooth::card::key(h, key, l & (1 << 30) != 0) {
                 return 0;
             }
             let cmd = match key {
@@ -1332,6 +1341,12 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             }
             hover_label::sync(h);
             hot_corners::poll(h);
+            if IsWindowVisible(h) != 0 && IsIconic(h) == 0 {
+                let pins_changed = smooth::pins::tick(h);
+                if with(smooth::tick) == Some(true) || pins_changed {
+                    InvalidateRect(h, null(), 0);
+                }
+            }
             0
         }
         0x85e1 => {
@@ -1342,6 +1357,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         WM_SIZE if w == SIZE_MINIMIZED as usize => {
             with(|u| {
                 u.ticking = false;
+                u.scene.capsule = Default::default();
                 u.scene.pointer(None);
                 u.scene.step(1. / 60., true);
                 if let Some(c) = &u.clock {
@@ -1748,6 +1764,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             reflection: saved_shell.dock_reflection,
             macos_style: is_interactive(&how) && saved_shell.desktop_style == "macos",
             smooth_feed: None,
+            tray_feed: Default::default(),
             dock_size: saved_shell.dock_size(),
             sizing: sizing::Editor::default(),
             reduced: system_reduced() || saved_shell.dock_motion().reduced,
@@ -1857,6 +1874,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                         });
                 }
                 UpdateWindow(h);
+                harbor_studio::notify_studio_state_changed();
                 harbor_app_preferences::runtime_log::info("desktop-session", "Dock 窗口及消息循环已就绪");
                 let mut m = zeroed();
                 loop {

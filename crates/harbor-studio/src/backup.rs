@@ -141,6 +141,7 @@ pub fn export(local: &Path, target: &Path) -> Result<(), String> {
             shell.owned_desktop_icons_original_hidden = None;
             shell.owned_desktop_icons_system_hidden = None;
             shell.owned_taskbar_original_auto_hide = None;
+            shell.taskbar_release_space = false;
             shell.desktop_icons_hide_source = Default::default();
             content = serde_json::to_string(&shell).map_err(|err| err.to_string())?;
         }
@@ -275,6 +276,9 @@ mod tests {
                 state.desktop_scene = DesktopScene::Work;
                 state.owned_desktop_icons_original_hidden = Some(false);
                 state.owned_desktop_icons_system_hidden = Some(false);
+                state.taskbar_enabled = true;
+                state.taskbar_fully_hidden = true;
+                state.taskbar_release_space = true;
                 state.owned_taskbar_original_auto_hide = Some(true);
             })
             .unwrap();
@@ -285,6 +289,7 @@ mod tests {
         }
         let archive = local.join("日常备份.hdbak");
         export(&local, &archive).unwrap();
+        assert!(shell_state::load_in(&local).taskbar_release_space);
         let package: Package = serde_json::from_slice(&fs::read(&archive).unwrap()).unwrap();
         assert!(!package.files["shell-state.json"].contains("ownedDesktopIconsSystemHidden"));
         let copy = local.join("recovered");
@@ -301,6 +306,7 @@ mod tests {
             assert_eq!(saved.owned_desktop_icons_original_hidden, None);
             assert_eq!(saved.owned_desktop_icons_system_hidden, None);
             assert_eq!(saved.owned_taskbar_original_auto_hide, None);
+            assert!(saved.taskbar_fully_hidden && !saved.taskbar_release_space);
             let appearance = Store::open_in(recovered.join("Appearance").join(suffix)).unwrap();
             assert_eq!(appearance.prefs(), Some(Preferences(preset)));
             assert_eq!(

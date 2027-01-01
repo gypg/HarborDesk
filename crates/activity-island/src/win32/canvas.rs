@@ -62,7 +62,6 @@ pub(super) enum IslandMaterial {
 pub(super) enum HitAction {
     CycleActivity,
     Collapse,
-    Close,
     TabMonitor,
     TabClock,
     TabFocus,
@@ -141,7 +140,7 @@ pub(super) struct RenderModel {
     pub tucked: bool,
     pub expanded: bool,
     pub active: bool,
-    pub has_media_controls: bool,
+    pub media_controls: [bool; 3],
     pub activity: Option<crate::activities::Activity>,
     pub activity_count: usize,
     pub activity_progress: Option<f32>,
@@ -210,6 +209,27 @@ pub(super) struct HitZone {
     pub rect: DipRect,
 }
 
+impl RenderModel {
+    fn compact_play(&self) -> bool {
+        self.media_controls[1] && !self.has_reminder && self.pill_w >= 200.0
+    }
+
+    fn media_buttons(&self, right: f32, top: f32) -> (f32, impl Iterator<Item = HitZone>) {
+        let [previous, toggle, next] = self.media_controls;
+        let mut center = right - 31.0;
+        let buttons = [(HitAction::Next, next), (HitAction::PlayPause, toggle), (HitAction::Previous, previous)]
+            .map(|(action, enabled)| {
+                if !enabled { return None; }
+                let radius = if action == HitAction::PlayPause { 17.0 } else { 15.0 };
+                let rect = DipRect::new(center - radius, top + 15.0 - radius, radius * 2.0, radius * 2.0);
+                center -= 38.0;
+                Some(HitZone { action, rect })
+            });
+        let text_end = buttons.iter().flatten().next_back().map_or(right - 28.0, |zone| zone.rect.x - 12.0);
+        (text_end, buttons.into_iter().rev().flatten())
+    }
+}
+
 pub(super) const COMPACT_BATTERY_W: f32 = 68.0;
 
 pub(super) fn compact_battery_rect(
@@ -223,8 +243,7 @@ pub(super) fn compact_battery_rect(
     if m.expanded || !m.has_battery || !m.show_battery || has_toast || pw < 216.0 {
         return None;
     }
-    let has_compact_play = m.has_media_controls && !m.has_reminder && pw >= 200.0;
-    let right_edge = if has_compact_play {
+    let right_edge = if m.compact_play() {
         px + pw - 36.0
     } else {
         px + pw - 8.0
@@ -242,6 +261,10 @@ fn seek_track(card_x: f32, card_w: f32, bot_y: f32) -> DipRect {
     DipRect::new(card_x + 14.0, bot_y + 65.5, (card_w - 110.0).max(80.0), 4.0)
 }
 
+fn collapse_button(right: f32, top: f32) -> DipRect {
+    DipRect::new(right - 68.0, top + 10.0, 58.0, 26.0)
+}
+
 pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
     let mut zones = Vec::new();
     if (model.tucked || model.hide_t > 0.65) && !model.expanded {
@@ -253,14 +276,9 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
     let ph = model.pill_h;
 
     if model.expanded && model.expand_t > 0.35 {
-        // Header subtle icon buttons (borderless, hover circle only)
         zones.push(HitZone {
             action: HitAction::Collapse,
-            rect: DipRect::new(px + pw - 68.0, py + 10.0, 26.0, 26.0),
-        });
-        zones.push(HitZone {
-            action: HitAction::Close,
-            rect: DipRect::new(px + pw - 36.0, py + 10.0, 26.0, 26.0),
+            rect: collapse_button(px + pw, py),
         });
         let seg_w = 340.0f32.min(pw - 24.0);
         let seg_x = px + (pw - seg_w) * 0.5;
@@ -370,7 +388,7 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
                 action: HitAction::Complete,
                 rect: DipRect::new(px + pw - 96.0, by, 72.0, 30.0),
             });
-        } else if model.has_media_controls {
+        } else if model.activity == Some(Activity::Media) {
             if model.can_seek && model.media_progress.is_some() {
                 let track = seek_track(card_x, card_w, bot_y);
                 zones.push(HitZone {
@@ -378,24 +396,14 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
                     rect: DipRect::new(track.x, track.y - 5.0, track.w, 14.0),
                 });
             }
+            let (text_end, buttons) = model.media_buttons(px + pw, by);
             if model.activity_count > 1 {
                 zones.push(HitZone {
                     action: HitAction::CycleActivity,
-                    rect: DipRect::new(card_x, bot_y, (pw - 150.0).max(24.0), 60.0),
+                    rect: DipRect::new(card_x, bot_y, (text_end - card_x).max(24.0), 60.0),
                 });
             }
-            zones.push(HitZone {
-                action: HitAction::Previous,
-                rect: DipRect::new(px + pw - 122.0, by, 30.0, 30.0),
-            });
-            zones.push(HitZone {
-                action: HitAction::PlayPause,
-                rect: DipRect::new(px + pw - 86.0, by - 2.0, 34.0, 34.0),
-            });
-            zones.push(HitZone {
-                action: HitAction::Next,
-                rect: DipRect::new(px + pw - 46.0, by, 30.0, 30.0),
-            });
+            zones.extend(buttons);
         } else if let Some(activity) = model.activity {
             if model.activity_count > 1 || activity == crate::activities::Activity::Focus {
                 zones.push(HitZone {
@@ -417,7 +425,7 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
                 rect: DipRect::new(px + 3.0, py, 30.0, ph),
             });
         }
-        if !has_toast && model.has_media_controls && !model.has_reminder && pw >= 200.0 {
+        if !has_toast && model.compact_play() {
             zones.push(HitZone {
                 action: HitAction::PlayPause,
                 rect: DipRect::new(px + pw - 32.0, py + (ph - 24.0) * 0.5, 24.0, 24.0),
@@ -955,7 +963,7 @@ impl IslandCanvas {
         let show_focus_compact = !has_toast && m.activity == Some(crate::activities::Activity::Focus);
         let multiple = !has_toast && !m.has_reminder && m.activity_count > 1;
         let has_compact_art =
-            !has_toast && m.has_media_controls && !m.has_reminder && self.cached_art_bmp.is_some();
+            !has_toast && m.activity == Some(Activity::Media) && !m.has_reminder && self.cached_art_bmp.is_some();
         let progress = m.activity.zip(m.activity_progress).filter(|_| !has_toast && !m.has_reminder);
         if multiple {
             self.brush.SetColor(&rgba(m.theme_accent, 0.32 * alpha));
@@ -1079,8 +1087,7 @@ impl IslandCanvas {
         );
 
         // Right info: active track/reminder title or calm date/weather
-        let has_compact_play =
-            !has_toast && m.has_media_controls && !m.has_reminder && pw >= 200.0;
+        let has_compact_play = !has_toast && m.compact_play();
         let bat_rect = compact_battery_rect(m, px, py, pw, ph);
         let text_x = div_x + 9.0;
         let text_right = if let Some(bat_r) = bat_rect {
@@ -1150,7 +1157,6 @@ impl IslandCanvas {
         ph: f32,
         alpha: f32,
     ) {
-        // 1. Header bar: status dot + bold clock + date/weather + borderless collapse/close icons
         let dot_color = if m.has_reminder || m.focus_running {
             0xF59E0B
         } else if m.active {
@@ -1199,39 +1205,24 @@ impl IslandCanvas {
             0.95 * alpha,
         );
 
-        // Borderless vector Collapse & Close buttons (soft circular glow ONLY on hover — ZERO square box!)
-        for (action, bx) in [
-            (HitAction::Collapse, px + pw - 68.0),
-            (HitAction::Close, px + pw - 36.0),
-        ] {
-            let cx = bx + 13.0;
-            let cy = py + 23.0;
-            let hovered = m.hover_action == Some(action);
-            let pressed = m.pressed_action == Some(action);
-            if hovered || pressed {
-                let bg_alpha = if pressed { 0.22 } else { 0.13 };
-                let bg_color = if action == HitAction::Close && hovered {
-                    0xEF4444
-                } else {
-                    0xFFFFFF
-                };
-                self.brush.SetColor(&rgba(bg_color, bg_alpha * alpha));
-                self.rt.FillEllipse(
-                    &D2D1_ELLIPSE {
-                        point: Vector2 { X: cx, Y: cy },
-                        radiusX: 12.5,
-                        radiusY: 12.5,
-                    },
-                    &self.brush,
-                );
-            }
-            let fg = if hovered { 0xFFFFFF } else { 0x94A3B8 };
-            if action == HitAction::Collapse {
-                self.draw_chevron_up(cx, cy, 4.4, fg, 0.95 * alpha);
-            } else {
-                self.draw_close_x(cx, cy, 4.0, fg, 0.95 * alpha);
-            }
-        }
+        let collapse = collapse_button(px + pw, py);
+        let hovered = m.hover_action == Some(HitAction::Collapse);
+        let pressed = m.pressed_action == Some(HitAction::Collapse);
+        let opacity = if pressed { 0.22 } else if hovered { 0.15 } else { 0.08 };
+        let ink = if hovered { 0xFFFFFF } else { 0xCBD5E1 };
+        self.brush.SetColor(&rgba(0xFFFFFF, opacity * alpha));
+        self.rt.FillRoundedRectangle(
+            &D2D1_ROUNDED_RECT { rect: collapse.to_d2d(), radiusX: 13.0, radiusY: 13.0 },
+            &self.brush,
+        );
+        self.draw_text(
+            tr(m.language, "收起", "收起", "Fold"),
+            &self.fmt_pill_btn,
+            DipRect::new(collapse.x + 5.0, collapse.y, 32.0, collapse.h),
+            ink,
+            alpha,
+        );
+        self.draw_chevron_up(collapse.x + 44.0, collapse.y + 13.0, 4.0, ink, alpha);
 
         // 1.5 Borderless 5-segment glass pill tab switcher (监控 / 时钟 / 专注 / 剪贴板 / 暂存)
         let seg_w = 340.0f32.min(pw - 24.0);
@@ -2022,8 +2013,8 @@ impl IslandCanvas {
             );
 
             let txt_x = card_x + 66.0;
-            let trailing = if m.has_media_controls { 134.0 } else { 28.0 };
-            let txt_w = (px + pw - trailing - txt_x).max(60.0);
+            let (text_end, buttons) = m.media_buttons(px + pw, by);
+            let txt_w = (text_end - txt_x).max(60.0);
             self.draw_text(
                 &m.status_badge,
                 &self.fmt_caption,
@@ -2067,66 +2058,29 @@ impl IslandCanvas {
                 );
             }
 
-            if !m.has_media_controls { return; }
-            // Transport controls: Prev / PlayPause / Next
-            let prev_r = DipRect::new(px + pw - 122.0, by, 30.0, 30.0);
-            let play_r = DipRect::new(px + pw - 86.0, by - 2.0, 34.0, 34.0);
-            let next_r = DipRect::new(px + pw - 46.0, by, 30.0, 30.0);
-
-            if m.hover_action == Some(HitAction::Previous) {
-                self.brush.SetColor(&rgba(0xFFFFFF, 0.12 * alpha));
-                self.rt.FillEllipse(
-                    &D2D1_ELLIPSE {
-                        point: Vector2 {
-                            X: prev_r.x + 15.0,
-                            Y: prev_r.y + 15.0,
-                        },
-                        radiusX: 14.0,
-                        radiusY: 14.0,
-                    },
-                    &self.brush,
-                );
+            for HitZone { action, rect } in buttons {
+                let center_x = rect.x + rect.w * 0.5;
+                let center_y = rect.y + rect.h * 0.5;
+                let hovered = m.hover_action == Some(action);
+                let toggle = action == HitAction::PlayPause;
+                if toggle || hovered {
+                    let radius = if toggle { 16.5 } else { 14.0 };
+                    let color = if hovered { 0xFFFFFF } else { 0xE2E8F0 };
+                    self.brush.SetColor(&rgba(color, if toggle { 0.96 * alpha } else { 0.12 * alpha }));
+                    self.rt.FillEllipse(&D2D1_ELLIPSE {
+                        point: Vector2 { X: center_x, Y: center_y },
+                        radiusX: radius,
+                        radiusY: radius,
+                    }, &self.brush);
+                }
+                if !toggle {
+                    self.draw_skip_icon(center_x, center_y, action == HitAction::Previous, 0xE2E8F0, alpha);
+                } else if m.playing {
+                    self.draw_pause_icon(center_x, center_y, 5.5, 0x090B10, alpha);
+                } else {
+                    self.draw_play_icon(center_x + 1.0, center_y, 5.5, 0x090B10, alpha);
+                }
             }
-            self.draw_skip_icon(prev_r.x + 15.0, prev_r.y + 15.0, true, 0xE2E8F0, alpha);
-
-            let play_bg = if m.hover_action == Some(HitAction::PlayPause) {
-                0xFFFFFF
-            } else {
-                0xE2E8F0
-            };
-            self.brush.SetColor(&rgba(play_bg, 0.96 * alpha));
-            self.rt.FillEllipse(
-                &D2D1_ELLIPSE {
-                    point: Vector2 {
-                        X: play_r.x + 17.0,
-                        Y: play_r.y + 17.0,
-                    },
-                    radiusX: 16.5,
-                    radiusY: 16.5,
-                },
-                &self.brush,
-            );
-            if m.playing {
-                self.draw_pause_icon(play_r.x + 17.0, play_r.y + 17.0, 5.5, 0x090B10, alpha);
-            } else {
-                self.draw_play_icon(play_r.x + 18.0, play_r.y + 17.0, 5.5, 0x090B10, alpha);
-            }
-
-            if m.hover_action == Some(HitAction::Next) {
-                self.brush.SetColor(&rgba(0xFFFFFF, 0.12 * alpha));
-                self.rt.FillEllipse(
-                    &D2D1_ELLIPSE {
-                        point: Vector2 {
-                            X: next_r.x + 15.0,
-                            Y: next_r.y + 15.0,
-                        },
-                        radiusX: 14.0,
-                        radiusY: 14.0,
-                    },
-                    &self.brush,
-                );
-            }
-            self.draw_skip_icon(next_r.x + 15.0, next_r.y + 15.0, false, 0xE2E8F0, alpha);
         } else if let Some(activity) = m.activity {
             let card = D2D1_ROUNDED_RECT {
                 rect: DipRect::new(card_x, bot_y, card_w, 64.0).to_d2d(), radiusX: 15.0, radiusY: 15.0,

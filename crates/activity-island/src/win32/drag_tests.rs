@@ -73,7 +73,7 @@ unsafe fn check_drag(hwnd: HWND) {
             WM_CAPTURECHANGED => {
                 ReleaseCapture();
             }
-            WM_KEYDOWN => assert!(key(hwnd, VK_ESCAPE as usize)),
+            WM_KEYDOWN => assert!(key(hwnd, VK_ESCAPE as usize, false)),
             WM_WTSSESSION_CHANGE => {
                 SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK as usize, 0);
                 assert!(cell.borrow().session_watch.paused());
@@ -169,6 +169,21 @@ unsafe fn check_display_power(hwnd: HWND) {
     eprintln!("display off, both lock orders, dim, focus deadline passed");
 }
 
+unsafe fn check_key_repeats(hwnd: HWND) {
+    let cell = slot(hwnd).unwrap();
+    for shortcut in [VK_SPACE, VK_RETURN] {
+        assert!(!cell.borrow().expanded);
+        assert!(key(hwnd, shortcut as usize, false));
+        assert!(key(hwnd, shortcut as usize, true));
+        assert!(cell.borrow().expanded);
+        assert!(key(hwnd, VK_ESCAPE as usize, false));
+        assert!(key(hwnd, VK_ESCAPE as usize, true));
+        assert!(!cell.borrow().expanded);
+        let mut pending: MSG = zeroed();
+        assert_eq!(PeekMessageW(&mut pending, hwnd, WM_CLOSE, WM_CLOSE, PM_NOREMOVE), 0);
+    }
+}
+
 #[test]
 fn dragging_island_keeps_host_alive_and_persists_position() {
     const CHILD: &str = "HARBOR_ISLAND_DRAG_QA";
@@ -230,6 +245,15 @@ fn dragging_island_keeps_host_alive_and_persists_position() {
                 );
                 drop(state);
                 check_display_power(hwnd);
+                check_key_repeats(hwnd);
+                let original = harbor_app_preferences::shell_state::load_from_env();
+                let failed = crate::apply_enabled_change(!original.island_enabled, || {
+                    let current = harbor_app_preferences::shell_state::load_from_env();
+                    assert_ne!(current.island_enabled, original.island_enabled);
+                    Err("dispatch failed".into())
+                });
+                assert_eq!(failed, Err("dispatch failed".into()));
+                assert_eq!(harbor_app_preferences::shell_state::load_from_env(), original);
                 SendMessageW(hwnd, WM_CLOSE, 0, 0);
             })
             .unwrap();

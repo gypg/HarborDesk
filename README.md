@@ -10,6 +10,8 @@
 
 **[下载 1.1.0 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.1.0/HarborDock-1.1.0-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
 
+[试用 1.1.1-preview.1](https://github.com/gypg/HarborDesk/releases/tag/v1.1.1-preview.1) · [选择更新通道或回退](#升级与回退)
+
 <img src="docs/images/showcase/studio-starlight.webp" alt="HarborDock 1.0.0 主控台：星海之夜动态壁纸、半透明性能面板和六张自选壁纸，灵动岛、Dock、时钟和日历已开启" width="100%">
 
 </div>
@@ -81,7 +83,7 @@
 
 ## 快速上手
 
-**[下载便携包](https://github.com/gypg/HarborDesk/releases/download/v1.0.8/HarborDock-1.0.8-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.0.8/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.0.8/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
+**[下载正式版便携包](https://github.com/gypg/HarborDesk/releases/download/v1.1.0/HarborDock-1.1.0-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.1.0/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.1.0/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
 
 支持 **Windows 10 2004（内部版本 19041）及以上、Windows 11**，均需 x64。完整主控台和玻璃组件需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
@@ -92,7 +94,11 @@
 
 ## 升级与回退
 
-从 0.7.3 或 1.0 系列便携版升级，打开 **应用设置 → 数据与关于 → 检查更新**，无需开启预览通道。启动时收到提示也可以点「立即更新」，或选「稍后再说」。
+在 **应用设置 → 数据与关于** 选择版本通道，再点「检查更新」：
+
+- **1.1.0**：打开「接收预览版更新」可升级到 1.1.1-preview.1；关闭后只检查正式版。
+- **1.1.1-preview.1**：「仅正式版」跳过预览版；「正式版和预览版」检查两个通道中版本号更高的版本。新配置默认仅正式版，升级沿用已保存的选择。
+- **返回正式版**：切换通道不会自动降级。若要立即返回，先选「仅正式版」，再在「版本回退」选择 1.1.0，点「查看回退 → 下载回退包 → 确认回退并重启」。
 
 <p align="center">
   <img src="docs/images/showcase/update-island.gif" alt="更新岛依次显示新版提示、下载进度、校验和绿色的重启更新按钮" width="792">
@@ -100,7 +106,7 @@
   <sub>启动更新岛演示：进度按演示时间播放。实际下载时可取消，校验通过后边框变绿。</sub>
 </p>
 
-- **增量更新**：1.0.7 便携版升级到 1.0.8 时，程序会优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。更早的版本和安装版使用完整 ZIP。
+- **增量更新**：1.1.0 便携版升级到 1.1.1-preview.1 时，程序优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。安装版使用完整 ZIP。
 - **安装更新**：程序核对 SHA-256、文件格式和版本。点「重启更新」，确认程序路径，再点「立即重启并安装」。新版启动成功后清理本次升级的暂存文件，便携版在同目录保留上一个 EXE 的 `.bak` 备份。
 - **恢复桌面**：如果升级前图标已隐藏或任务栏触边才出现，在首页点「恢复系统桌面」，如有提示选「全部显示」。以后想保留美化偏好、只在本次退出时恢复桌面，请从托盘退出。
 - **旧安装版**：用安装脚本安装的 0.x 用户，请先用新 ZIP 里的脚本执行 `Upgrade` 和 `Launch`。需要切回上一版时执行 `Rollback`，见[安装与回退](tools/user-install/README.md)。
@@ -125,10 +131,10 @@
 
 ## 从源码构建
 
-在 Windows x64 上安装 Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。构建与 1.0.8 发布标签对应的源码：
+在 Windows x64 上安装 Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。以下命令构建正式版；构建预览版时把标签改为 `v1.1.1-preview.1`。
 
 ```powershell
-git clone --depth 1 --branch v1.0.8 https://github.com/gypg/HarborDesk.git
+git clone --depth 1 --branch v1.1.0 https://github.com/gypg/HarborDesk.git
 cd HarborDesk
 cargo test --locked -p harbor-dock-core --lib
 cargo build --release --locked -p harbor-dock-preview --bin HarborDock

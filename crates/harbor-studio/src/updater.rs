@@ -15,11 +15,13 @@ pub(crate) use install::signal_ready;
 #[cfg(windows)]
 pub mod island;
 mod portable;
+mod response;
 mod rollback;
 mod segments;
 #[cfg(all(windows, target_env = "msvc"))]
 pub(crate) use install::check_running_version;
 mod throughput;
+use response::FetchError;
 use std::{
     cmp::Ordering,
     collections::BTreeMap,
@@ -316,6 +318,18 @@ impl UpdaterRuntime {
         }
     }
 
+    fn clear_channel_result(&mut self) {
+        if self.rollback {
+            return;
+        }
+        self.record_release(None);
+        self.status = "idle".into();
+        self.checked_at.clear();
+        self.active_channel.clear();
+        self.attempt_summary.clear();
+        self.source_manual = false;
+    }
+
     fn ready_package(&self) -> Option<&StagedPackage> {
         let selected = self.selected_release()?;
         let package = self.staged.as_ref().filter(|package| self.status == "ready" && package.required_files_present())?;
@@ -593,6 +607,16 @@ pub fn set_channel_config(
         }
     }
 
+    let switching = include_prerelease.is_some_and(|enabled| enabled != current.update_include_prerelease);
+    let channel_change = if switching {
+        let updater = runtime().lock().unwrap_or_else(|error| error.into_inner());
+        if !updater.can_check(Check::Manual) {
+            return Err("正在检查、下载或安装，请等当前任务结束再切换版本通道".into());
+        }
+        Some(updater)
+    } else {
+        None
+    };
     shell_state::update_in_env(|state| {
         if let Some(mode) = channel_mode {
             state.update_channel_mode = normalize_update_channel_mode(mode).to_string();
@@ -616,6 +640,11 @@ pub fn set_channel_config(
             state.update_include_prerelease = include_pre;
         }
     })?;
+    if let Some(mut updater) = channel_change {
+        updater.clear_channel_result();
+        drop(updater);
+        wake_island(false);
+    }
     crate::notify_studio_state_changed();
     Ok(state_json())
 }
@@ -1531,9 +1560,35 @@ fn fetch_tag_assets(
 ) -> Option<ReleaseInfo> {
     let api = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/tags/{}", release.tag_name);
     let url = candidate.mirror_prefix.as_ref().map_or_else(|| api.clone(), |prefix| apply_mirror_prefix(prefix, &api));
-    let raw = http_get_text_with_transport(&url, MAX_RELEASE_API_BYTES, &candidate.transport, 5_000).ok()?;
-    let full = parse_release_feed(&raw, include_prerelease, candidate.mirror_prefix.is_none()).ok()??;
-    (full.tag_name == release.tag_name && full.has_download()).then_some(full)
+    let started = Instant::now();
+    let official = candidate.mirror_prefix.is_none();
+    let source = if official { "官方" } else { "镜像" };
+    let result = http_get_buffer(&url, MAX_RELEASE_API_BYTES, &candidate.transport, 5_000, None)
+        .and_then(|response| {
+            response::tag_assets(&response.body, &release.tag_name, include_prerelease, official)
+        });
+    let elapsed = started.elapsed().as_millis();
+    match result {
+        Ok(full) => {
+            let status = match &full.official_checksums {
+                Some(checksums) if checksums.delta.is_some() => "已匹配差分",
+                Some(_) => "已核对摘要，无适用差分",
+                None if official => "附件齐全，未取得可复用的官方摘要",
+                None => "附件齐全，仍需核对官方摘要",
+            };
+            harbor_app_preferences::runtime_log::info(
+                "updater", format!("补查{source}同版附件：{status}，耗时 {elapsed} ms"),
+            );
+            Some(full)
+        }
+        Err(error) => {
+            harbor_app_preferences::runtime_log::warn(
+                "updater",
+                format!("补查{source}同版附件失败：{}，耗时 {elapsed} ms", error.diagnostic()),
+            );
+            None
+        }
+    }
 }
 
 fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseInfo>, String> {
@@ -3109,18 +3164,21 @@ fn response_length(req: *mut std::ffi::c_void) -> Result<Option<u64>, String> {
 }
 
 #[cfg(windows)]
-fn read_response_chunk(req: *mut std::ffi::c_void, buf: &mut [u8]) -> Result<usize, String> {
+fn read_response_chunk(req: *mut std::ffi::c_void, buf: &mut [u8]) -> Result<usize, FetchError> {
     use windows_sys::Win32::Networking::WinHttp::{WinHttpQueryDataAvailable, WinHttpReadData};
     let mut available = 0u32;
     if unsafe { WinHttpQueryDataAvailable(req, &mut available) } == 0 {
-        return Err("读取响应时连接中断".into());
+        return Err(FetchError::last("等待响应数据失败"));
     }
     if available == 0 {
         return Ok(0);
     }
     let want = available.min(buf.len() as u32);
     let mut read = 0u32;
-    if unsafe { WinHttpReadData(req, buf.as_mut_ptr().cast(), want, &mut read) } == 0 || read == 0 {
+    if unsafe { WinHttpReadData(req, buf.as_mut_ptr().cast(), want, &mut read) } == 0 {
+        return Err(FetchError::last("读取响应时连接中断"));
+    }
+    if read == 0 {
         return Err("读取响应时连接中断".into());
     }
     Ok(read as usize)
@@ -3207,7 +3265,7 @@ fn http_get_buffer(
     transport: &UpdateTransport,
     timeout_ms: i32,
     range: Option<ByteRange<'_>>,
-) -> Result<BufferedResponse, String> {
+) -> Result<BufferedResponse, FetchError> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
         WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryHeaders,
@@ -3270,7 +3328,7 @@ fn http_get_buffer(
         let host_w = wide(&host);
         let conn = HNet(unsafe { WinHttpConnect(session.0, host_w.as_ptr(), port, 0) });
         if conn.0.is_null() {
-            return Err(format!("无法连接到 {host}"));
+            return Err(FetchError::last("无法连接更新服务器"));
         }
         let verb = wide("GET");
         let path_w = wide(&path);
@@ -3312,22 +3370,15 @@ fn http_get_buffer(
         } else {
             wide("Accept: application/atom+xml,text/html,*/*\r\n")
         };
-        if unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) } == 0
-            || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0
-        {
-            let hint = match &current_transport {
-                UpdateTransport::CustomProxy(proxy) => {
-                    format!("代理 {proxy} 连接失败")
-                }
-                UpdateTransport::PreferredIp(ip) => format!("优选 IP {ip} 连接 {host} 失败"),
-                UpdateTransport::DirectNoProxy => format!("直连 {host} 失败"),
-                UpdateTransport::SystemProxy => format!("连接 {host} 超时或失败"),
-            };
-            return Err(hint);
+        if unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) } == 0 {
+            return Err(FetchError::last("发送更新请求失败"));
+        }
+        if unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0 {
+            return Err(FetchError::last("等待更新响应失败"));
         }
         let mut status = 0u32;
         let mut slen = std::mem::size_of::<u32>() as u32;
-        unsafe {
+        if unsafe {
             WinHttpQueryHeaders(
                 req.0,
                 WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
@@ -3335,24 +3386,26 @@ fn http_get_buffer(
                 (&mut status as *mut u32).cast(),
                 &mut slen,
                 null_mut(),
-            );
+            )
+        } == 0 {
+            return Err(FetchError::last("读取响应状态失败"));
         }
         if matches!(status, 301 | 302 | 303 | 307 | 308) {
             let Some(loc) = query_winhttp_header_string(req.0, WINHTTP_QUERY_LOCATION) else {
-                return Err(format!("服务端返回 HTTP {status} 但缺少重定向地址"));
+                return Err(FetchError::Http("缺少重定向地址", status));
             };
             current_url = resolve_redirect_url(&current_url, &loc)?;
             continue;
         }
-        if status == 403 {
-            return Err("GitHub 请求频率受限（HTTP 403）".into());
+        if range.is_some() && status != 206 {
+            return Err(FetchError::Http("未返回请求的分段", status));
         }
-        let expected = response_length(req.0)?;
+        if range.is_none() && status != 200 {
+            return Err(FetchError::Http("更新请求未成功", status));
+        }
+        let expected = response_length(req.0).map_err(|_| "响应长度无效")?;
         let mut total = expected.unwrap_or(0);
         if let Some(request) = &range {
-            if status != 206 {
-                return Err(format!("未返回请求的分段（HTTP {status}）"));
-            }
             let returned = query_winhttp_header_string(req.0, WINHTTP_QUERY_CONTENT_RANGE)
                 .and_then(|value| parse_content_range_header(&value));
             let Some((start, end, Some(size))) = returned else {
@@ -3365,8 +3418,6 @@ fn http_get_buffer(
                 return Err("下载分段与发布信息不符".into());
             }
             total = size;
-        } else if status != 200 {
-            return Err(format!("服务器返回 HTTP {status}"));
         }
         let mut out = Vec::new();
         let mut received = 0;
@@ -3410,7 +3461,7 @@ fn http_get_buffer(
     _transport: &UpdateTransport,
     _timeout_ms: i32,
     _range: Option<ByteRange<'_>>,
-) -> Result<BufferedResponse, String> {
+) -> Result<BufferedResponse, FetchError> {
     Err("仅支持 Windows 平台检查更新".into())
 }
 
@@ -3954,6 +4005,27 @@ mod tests {
         }
         release.tag_name = "v0.7.3".into();
         release.recover_from_manifest(&candidate, |_| panic!("mismatched tags must be ignored"));
+    }
+
+    #[test]
+    fn release_channels_filter_atom_and_forget_the_previous_offer() {
+        let feed = r#"<feed>
+            <entry><link href="/releases/tag/v1.1.1-preview.1"/></entry>
+            <entry><link href="/releases/tag/v1.1.0"/></entry>
+        </feed>"#;
+        let mut state = UpdaterRuntime { current_version: "1.1.0".into(), ..Default::default() };
+        state.record_release(parse_github_releases_atom_with_options(feed, true).unwrap());
+        assert_eq!(state.newer_release().unwrap().version, "1.1.1-preview.1");
+        state.checked_at = "14:00".into();
+        state.clear_channel_result();
+        assert!(state.checked_at.is_empty() && state.latest.is_none());
+        assert!(state.selected_release().is_none() && !state.update_available);
+        state.record_release(parse_github_releases_atom_with_options(feed, false).unwrap());
+        assert_eq!(state.latest.as_ref().unwrap().version, "1.1.0");
+        assert_eq!(state.status, "up_to_date");
+        state.select_rollback("1.0.9").unwrap();
+        state.clear_channel_result();
+        assert_eq!(state.selected_release().unwrap().version, "1.0.9");
     }
 
     #[test]

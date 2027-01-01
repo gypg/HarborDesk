@@ -109,7 +109,11 @@
   }
   .icon-btn:hover { background: var(--card-hover); border-color: var(--accent); }
   .icon-btn:active { transform: scale(0.95); }
-  .search-wrap { position: relative; margin-bottom: 10px; }
+  .filters { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }
+  .search-wrap { position: relative; min-width: 0; flex: 1; }
+  #favorites { height: 30px; border-radius: 10px; font-size: 12px; }
+  #favorites[hidden] { display: none; }
+  #favorites[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .search {
     width: 100%; height: 30px; border-radius: 10px; border: 1px solid var(--border);
     background: var(--card); color: var(--text); font: inherit; font-size: 12px;
@@ -128,18 +132,34 @@
   .search-clear.visible { display: inline-flex; }
   .search-clear:hover { background: rgba(148, 163, 184, 0.38); }
   .grid {
-    flex: 1; overflow-y: auto; display: grid;
+    flex: 1; min-height: 0; overflow-y: auto; display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px; align-content: start; padding-right: 2px;
   }
   .grid::-webkit-scrollbar { width: 4px; }
   .grid::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 4px; }
   .tile {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 6px; padding: 10px 6px 8px; border-radius: 13px;
-    background: var(--card); border: 1px solid transparent; cursor: pointer;
+    position: relative; min-width: 0; border-radius: 13px;
+    background: var(--card); border: 1px solid transparent;
     transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
   }
+  .open {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; width: 100%; padding: 12px 4px 8px; border-radius: inherit;
+    background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer;
+  }
+  .open:disabled { cursor: default; }
+  .open:disabled .ico { opacity: .6; }
+  .offline { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; line-height: 1.2; color: var(--muted); }
+  .star {
+    position: absolute; inset: 0 0 auto auto; width: 23px; height: 23px;
+    padding: 0; border: none; border-radius: 9px; background: transparent;
+    font: 16px/1 "Segoe UI Symbol", sans-serif; cursor: pointer; color: var(--muted);
+  }
+  .star:hover { background: var(--accent-soft); color: var(--text); }
+  .star[aria-pressed="true"] { color: var(--accent); }
+  .star:disabled { opacity: .35; cursor: default; }
+  .tile:focus-visible, .tile button:focus-visible { outline-offset: -2px; }
   .tile:hover {
     background: var(--card-hover); border-color: var(--border);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
@@ -149,7 +169,7 @@
     border-color: var(--accent);
     box-shadow: 0 0 0 2px var(--accent-soft), 0 4px 12px rgba(0, 0, 0, 0.14);
   }
-  .tile:active { transform: scale(0.96); }
+  .open:enabled:active { transform: scale(0.96); }
   .ico {
     width: 30px; height: 30px; border-radius: 8px; display: flex;
     align-items: center; justify-content: center; overflow: hidden;
@@ -171,6 +191,7 @@
     display: flex; align-items: center; justify-content: space-between;
     font-size: 11px; color: var(--muted);
   }
+  #hint { max-width: 48%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .toast {
     position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
     background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 11px;
@@ -205,23 +226,33 @@
       <button class="icon-btn" id="btnClose" title="关闭">×</button>
     </div>
   </div>
-  <div class="search-wrap">
-    <input class="search" id="q" placeholder="搜索托盘图标 · 方向键选择，回车打开" />
-    <button type="button" class="search-clear" id="btnClearQ" aria-label="清空搜索" title="清空搜索">×</button>
+  <div class="filters">
+    <div class="search-wrap">
+      <input class="search" id="q" aria-label="搜索托盘图标" placeholder="搜索托盘图标 · 方向键选择，回车打开" />
+      <button type="button" class="search-clear" id="btnClearQ" aria-label="清空搜索" title="清空搜索">×</button>
+    </div>
+    <button class="icon-btn" type="button" id="favorites" hidden aria-pressed="false" title="只看常用，含当前没有运行的项目">★ 常用 0</button>
   </div>
   <div class="grid" id="grid"><div class="empty">正在扫描 Windows 系统后台托盘…</div></div>
   <div class="foot">
-    <span>左键唤起窗口 · 右键弹出原生菜单</span>
+    <span id="help">左键唤起窗口 · 右键弹出原生菜单</span>
     <span id="hint" role="status">正在读取通知区域…</span>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 <script>
 (function () {
   const HOST = window.chrome && window.chrome.webview;
   let seq = 1;
   const pending = new Map();
   let items = [];
+  let favorites = [];
+  let supportsFavorites = false;
+  let favoriteError = '';
+  let onlyFavorites = false;
+  let saving = false;
+  const favoriteFilter = document.getElementById('favorites');
+  const grid = document.getElementById('grid');
   let query = '';
   let activeIdx = -1;
   let loading = false;
@@ -247,8 +278,19 @@
     clearTimeout(t._tm);
     t._tm = setTimeout(() => t.classList.remove('show'), 1500);
   }
-  function esc(s) {
-    return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  function sameKey(left, right) {
+    return !!left && !!right && left.name === right.name && left.ordinal === right.ordinal;
+  }
+  function identity(item) {
+    return item?.id ?? (item ? JSON.stringify(item.favoriteKey) : null);
+  }
+  function pinned(item) {
+    return favorites.some(key => sameKey(key, item.favoriteKey));
+  }
+  function ordinalLabel(key) {
+    if (!key) return '';
+    const repeated = key.ordinal > 1 || favorites.some(other => other.name === key.name && other.ordinal !== key.ordinal);
+    return repeated ? `#${key.ordinal}` : '';
   }
   function applyTheme(t) {
     if (!t) return;
@@ -261,48 +303,103 @@
     }
   }
   function filteredItems() {
-    const k = query.trim().toLowerCase();
-    return k
-      ? items.filter(it => (it.name || '').toLowerCase().includes(k) || (it.exeName || '').toLowerCase().includes(k))
-      : items;
+    const search = query.trim().toLowerCase();
+    const listing = onlyFavorites ? favorites.map(key =>
+      items.find(item => sameKey(item.favoriteKey, key)) ||
+      {id: null, name: key.name, favoriteKey: key}) : items;
+    return listing.filter(item => item.name.toLowerCase().includes(search) || item.exeName?.toLowerCase().includes(search));
   }
   function render() {
-    const g = document.getElementById('grid');
-    const k = query.trim();
+    const focused = grid.contains(document.activeElement) ? document.activeElement.className : '';
     const shown = filteredItems();
-    const clr = document.getElementById('btnClearQ');
-    if (clr) clr.classList.toggle('visible', k.length > 0);
-    document.getElementById('cnt').textContent = String(items.length);
+    document.getElementById('btnClearQ').classList.toggle('visible', !!query.trim());
+    document.getElementById('cnt').textContent = String(shown.length);
+    favoriteFilter.hidden = !supportsFavorites;
+    favoriteFilter.textContent = `★ 常用 ${favorites.length}`;
+    favoriteFilter.setAttribute('aria-pressed', String(onlyFavorites));
+    document.getElementById('help').textContent = supportsFavorites
+      ? '右键菜单 · Ctrl+D 切换常用' : '左键唤起窗口 · 右键弹出原生菜单';
+    grid.replaceChildren();
     if (!shown.length) {
       activeIdx = -1;
-      g.innerHTML = `<div class="empty">${k ? '未找到匹配的后台程序' : '暂无可用的托盘图标<br/>仅显示 Windows 已公开的通知区域项目'}</div>`;
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = query.trim() ? '未找到匹配的后台程序' : onlyFavorites
+        ? '点「常用」返回全部，点图标右上角的 ☆ 固定到 Smooth。'
+        : '当前没有 Windows 已公开的通知图标，可尝试「系统隐藏区」。';
+      grid.append(empty);
+      if (focused) (supportsFavorites ? favoriteFilter : document.getElementById('q')).focus();
       return;
     }
     if (activeIdx >= shown.length) activeIdx = shown.length - 1;
-    g.innerHTML = shown.map((it, idx) => {
-      const initials = (it.name || it.exeName || '?').trim().slice(0, 1).toUpperCase();
-      const icoHtml = it.icon ? `<img src="${it.icon}" alt="" />` : `<span>${esc(initials)}</span>`;
-      return `<div class="tile${idx === activeIdx ? ' kbd-active' : ''}" data-id="${it.id}" data-idx="${idx}" title="${esc(it.name)}&#10;左键唤起 · 右键菜单">
-        <div class="ico">${icoHtml}</div>
-        <div class="name">${esc(it.name)}</div>
-      </div>`;
-    }).join('');
+    shown.forEach((item, index) => {
+      const tile = document.createElement('div');
+      tile.className = 'tile' + (index === activeIdx ? ' kbd-active' : '');
+      tile.dataset.idx = index;
+      const open = document.createElement('button');
+      open.className = 'open';
+      open.disabled = item.id === null;
+      const ordinal = ordinalLabel(item.favoriteKey);
+      const label = ordinal ? `${item.name} · ${ordinal}` : item.name;
+      open.title = `${label}\n${open.disabled ? '未运行或名称重复，请在全部列表中重选' : '左键唤起 · 右键菜单'}`;
+      const icon = document.createElement('span');
+      icon.className = 'ico';
+      icon.setAttribute('aria-hidden', 'true');
+      if (item.icon?.startsWith('data:image/')) {
+        const image = document.createElement('img');
+        image.src = item.icon;
+        image.alt = '';
+        icon.append(image);
+      } else {
+        icon.textContent = [...(item.name.trim() || '?')][0].toUpperCase();
+      }
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = item.name.split('\n')[0];
+      open.append(icon, name);
+      if (open.disabled) {
+        tile.tabIndex = -1;
+        tile.setAttribute('aria-label', `${label} · 待重选`);
+        const offline = document.createElement('span');
+        offline.className = 'offline';
+        offline.textContent = ordinal ? `${ordinal} · 待重选` : '待重选';
+        open.append(offline);
+      }
+      tile.append(open);
+      if (supportsFavorites) {
+        const star = document.createElement('button');
+        const selected = pinned(item);
+        star.className = 'star';
+        star.textContent = selected ? '★' : '☆';
+        star.disabled = !item.favoriteKey || !!favoriteError;
+        star.title = favoriteError || (!item.favoriteKey ? '同名或无效项目无法固定' :
+          selected ? '取消常用 (Ctrl+D)' : '固定到 Smooth (Ctrl+D)');
+        star.setAttribute('aria-label', `${star.title} · ${label}`);
+        star.setAttribute('aria-pressed', String(selected));
+        tile.append(star);
+      }
+      grid.append(tile);
+    });
     if (activeIdx >= 0) {
-      const act = g.querySelector('.tile.kbd-active');
-      if (act) act.scrollIntoView({ block: 'nearest' });
+      const active = grid.children[activeIdx];
+      if (focused) {
+        const preferred = focused === 'star' && active.querySelector('.star:enabled');
+        (preferred || active.querySelector('.open:enabled') || active).focus({preventScroll:true});
+      }
+      active.scrollIntoView({ block: 'nearest' });
     }
   }
   function schedule(delay) {
     clearTimeout(timer);
-    if (!document.hidden && !opening) timer = setTimeout(loadTray, delay);
+    if (!document.hidden && !opening && !saving) timer = setTimeout(loadTray, delay);
   }
   async function loadTray() {
-    if (loading || opening || document.hidden) return;
+    if (loading || opening || saving || document.hidden) return;
     clearTimeout(timer);
     loading = true;
     const res = await rpc('getTrayItems');
     loading = false;
-    if (opening) return;
+    if (opening || saving) return;
     scanning = !!res.loading;
     if (scanning) { schedule(150); return; }
     const queued = refreshQueued;
@@ -311,7 +408,7 @@
     if (res.error) {
       hint.textContent = lastSuccess ? `读取失败 · 上次 ${lastSuccess}` : '读取失败，正在重试';
       hint.title = res.error;
-      if (!items.length) {
+      if (!items.length && !onlyFavorites) {
         render();
         document.querySelector('#grid .empty').textContent = res.error;
       }
@@ -319,24 +416,52 @@
       return;
     }
     const next = Array.isArray(res.items) ? res.items : [];
-    const changed = next.length !== items.length || next.some((item, index) => {
+    const saved = res.favorites || [];
+    const changed = supportsFavorites !== !!res.supportsFavorites || favoriteError !== (res.favoriteError || '')
+      || JSON.stringify(favorites) !== JSON.stringify(saved) || next.length !== items.length || next.some((item, index) => {
       const previous = items[index];
-      return previous.id !== item.id || previous.name !== item.name || previous.icon !== item.icon;
+      return previous.id !== item.id || previous.name !== item.name || previous.icon !== item.icon ||
+        JSON.stringify(previous.favoriteKey) !== JSON.stringify(item.favoriteKey);
     });
-    if (changed || !items.length) {
-      const activeId = filteredItems()[activeIdx]?.id;
+    if (changed || !lastSuccess) {
+      const activeId = identity(filteredItems()[activeIdx]);
       items = next;
-      activeIdx = filteredItems().findIndex(item => item.id === activeId);
+      supportsFavorites = !!res.supportsFavorites;
+      favoriteError = res.favoriteError || '';
+      favorites = saved;
+      if (!lastSuccess && res.startFavorites && saved.length) onlyFavorites = true;
+      if (!supportsFavorites) onlyFavorites = false;
+      activeIdx = filteredItems().findIndex(item => identity(item) === activeId);
       render();
     }
     const first = !lastSuccess;
     lastSuccess = new Date().toTimeString().slice(0, 8);
-    hint.textContent = `自动刷新 · ${lastSuccess}`;
-    hint.title = '上次成功读取 Windows 通知区和隐藏区的时间';
+    hint.textContent = favoriteError ? '常用读取失败' : res.unavailable ? '通知区不可用' : `自动刷新 · ${lastSuccess}`;
+    hint.title = favoriteError || res.unavailable || '上次成功读取 Windows 通知区和隐藏区的时间';
     schedule(queued ? 0 : first ? 450 : 2200);
   }
+  async function toggleFavorite(item) {
+    if (!supportsFavorites || opening || saving || !item) return;
+    if (favoriteError || !item.favoriteKey) return toast(favoriteError || '同名或无效项目无法固定');
+    saving = true;
+    clearTimeout(timer);
+    const enabled = !pinned(item);
+    hint.textContent = '正在保存…';
+    let result = await rpc('setTrayFavorite', { id: item.id, key: item.favoriteKey, enabled });
+    while (result.loading) {
+      await new Promise(resolve => setTimeout(resolve, 70));
+      result = await rpc('pollTrayFavorite');
+    }
+    saving = false;
+    if (result.ok) {
+      favorites = result.favorites;
+      render();
+      toast(enabled ? '已加入常用' : '已取消常用');
+    } else toast(result.error || '保存失败，请刷新后重试');
+    schedule(0);
+  }
   async function invoke(id, rightClick) {
-    if (opening || (id !== null && !items.some(item => item.id === id))) return;
+    if (opening || saving || (id !== null && !items.some(item => item.id === id))) return;
     opening = true;
     clearTimeout(timer);
     hint.textContent = rightClick ? '请求原生菜单…' : '正在打开…';
@@ -362,6 +487,11 @@
     inp.focus();
   };
   document.getElementById('btnOverflow').onclick = () => invoke(null, false);
+  favoriteFilter.onclick = () => {
+    onlyFavorites = !onlyFavorites;
+    activeIdx = -1;
+    render();
+  };
   document.getElementById('btnRefresh').onclick = () => {
     if (opening) return;
     hint.textContent = '正在刷新…';
@@ -370,16 +500,27 @@
   };
   document.getElementById('btnClose').onclick = () => rpc('windowCommand', { cmd: 'close' });
 
-  document.getElementById('grid').addEventListener('click', async (e) => {
-    const tile = e.target.closest('.tile');
+  grid.addEventListener('focusin', event => {
+    const tile = event.target.closest('.tile');
     if (!tile) return;
-    invoke(Number(tile.dataset.id), false);
+    activeIdx = Number(tile.dataset.idx);
+    grid.querySelector('.kbd-active')?.classList.remove('kbd-active');
+    tile.classList.add('kbd-active');
   });
-  document.getElementById('grid').addEventListener('contextmenu', async (e) => {
-    const tile = e.target.closest('.tile');
+  grid.addEventListener('click', event => {
+    const tile = event.target.closest('.tile');
     if (!tile) return;
-    e.preventDefault();
-    invoke(Number(tile.dataset.id), true);
+    activeIdx = Number(tile.dataset.idx);
+    const item = filteredItems()[activeIdx];
+    if (event.target.closest('.star')) toggleFavorite(item);
+    else if (item.id !== null && event.target.closest('.open')) invoke(item.id, false);
+  });
+  grid.addEventListener('contextmenu', event => {
+    event.preventDefault();
+    const tile = event.target.closest('.tile');
+    if (!tile || event.target.closest('.star')) return;
+    const item = filteredItems()[Number(tile.dataset.idx)];
+    if (item.id !== null) invoke(item.id, true);
   });
   window.addEventListener('keydown', async (e) => {
     if (e.isComposing || e.keyCode === 229) return;
@@ -393,28 +534,43 @@
       return;
     }
     const shown = filteredItems();
+    if (supportsFavorites && e.ctrlKey && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      if (!e.repeat) toggleFavorite(shown[activeIdx]);
+      return;
+    }
+    if (e.ctrlKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      document.getElementById('q').select();
+      return;
+    }
+    if (e.key === 'F5') {
+      e.preventDefault();
+      if (!e.repeat) document.getElementById('btnRefresh').click();
+      return;
+    }
     if (!shown.length) return;
     const cols = 4;
+    if (e.target.id === 'q' && query && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
     if (e.key === 'ArrowRight') {
-      e.preventDefault();
       activeIdx = activeIdx < 0 ? 0 : (activeIdx + 1) % shown.length;
-      render();
     } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
       activeIdx = activeIdx <= 0 ? shown.length - 1 : activeIdx - 1;
-      render();
     } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
       activeIdx = activeIdx < 0 ? 0 : Math.min(shown.length - 1, activeIdx + cols);
-      render();
     } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
       activeIdx = activeIdx < 0 ? 0 : Math.max(0, activeIdx - cols);
-      render();
-    } else if (e.key === 'Enter' && activeIdx >= 0 && shown[activeIdx]) {
-      e.preventDefault();
-      invoke(shown[activeIdx].id, false);
+    } else {
+      if (e.key === 'Enter' && shown[activeIdx]) {
+        e.preventDefault();
+        if (shown[activeIdx].id !== null) invoke(shown[activeIdx].id, false);
+      }
+      return;
     }
+    e.preventDefault();
+    const tile = grid.children[activeIdx];
+    (tile.querySelector('.open:enabled') || tile).focus({preventScroll:true});
+    tile.scrollIntoView({block:'nearest'});
   });
 
   if (HOST) {

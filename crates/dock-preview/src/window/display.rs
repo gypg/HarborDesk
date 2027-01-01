@@ -56,6 +56,7 @@ pub(super) unsafe fn suspend(h: HWND) {
         u.display.suspended = true;
         u.ticking = false;
         u.tracking = false;
+        u.scene.capsule = Default::default();
         u.scene.pointer(None);
         u.scene.step(1.0 / 60.0, true);
         if let Some(c) = &u.clock {

@@ -3,8 +3,63 @@ use windows_sys::Win32::{System::StationsAndDesktops::*, UI::WindowsAndMessaging
 
 #[test]
 fn show_desktop_restores_native_widget_windows_only() {
+    isolated(|| unsafe { check_widgets() });
+}
+
+#[test]
+fn refreshes_coalesce_per_window_without_swallowing_progress_or_desktop_changes() {
+    isolated(|| unsafe {
+        let studio = window(STUDIO_CLASS, 0);
+        let center = window(QUICK_CENTER_CLASS, 0);
+        let take = |handle, code| {
+            let mut message = std::mem::zeroed::<raw::MSG>();
+            (raw::PeekMessageW(&mut message, handle, code, code, raw::PM_REMOVE) != 0)
+                .then_some(message.wParam)
+        };
+        for _ in 0..3 {
+            notify_studio_state_changed();
+            notify_studio_download_progress();
+        }
+        let refresh = WM_STUDIO_REFRESH_STATE;
+        let progress = WM_STUDIO_DOWNLOAD_PROGRESS;
+        assert_eq!(take(studio, refresh), Some(0));
+        assert_eq!(take(studio, refresh), None);
+        assert_eq!(take(studio, progress), Some(0));
+        assert_eq!(take(studio, progress), None);
+        assert_eq!(take(center, progress), None);
+        let hwnd = HWND(studio as _);
+        let state = widget_state(hwnd, "clock");
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, &state as *const _ as isize);
+        wnd_proc(hwnd, refresh, WPARAM(0), LPARAM(0));
+        wnd_proc(hwnd, progress, WPARAM(0), LPARAM(0));
+        notify_studio_state_changed();
+        notify_studio_download_progress();
+        post_studio_refresh(true);
+        assert_eq!(take(studio, progress), Some(0));
+        for handle in [studio, center] {
+            assert_eq!(take(handle, refresh), Some(0));
+            assert_eq!(take(handle, refresh), Some(1));
+            assert_eq!(take(handle, refresh), None);
+        }
+        let busy = state.borrow_mut();
+        wnd_proc(hwnd, refresh, WPARAM(1), LPARAM(0));
+        drop(busy);
+        clear_pending_refresh(HWND(center as _));
+        wnd_proc(hwnd, WM_TIMER, WPARAM(TIMER_DEFERRED_REFRESH), LPARAM(0));
+        assert_eq!(take(studio, refresh), Some(1));
+        raw::DestroyWindow(studio);
+        let reopened = window(STUDIO_CLASS, 0);
+        notify_studio_download_progress();
+        assert_eq!(take(reopened, progress), Some(0));
+        clear_pending(&STUDIO_DL_PROGRESS_PENDING, HWND(reopened as _));
+        raw::DestroyWindow(reopened);
+        raw::DestroyWindow(center);
+    });
+}
+
+pub(crate) fn isolated(check: impl FnOnce() + Send + 'static) {
     unsafe {
-        let name = wide(&format!("HarborWidgetDesktop-{}", std::process::id()));
+        let name = wide(&format!("HarborWidgetDesktop-{}-{:?}", std::process::id(), std::thread::current().id()));
         let desktop = CreateDesktopW(
             name.as_ptr(),
             ptr::null(),
@@ -17,7 +72,7 @@ fn show_desktop_restores_native_widget_windows_only() {
         let result = std::thread::spawn(move || {
             assert_ne!(SetThreadDesktop(desktop), 0);
             assert_eq!(raw::GetShellWindow(), 0);
-            check_widgets();
+            check();
         })
         .join();
         CloseDesktop(desktop);
@@ -25,7 +80,7 @@ fn show_desktop_restores_native_widget_windows_only() {
     }
 }
 
-unsafe fn window(class: &str, parent: isize) -> isize {
+pub(crate) unsafe fn window(class: &str, parent: isize) -> isize {
     let name = wide(class);
     let instance = GetModuleHandleW(None).unwrap();
     let definition = raw::WNDCLASSW {

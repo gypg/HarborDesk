@@ -43,6 +43,17 @@ pub struct AppCatalog {
 
 static SHARED_CATALOG: OnceLock<Mutex<Option<Vec<LaunchEntry>>>> = OnceLock::new();
 
+pub(crate) fn cached_tray_app(name: &str) -> Option<LaunchEntry> {
+    let catalog = SHARED_CATALOG.get()?.lock().ok()?;
+    let mut matches = catalog.as_ref()?.iter().filter(|entry| {
+        !entry.is_script_or_sys && (entry.name.eq_ignore_ascii_case(name)
+            || entry.program.executable().file_stem().and_then(|stem| stem.to_str())
+                .is_some_and(|stem| stem.eq_ignore_ascii_case(name)))
+    });
+    let first = matches.next()?;
+    matches.all(|other| other.program.executable() == first.program.executable()).then(|| first.clone())
+}
+
 pub fn prewarm_catalog() {
     let cache = SHARED_CATALOG.get_or_init(|| Mutex::new(None));
     if let Ok(guard) = cache.lock() {

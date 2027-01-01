@@ -132,6 +132,9 @@ impl Session {
             "position":item.position_secs, "duration":item.duration_secs,
             "players":players, "pinned":observer.pinned(), "untitled":item.untitled,
             "audioOnly":item.origin == MediaOrigin::Audio, "caption":item.origin != MediaOrigin::System && !item.untitled,
+            "canPrevious":item.actions.contains(&Some(MusicAction::Previous)),
+            "canToggle":item.actions.contains(&Some(if item.playing { MusicAction::Pause } else { MusicAction::Resume })),
+            "canNext":item.actions.contains(&Some(MusicAction::Next)),
             "hasCover":item.artwork.is_some(), "cover":cover, "lyricStatus":status, "lyric":line,
         }))
     }

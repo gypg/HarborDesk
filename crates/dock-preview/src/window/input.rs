@@ -7,9 +7,12 @@ use harbor_dock_pins::{gesture::End, Key};
 pub(super) enum Target {
     Item(usize),
     Button(u32),
+    Favorite(Option<usize>, u64),
+    Card(crate::scene::smooth::Choice),
 }
-pub(super) unsafe fn target(h: HWND, x: i32, y: i32) -> Option<Target> {
-    let (x, y) = view(h).pos(x, y);
+pub(super) unsafe fn target(h: HWND, horizontal: i32, vertical: i32) -> Option<Target> {
+    let viewport = view(h);
+    let (x, y) = viewport.pos(horizontal, vertical);
     if (277.0..313.0).contains(&y) {
         BUTTONS
             .iter()
@@ -17,7 +20,8 @@ pub(super) unsafe fn target(h: HWND, x: i32, y: i32) -> Option<Target> {
             .map(|b| Target::Button(b.2))
     } else {
         with(|ui| {
-            ui.scene.smooth_hit(x, y).map(|zone| Target::Button(smooth::button(zone)))
+            ui.scene.card_at(viewport, horizontal, vertical).map(Target::Card)
+                .or_else(|| ui.scene.smooth_hit(x, y).map(|zone| smooth::target(zone, ui.scene.pin_revision)))
                 .or_else(|| ui.scene.hit(x, y).map(Target::Item))
         }).flatten()
     }
@@ -60,6 +64,9 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
     if GetCapture() == h {
         ReleaseCapture();
     }
+    if !matches!(down, Some(Target::Card(_) | Target::Button(smooth::ACTIVITY))) {
+        smooth::card::close(h);
+    }
     match result {
         pin_ui::FinishOutcome::MoveRunning { key, at } => {
             pin_ui::apply_running_move(h, &key, at);
@@ -81,6 +88,18 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
             }
         }
         pin_ui::FinishOutcome::Pinned(End::Cancel) => {
+            if let Some(Target::Card(choice)) = down {
+                if down == hit {
+                    smooth::card::activate(h, choice);
+                }
+                return;
+            }
+            if let Some(Target::Favorite(index, revision)) = down {
+                if down == hit {
+                    smooth::pins::activate(h, index, revision, false);
+                }
+                return;
+            }
             if let (Some(Target::Button(a)), Some(Target::Button(b))) = (down, hit) {
                 if a == b {
                     command(h, a);
@@ -727,6 +746,21 @@ pub(super) unsafe fn context(h: HWND, l: LPARAM) {
     super::window_preview::hide();
     super::hover_label::hide();
     if l != -1 {
+        let mut cursor = POINT { x: l as i16 as i32, y: (l >> 16) as i16 as i32 };
+        if ScreenToClient(h, &mut cursor) != 0 {
+            match target(h, cursor.x, cursor.y) {
+                Some(Target::Favorite(index, revision)) => {
+                    smooth::pins::activate(h, index, revision, true);
+                    return;
+                }
+                Some(Target::Card(_) | Target::Button(smooth::ACTIVITY)) => {
+                    smooth::card::close(h);
+                    smooth::popup(h, smooth::ACTIVITY);
+                    return;
+                }
+                _ => {}
+            }
+        }
         super::sync_running_apps(h);
     }
     let (i, pt) = if l == -1 {

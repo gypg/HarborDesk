@@ -27,6 +27,7 @@ harbor-pomodoro-widget = { path = "../pomodoro-widget" }
 harbor-task-series = { path = "../task-series" }
 harbor-todo-core = { path = "../todo-core" }
 harbor-tray-bridge = { path = "../tray-bridge" }
+harbor-tray-favorites = { path = "../tray-favorites" }
 harbor-update-catalog = { path = "../update-catalog" }
 harbor-update-installer = { path = "../update-installer" }
 harbor-wallpaper-core = { path = "../wallpaper-core" }
@@ -37,6 +38,9 @@ miniz_oxide = "=0.8.9"
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.157"
 zip = { version = "=6.0.0", default-features = false, features = ["deflate-flate2"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+harbor-tray-bridge = { path = "../tray-bridge", features = ["d07-qa"] }
 
 [target.'cfg(windows)'.dependencies]
 harbor-activity-island = { path = "../activity-island" }

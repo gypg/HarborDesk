@@ -8,6 +8,7 @@ use std::{
     io::{ErrorKind, Write},
     path::Path,
     sync::{mpsc, Arc},
+    time::Instant,
 };
 
 const MIB: u64 = 1024 * 1024;
@@ -24,7 +25,7 @@ struct Writer<'transfer> {
 
 enum Batch {
     Finished,
-    RetryStream,
+    RetryStream(String),
     Switch(throughput::Switch),
 }
 
@@ -55,10 +56,15 @@ impl Writer<'_> {
                         let _ = sender.send(Ok((offset, chunk.to_vec())));
                     };
                     let range = ByteRange { start, total, stopped, receive: Some(&receive) };
+                    let started = Instant::now();
                     if let Err(error) = http_get_buffer(
                         &candidate.url, count as usize, &candidate.transport, 8_000, Some(range),
                     ) {
-                        let _ = sender.send(Err(error));
+                        let elapsed = started.elapsed().as_millis();
+                        let _ = sender.send(Err(format!(
+                            "起点 {start}，请求 {count} 字节，耗时 {elapsed} ms，{}",
+                            error.diagnostic(),
+                        )));
                     }
                 });
             }
@@ -72,9 +78,9 @@ impl Writer<'_> {
                 }
                 let (offset, chunk) = match message {
                     Ok(Ok(data)) => data,
-                    Ok(Err(_)) => break Ok(Batch::RetryStream),
+                    Ok(Err(reason)) => break Ok(Batch::RetryStream(reason)),
                     Err(_) if self.committed == base + bytes => break Ok(Batch::Finished),
-                    Err(_) => break Ok(Batch::RetryStream),
+                    Err(_) => break Ok(Batch::RetryStream("分段未完整接收".into())),
                 };
                 received += chunk.len() as u64;
                 pending.insert(offset, chunk);
@@ -146,13 +152,13 @@ pub(super) fn transfer(
                 match writer.batch(candidate, &mut mode)? {
                     Batch::Finished => {}
                     Batch::Switch(change) => return Ok(Transfer::Switch(change)),
-                    Batch::RetryStream => {
+                    Batch::RetryStream(reason) => {
                         if writer.committed == writer.total {
                             writer.file.set_len(start).map_err(|error| error.to_string())?;
                             writer.committed = start;
                         }
                         harbor_app_preferences::runtime_log::info("updater", format!(
-                            "分段响应中断，从连续的 {} 字节起改用单流", writer.committed,
+                            "分段响应中断，从连续的 {} 字节起改用单流：{reason}", writer.committed,
                         ));
                         break;
                     }
@@ -284,6 +290,8 @@ mod tests {
         Normal,
         Interrupted,
         WrongRange,
+        Throttled,
+        Ignored,
         Existing,
         Mirror,
         Cancel,
@@ -341,6 +349,11 @@ mod tests {
                             std::thread::sleep(Duration::from_millis(85));
                         }
                         let fault = start == prefix && !right.is_empty();
+                        if fault && matches!(case, Case::Throttled | Case::Ignored) {
+                            let status = if case == Case::Throttled { 429 } else { 200 };
+                            let _ = write!(stream, "HTTP/1.1 {status} Test\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                            return;
+                        }
                         let actual = if fault && case == Case::WrongRange { start + 1 } else { start };
                         let body = &bytes[start..=end];
                         let _ = write!(stream, "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {actual}-{end}/{total}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
@@ -391,7 +404,7 @@ mod tests {
         } else {
             let expected = match case {
                 Case::Interrupted => prefix + 8192,
-                Case::WrongRange | Case::Mirror => prefix,
+                Case::WrongRange | Case::Mirror | Case::Throttled | Case::Ignored => prefix,
                 Case::Existing => retained,
                 _ => unreachable!(),
             };
@@ -409,6 +422,8 @@ mod tests {
     fn partial_or_invalid_ranges_fall_back_to_the_contiguous_prefix() {
         exercise(Case::Interrupted);
         exercise(Case::WrongRange);
+        exercise(Case::Throttled);
+        exercise(Case::Ignored);
     }
 
     #[test]

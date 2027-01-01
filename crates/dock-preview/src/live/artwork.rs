@@ -290,14 +290,13 @@ pub(super) unsafe fn dock(
     }
     // Draw crisp running indicator dots beneath every running app icon (both pinned and live-running segments)
     let mut any_running_dot = false;
-    let offset = s.indicator_offset();
-    let indicator = |left, top: f32, right, bottom: f32| map(left, top + offset, right, bottom + offset);
+    let depth = s.indicator_depth();
+    let indicator = |center: f32, half: f32, radius: f32| map(center - half, depth - radius, center + half, depth + radius);
     for &id in &s.order {
         let attention = s.needs_attention(id);
         if attention || s.launching(id) {
             let slot = s.slots[id];
             let center = slot.x + slot.width * 0.5;
-            let depth = if macos_style { 166.6 } else { 159.2 };
             let half = if attention { 8.0 } else { 5.5 };
             let color = match (attention, is_light) {
                 (true, true) => 0xd64509,
@@ -305,7 +304,7 @@ pub(super) unsafe fn dock(
                 (false, true) => 0x0062bc,
                 (false, false) => 0x65d7ff,
             };
-            p.rounded(indicator(center - half, depth - 2.3, center + half, depth + 2.3), 2.3, color, 1.0);
+            p.rounded(indicator(center, half, 2.3), 2.3, color, 1.0);
             any_running_dot = true;
         } else {
             let count = s.window_count(id).min(3);
@@ -314,13 +313,13 @@ pub(super) unsafe fn dock(
             for index in 0..count {
                 let position = center + (index as f32 - (count as f32 - 1.0) * 0.5) * 6.5;
                 if !macos_style {
-                    p.rounded(indicator(position - 2.2, 157., position + 2.2, 161.4), 2.2, 0xffffff, 0.90);
+                    p.rounded(indicator(position, 2.2, 2.2), 2.2, 0xffffff, 0.90);
                 } else if is_light {
-                    p.rounded(indicator(position - 2.4, 164.3, position + 2.4, 169.1), 2.4, 0xffffff, 0.45);
-                    p.rounded(indicator(position - 1.9, 164.8, position + 1.9, 168.6), 1.9, 0x1e2430, 0.84);
+                    p.rounded(indicator(position, 2.4, 2.4), 2.4, 0xffffff, 0.45);
+                    p.rounded(indicator(position, 1.9, 1.9), 1.9, 0x1e2430, 0.84);
                 } else {
-                    p.rounded(indicator(position - 2.5, 164.2, position + 2.5, 169.2), 2.5, 0x000000, 0.42);
-                    p.rounded(indicator(position - 1.9, 164.8, position + 1.9, 168.6), 1.9, 0xf8fafc, 0.96);
+                    p.rounded(indicator(position, 2.5, 2.5), 2.5, 0x000000, 0.42);
+                    p.rounded(indicator(position, 1.9, 1.9), 1.9, 0xf8fafc, 0.96);
                 }
             }
             any_running_dot |= count != 0;
@@ -329,7 +328,7 @@ pub(super) unsafe fn dock(
     if !any_running_dot {
         if let Some(r) = selected.and_then(|i| s.slots.get(i)) {
             let x = r.x + r.width / 2.;
-            p.rounded(indicator(x - 2., 157., x + 2., 161.), 2., 0xffffff, 0.85);
+            p.rounded(indicator(x, 2., 2.), 2., 0xffffff, 0.85);
         }
     }
     if v.edge && s.edit.is_some() {

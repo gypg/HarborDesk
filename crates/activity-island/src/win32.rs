@@ -671,6 +671,7 @@ struct State {
     music: Option<MusicControls>,
     external_media: Option<crate::gsmtc::ExternalMediaSnapshot>,
     media_observer: Option<crate::SystemMediaObserver>,
+    media_wheel: crate::MediaWheel,
     external_pinned: bool,
     local_progress: Option<(f32, String)>,
     consumer: Option<std::rc::Rc<crate::reminders::Consumer>>,
@@ -784,8 +785,14 @@ impl State {
             self.external_media.as_ref().map(|media| media.playing), self.external_pinned)
     }
 
-    fn read_only_media(&self) -> bool {
-        !self.local_active() && self.external_media.as_ref().is_some_and(|media| media.origin == crate::MediaOrigin::Audio)
+    fn media_controls(&self) -> [bool; 3] {
+        if self.primary() != Some(Activity::Media) {
+            [false; 3]
+        } else if self.local_active() {
+            [self.music.is_some(); 3]
+        } else {
+            self.external_media.as_ref().map_or([false; 3], |track| track.actions.map(|action| action.is_some()))
+        }
     }
 
     fn update_music(&mut self, reader: Option<&MusicReader>, observation: &Observation) {
@@ -798,6 +805,7 @@ impl State {
 
     fn cancel_media_press(&mut self) {
         self.seek = None;
+        self.media_wheel = crate::MediaWheel::default();
         if matches!(self.pressed_action, Some(HitAction::PlayPause | HitAction::Previous | HitAction::Next | HitAction::Seek)) {
             self.pressed_action = None;
         }
@@ -1058,7 +1066,6 @@ fn build_model(s: &State) -> RenderModel {
     }
 
     let is_media = activity == Some(Activity::Media);
-    let has_media_controls = is_media && !s.read_only_media();
     let playing = playing_opt == Some(true) && is_media;
 
     let (cpu_pct, gpu_pct, mem_pct, cpu_ratio, cpu_meta, gpu_ratio, gpu_meta, mem_ratio, mem_meta, net_summary) =
@@ -1245,7 +1252,7 @@ fn build_model(s: &State) -> RenderModel {
         })
         .collect();
     let stash_copied_flash = s.stash_copied_until.is_some_and(|u| now_inst < u);
-    let (album_art, media_progress) = if s.local_active() && has_media_controls {
+    let (album_art, media_progress) = if s.local_active() && is_media {
         (None, s.local_progress.clone())
     } else if is_media {
         if let Some(ext) = &s.external_media {
@@ -1286,7 +1293,7 @@ fn build_model(s: &State) -> RenderModel {
         activity,
         activity_count: count,
         activity_progress: activity.and_then(|item| s.activities.visible_progress(item, media_progress.as_ref().map(|value| value.0))),
-        has_media_controls,
+        media_controls: s.media_controls(),
         playing,
         has_reminder,
         topmost: s.topmost,
@@ -1764,14 +1771,14 @@ fn render(hwnd: HWND) {
             String::new()
         };
         let playing_opt = s.media_playing();
-        let has_media_controls = playing_opt.is_some() && s.reminder.is_none() && !s.read_only_media();
+        let has_compact_play = s.media_controls()[1];
         let playing = playing_opt.unwrap_or(false) && s.reminder.is_none();
         let prev_active = s.active;
         s.active = active_view;
         s.compact_width_dip = adaptive_compact_width(
             active_view,
             &title,
-            has_media_controls,
+            has_compact_play,
             s.power.has_battery && s.show_battery,
         );
         if active_view {
@@ -2041,12 +2048,6 @@ fn execute_action(hwnd: HWND, action: HitAction) {
     match action {
         HitAction::Collapse => {
             set_expanded(hwnd, false);
-            return;
-        }
-        HitAction::Close => {
-            unsafe {
-                PostMessageW(hwnd, WM_CLOSE, 0, 0);
-            }
             return;
         }
         HitAction::ToggleTopmost => {
@@ -2847,7 +2848,10 @@ fn hit_at_client(s: &State, client_x: i32, client_y: i32) -> (Option<HitAction>,
     (None, pill_bounds(&model).contains(dx, dy))
 }
 
-fn key(hwnd: HWND, key_code: usize) -> bool {
+fn key(hwnd: HWND, key_code: usize, repeated: bool) -> bool {
+    if repeated {
+        return matches!(key_code as u16, VK_ESCAPE | VK_SPACE | VK_RETURN);
+    }
     match key_code as u16 {
         VK_ESCAPE => {
             if unsafe { slot(hwnd) }.is_some_and(|cell| {
@@ -2940,11 +2944,15 @@ fn handle_command(hwnd: HWND, id: u32) -> bool {
             true
         }
         CMD_HIDE_ISLAND => {
-            let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
-                s.island_enabled = false;
+            let result = crate::apply_enabled_change(false, || {
+                if unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) } == 0 {
+                    return Err("无法关闭灵动岛".into());
+                }
+                Ok(())
             });
-            unsafe {
-                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            if result.is_err() {
+                set_expanded(hwnd, false);
+                trigger_toast(hwnd, "关闭失败，请稍后重试", 0xF59E0B);
             }
             true
         }
@@ -3637,7 +3645,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                             return 0;
                         }
                     }
-                    let (expanded, next_tab, has_media, media_src, media_plat, media_accent) = {
+                    let (expanded, next_tab, has_media, media_accent) = {
                         let s = cell.borrow();
                         let tabs = [
                             ExpandTab::Monitor,
@@ -3649,40 +3657,38 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                         let cur = tabs.iter().position(|t| *t == s.tab).unwrap_or(0) as isize;
                         let step = if delta < 0 { 1 } else { -1 };
                         let next = tabs[(cur + step).rem_euclid(tabs.len() as isize) as usize];
-                        let (hm, src, plat, acc) = if let Some(ext) = s.external_media.as_ref().filter(|_| !s.local_active()) {
-                            (
-                                true,
-                                ext.source_id.clone(),
-                                ext.platform.clone(),
-                                ext.artwork
-                                    .as_ref()
-                                    .map(|a| a.accent_rgb)
-                                    .unwrap_or(s.theme_accent),
-                            )
-                        } else if s.view.active && s.music.is_some() {
-                            (
-                                true,
-                                "harbordock.exe".to_string(),
-                                "HarborDock 音乐".to_string(),
-                                s.theme_accent,
-                            )
-                        } else {
-                            (false, String::new(), String::new(), s.theme_accent)
-                        };
-                        (s.expanded, next, hm, src, plat, acc)
+                        let accent = s.external_media.as_ref().filter(|_| !s.local_active())
+                            .and_then(|track| track.artwork.as_ref())
+                            .map_or(s.theme_accent, |art| art.accent_rgb);
+                        (s.expanded, next, s.primary() == Some(Activity::Media), accent)
                     };
+                    let steps = if has_media && (shift_down || !expanded) {
+                        let mut state = cell.borrow_mut();
+                        let target = if state.local_active() { u64::MAX } else {
+                            state.external_media.as_ref().map_or(0, |media| media.target)
+                        };
+                        let steps = state.media_wheel.steps(target, shift_down, delta);
+                        if steps == 0 { return 0; }
+                        steps
+                    } else { 0 };
                     if shift_down && has_media {
-                        if cell.borrow().read_only_media() {
-                            trigger_toast_kind(hwnd, "请在播放器中开启系统媒体控制", media_accent, false, 1800);
+                        let action = if steps > 0 { MusicAction::Previous } else { MusicAction::Next };
+                        let available = {
+                            let state = cell.borrow();
+                            state.reminder.is_none() && (state.local_active() || state.external_media.as_ref()
+                                .is_some_and(|track| track.actions.contains(&Some(action))))
+                        };
+                        if !available {
+                            trigger_toast_kind(hwnd, "当前不可切歌，请检查播放器的系统媒体控制", media_accent, false, 1800);
                             return 0;
                         }
-                        let act = if delta > 0 {
+                        let act = if steps > 0 {
                             HitAction::Previous
                         } else {
                             HitAction::Next
                         };
                         execute_action(hwnd, act);
-                        let label = if delta > 0 { "上一首" } else { "下一首" };
+                        let label = if steps > 0 { "上一首" } else { "下一首" };
                         trigger_toast_kind(hwnd, label, media_accent, false, 1200);
                     } else if expanded {
                         let act = match next_tab {
@@ -3694,13 +3700,17 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                         };
                         execute_action(hwnd, act);
                     } else if has_media {
-                        let steps = if delta > 0 { 1 } else { -1 };
-                        if let Some(out) =
-                            crate::media_volume::adjust_source_volume(&media_src, &media_plat, steps)
-                        {
-                            let label = format!("{} {}%", out.target_label, out.percent);
-                            queue_toast(hwnd, ToastKind::Audio, label, media_accent, false, 1600);
-                        }
+                        let (local, observer, target) = {
+                            let state = cell.borrow();
+                            (state.local_active(), state.media_observer.clone(), state.external_media.as_ref().map(|track| track.target))
+                        };
+                        let outcome = if local {
+                            crate::media_volume::adjust_source_volume("harbordock.exe", "HarborDock 音乐", steps)
+                        } else {
+                            observer.zip(target).and_then(|(player, target)| player.adjust_volume(target, steps))
+                        };
+                        let label = outcome.map_or_else(|| "音量不可用".to_string(), |out| format!("{} {}%", out.target_label, out.percent));
+                        queue_toast(hwnd, ToastKind::Audio, label, media_accent, false, 1600);
                     }
                 }
             }
@@ -3914,7 +3924,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
     run_window(options, |_| {})
 }
 
-fn run_window(options: Options, ready: impl FnOnce(HWND)) -> Result<(), String> {
+pub(super) fn run_window(options: Options, ready: impl FnOnce(HWND)) -> Result<(), String> {
     if !SCALES.contains(&options.scale_percent) {
         return Err("活动小岛缩放必须为 75/100/125/150/200".into());
     }
@@ -3991,6 +4001,7 @@ fn run_window(options: Options, ready: impl FnOnce(HWND)) -> Result<(), String> 
         music: reader.as_ref().and_then(|source| source.controls(&observation)),
         external_media: initial_external,
         media_observer: gsmtc.clone(),
+        media_wheel: crate::MediaWheel::default(),
         external_pinned: gsmtc.as_ref().is_some_and(|observer| observer.pinned()),
         local_progress: local_progress(&observation),
         consumer: reminders.clone(),
@@ -4340,7 +4351,7 @@ fn run_window(options: Options, ready: impl FnOnce(HWND)) -> Result<(), String> 
                 if msg.message == WM_QUIT {
                     return Err("活动小岛宿主收到外部 WM_QUIT".into());
                 }
-                if msg.message == WM_KEYDOWN && key(hwnd, msg.wParam) {
+                if msg.message == WM_KEYDOWN && msg.hwnd == hwnd && key(hwnd, msg.wParam, msg.lParam & (1 << 30) != 0) {
                     continue;
                 }
                 unsafe {
@@ -4484,7 +4495,7 @@ mod tests {
             activity: (media && !reminder).then_some(Activity::Media),
             activity_count: usize::from(media),
             activity_progress: None,
-            has_media_controls: media && !reminder,
+            media_controls: [media && !reminder; 3],
             playing: media && !reminder,
             has_reminder: reminder,
             topmost: false,
@@ -4560,12 +4571,38 @@ mod tests {
     fn audio_only_keeps_activity_switching_without_transport_or_seek_targets() {
         for expanded in [false, true] {
             let mut model = sample_model(expanded, true, true, false, false, ExpandTab::Monitor);
-            model.has_media_controls = false;
+            model.media_controls = [false; 3];
             model.activity_count = 2;
             model.media_progress = Some((0.25, "0:30 / 2:00".into()));
             let zones = hit_zones(&model);
             assert!(zones.iter().any(|zone| zone.action == HitAction::CycleActivity));
             assert!(!zones.iter().any(|zone| matches!(zone.action, HitAction::Previous | HitAction::Next | HitAction::PlayPause | HitAction::Seek)));
+        }
+    }
+
+    #[test]
+    fn media_buttons_follow_each_available_action_and_leave_seek_independent() {
+        for expanded in [false, true] {
+            for mask in 0..8 {
+                let mut model = sample_model(expanded, true, true, false, true, ExpandTab::Monitor);
+                model.media_controls = [mask & 1 != 0, mask & 2 != 0, mask & 4 != 0];
+                model.activity_count = 2;
+                model.media_progress = Some((0.25, "0:30 / 2:00".into()));
+                model.can_seek = true;
+                let zones = hit_zones(&model);
+                let has = |action| zones.iter().any(|zone| zone.action == action);
+                assert_eq!(has(HitAction::Previous), expanded && model.media_controls[0]);
+                assert_eq!(has(HitAction::PlayPause), model.media_controls[1]);
+                assert_eq!(has(HitAction::Next), expanded && model.media_controls[2]);
+                assert_eq!(has(HitAction::Seek), expanded);
+                assert!(has(HitAction::CycleActivity));
+                let mut center = PAD_X + model.pill_w - 31.0;
+                for zone in zones.iter().rev().filter(|zone| expanded && matches!(zone.action,
+                    HitAction::Previous | HitAction::PlayPause | HitAction::Next)) {
+                    assert_eq!(zone.rect.x + zone.rect.w * 0.5, center);
+                    center -= 38.0;
+                }
+            }
         }
     }
 
@@ -4578,6 +4615,17 @@ mod tests {
         let zones = hit_zones(&model);
         let buttons = zones.iter().find(|zone| zone.action == HitAction::Previous).unwrap();
         assert!(zones.iter().any(|zone| zone.action == HitAction::Seek && zone.rect.contains(PAD_X + 46.0, buttons.rect.y + 48.5)));
+    }
+
+    #[test]
+    fn both_header_positions_fold_without_closing_the_island() {
+        let model = sample_model(true, true, true, false, false, ExpandTab::Monitor);
+        let bounds = pill_bounds(&model);
+        let zones = hit_zones(&model);
+        for inset in [55.0, 39.0, 23.0] {
+            let hit = zones.iter().find(|zone| zone.rect.contains(bounds.x + bounds.w - inset, bounds.y + 23.0));
+            assert_eq!(hit.map(|zone| zone.action), Some(HitAction::Collapse));
+        }
     }
 
     #[test]

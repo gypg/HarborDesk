@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "1.1.0"
+version = "1.1.1-preview.1"
 dependencies = [
  "harbor-account-panel",
  "harbor-activity-island",
@@ -366,6 +366,7 @@ dependencies = [
  "harbor-taskbar34-live",
  "harbor-todo-core",
  "harbor-todo-widget",
+ "harbor-tray-favorites",
  "harbor-update-panel",
  "harbor-wallpaper-panel",
  "harbor-weather-panel",
@@ -641,6 +642,7 @@ dependencies = [
  "harbor-task-series",
  "harbor-todo-core",
  "harbor-tray-bridge",
+ "harbor-tray-favorites",
  "harbor-update-catalog",
  "harbor-update-installer",
  "harbor-wallpaper-core",

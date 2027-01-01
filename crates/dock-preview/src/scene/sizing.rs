@@ -43,6 +43,10 @@ impl Strip {
 }
 
 impl Scene {
+    pub(super) fn compact_strip(&self) -> bool {
+        self.strip.span > 0. || self.smooth.is_some()
+    }
+
     pub(crate) fn grips(&self) -> impl Iterator<Item = (Grip, Rect)> {
         let plate = self.plate();
         let split = self.edit == Some(EditMode::Plate);
@@ -126,13 +130,18 @@ impl Scene {
     }
 
     pub(crate) fn bar_height(&self) -> f32 {
-        let base = if self.smooth.is_some() { 54. } else if self.macos_style { 64. } else { BAR_HEIGHT };
-        base * self.strip.size.thickness as f32 / 100.
+        let factor = self.strip.size.thickness as f32 / 100.;
+        if self.compact_strip() {
+            let base = 54.;
+            return base * factor.max((1. + factor) * 0.5);
+        }
+        let base = if self.macos_style { 64. } else { BAR_HEIGHT };
+        base * factor
     }
 
     pub(super) fn full_icon_size(&self) -> f32 {
-        if self.smooth.is_some() {
-            (self.bar_height() - 16.).min(34.)
+        if self.compact_strip() {
+            34.
         } else if self.macos_style {
             46.
         } else {
@@ -141,20 +150,27 @@ impl Scene {
     }
 
     pub(super) fn icon_inset(&self) -> f32 {
+        let centered = (self.bar_height() - self.full_icon_size()) * 0.5;
+        if self.compact_strip() {
+            return centered.max(7.);
+        }
         let offset = if self.macos_style { 2. } else { 0. };
-        ((self.bar_height() - self.full_icon_size()) * 0.5 + offset).max(8.)
+        (centered + offset).max(8.)
     }
 
     pub(crate) fn reflection_start(&self) -> f32 {
         HEADROOM + BAR_HEIGHT - self.icon_inset() + 1.
     }
 
-    pub(crate) fn indicator_offset(&self) -> f32 {
-        if self.smooth.is_some() {
-            return 6.5;
+    pub(crate) fn indicator_depth(&self) -> f32 {
+        if self.compact_strip() {
+            return HEADROOM + BAR_HEIGHT - self.icon_inset() * 0.5;
         }
-        let standard = if self.macos_style { 11. } else { 21. };
-        (standard - self.icon_inset()) * if self.macos_style { 0.49 } else { 0.61 }
+        if self.macos_style {
+            166.7 + (11. - self.icon_inset()) * 0.49
+        } else {
+            159.2 + (21. - self.icon_inset()) * 0.61
+        }
     }
 }
 
@@ -163,6 +179,33 @@ mod tests {
     use super::*;
     use crate::running_apps::RunningApp;
     use harbor_dock_pins::Layout;
+
+    #[test]
+    fn edge_styles_share_smooth_metrics_and_leave_room_for_running_dots() {
+        use harbor_app_preferences::shell_state::DockStyle;
+        for style in [DockStyle::Fusion, DockStyle::Classic, DockStyle::Smooth] {
+            let mut scene = Scene::default();
+            scene.set_style(style);
+            let mut previous_height = 0.;
+            for thickness in [70, 80, 91, 100, 150] {
+                let size = DockSize { thickness, ..DockSize::default() };
+                scene.fit_strip(Strip { size, span: 1920. });
+                let slot = scene.slots[2];
+                assert_eq!(slot.width, 34.);
+                assert_eq!(scene.slots[3].x - slot.x, 46.);
+                let plate = scene.plate();
+                if thickness == 100 {
+                    assert_eq!(plate.height, 54.);
+                }
+                assert!(plate.height > previous_height);
+                previous_height = plate.height;
+                assert!(slot.y >= plate.y);
+                assert!(slot.y + slot.height < scene.indicator_depth() - 2.5);
+                assert!(scene.indicator_depth() + 2.5 <= plate.y + plate.height - 1.);
+                assert!(scene.surface(96).radius_dip <= plate.height * 0.5);
+            }
+        }
+    }
 
     #[test]
     fn content_limits_survive_app_changes_and_magnification() {

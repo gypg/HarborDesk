@@ -965,7 +965,7 @@ impl BarState {
     }
 
     fn control(&self, target: u64, action: harbor_activity_island::MusicAction) {
-        if self.media.as_ref().map(|track| track.target) != Some(target) { return; }
+        if !self.media.as_ref().is_some_and(|track| track.target == target && track.actions.contains(&Some(action))) { return; }
         if !self.local_observer.as_ref().is_some_and(|observer| observer.control(target, action)) {
             if let Some(observer) = &self.media_observer { observer.control(target, action); }
         }
@@ -1876,16 +1876,23 @@ unsafe fn show_now_playing_dropdown(hwnd: HWND) {
             )
         };
         entries.extend([modern_menu::Entry::Separator, modern_menu::Entry::Header(header)]);
-        if media.origin == harbor_activity_island::MediaOrigin::Audio {
+        use harbor_activity_island::MusicAction;
+        if media.origin == harbor_activity_island::MediaOrigin::Audio && media.actions.iter().all(Option::is_none) {
             entries.push(modern_menu::Entry::Header(bar_text("在播放器中开启系统媒体控制", "在播放器中開啟系統媒體控制", "Enable system media controls in the player").into()));
-        } else {
-            entries.extend([modern_menu::Entry::action(
+        }
+        let toggle = if media.playing { MusicAction::Pause } else { MusicAction::Resume };
+        if media.actions.contains(&Some(toggle)) {
+            entries.push(modern_menu::Entry::action(
                 MENU_MEDIA_TOGGLE,
                 if media.playing { bar_text("暂停播放", "暫停播放", "Pause") } else { bar_text("继续播放", "繼續播放", "Play") },
                 modern_menu::Icon::Spark,
-            ),
-            modern_menu::Entry::action(MENU_MEDIA_PREV, bar_text("上一曲", "上一首", "Previous"), modern_menu::Icon::Open),
-            modern_menu::Entry::action(MENU_MEDIA_NEXT, bar_text("下一曲", "下一首", "Next"), modern_menu::Icon::Open)]);
+            ));
+        }
+        if media.actions.contains(&Some(MusicAction::Previous)) {
+            entries.push(modern_menu::Entry::action(MENU_MEDIA_PREV, bar_text("上一曲", "上一首", "Previous"), modern_menu::Icon::Open));
+        }
+        if media.actions.contains(&Some(MusicAction::Next)) {
+            entries.push(modern_menu::Entry::action(MENU_MEDIA_NEXT, bar_text("下一曲", "下一首", "Next"), modern_menu::Icon::Open));
         }
         entries.extend([
             modern_menu::Entry::Separator,

@@ -637,6 +637,7 @@ pub(super) unsafe fn quiet(h: HWND) {
     with(|u| {
         u.ticking = false;
         u.tracking = false;
+        u.scene.capsule = Default::default();
         u.scene.pointer(None);
         u.scene.step(1. / 60., true);
         if let Some(c) = &u.clock {
@@ -870,16 +871,16 @@ mod tests {
     #[test]
     fn sizing_fits_work_area_and_preserves_icon_shape_and_hits() {
         use crate::scene::sizing::EditMode;
-        use harbor_app_preferences::shell_state::DockSize;
+        use harbor_app_preferences::shell_state::{DockSize, DockStyle};
         for (width, height) in [(1920, 1040), (1024, 728), (3840, 2120)] {
             let work = RECT { left: -width, top: -280, right: 0, bottom: height - 280 };
-            for classic in [false, true] {
+            for style in [DockStyle::Fusion, DockStyle::Classic, DockStyle::Smooth] {
                 let mut scene = Scene::default();
-                scene.set_macos_style(classic);
+                scene.set_style(style);
                 scene.edit = Some(EditMode::Plate);
                 for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
                     for dpi in [96, 120, 144, 192] {
-                        for scale in [70, 100, 140] {
+                        for scale in [50, 70, 100, 140] {
                             let base = DockSize { scale, ..DockSize::default() };
                             fit(work, dpi, edge, &mut scene, base).unwrap();
                             let icon = scene.slots[2];

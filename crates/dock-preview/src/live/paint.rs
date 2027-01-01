@@ -34,7 +34,7 @@ fn color(c: u32, a: f32) -> D2D1_COLOR_F {
 }
 struct Label {
     kind: usize,
-    size: [u32; 2],
+    size: [u32; 3],
     text: String,
     layout: IDWriteTextLayout,
 }
@@ -50,6 +50,7 @@ pub(super) struct Painter {
     labels: RefCell<Vec<Label>>,
     images: Vec<IconSet>,
     pins: RefCell<std::collections::HashMap<u64, IconSet>>,
+    favorites: RefCell<std::collections::HashMap<u64, ID2D1Bitmap1>>,
 }
 impl Painter {
     pub unsafe fn new(ctx: ID2D1DeviceContext) -> Result<Self> {
@@ -111,6 +112,7 @@ impl Painter {
             labels: Default::default(),
             images,
             pins: Default::default(),
+            favorites: Default::default(),
         })
     }
     pub(super) unsafe fn fill(&self, r: D2D_RECT_F, c: u32, a: f32) {
@@ -531,6 +533,10 @@ impl Painter {
         self.img(bmp, r, if mirror.is_some() { 0.5 } else { 1. });
     }
     unsafe fn prepare_pins(&self, s: &crate::scene::Scene) -> Result<()> {
+        self.favorites.borrow_mut().retain(|generation, _| {
+            s.smooth_pins.iter().take(crate::scene::smooth::VISIBLE)
+                .any(|pin| pin.artwork.as_ref().is_some_and(|(_, art)| art.generation() == *generation))
+        });
         let mut cache = self.pins.borrow_mut();
         cache.retain(|key, _| {
             (7..s.slots.len()).any(|i| s.pin_art(i).is_some_and(|a| a.generation() == *key))
@@ -564,9 +570,12 @@ impl Painter {
         }
     }
     unsafe fn label(&self, r: D2D_RECT_F, text: &str, kind: usize, c: u32) -> Result<()> {
+        self.label_at(r, text, kind, c, 0)
+    }
+    unsafe fn label_at(&self, r: D2D_RECT_F, text: &str, kind: usize, ink: u32, em: u32) -> Result<()> {
         let width = r.right - r.left;
         let height = r.bottom - r.top;
-        let size = [(width * 64.).round() as u32, (height * 64.).round() as u32];
+        let size = [(width * 64.).round() as u32, (height * 64.).round() as u32, em];
         let mut cache = self.labels.borrow_mut();
         let i = if let Some(i) = cache
             .iter()
@@ -578,6 +587,15 @@ impl Painter {
             let layout = self
                 .write
                 .CreateTextLayout(&utf, &self.fonts[kind], width, height)?;
+            if em != 0 && !utf.is_empty() {
+                layout.SetFontSize(em as f32, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 })?;
+                let trimming = DWRITE_TRIMMING {
+                    granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+                    ..Default::default()
+                };
+                let ellipsis = self.write.CreateEllipsisTrimmingSign(&self.fonts[kind])?;
+                layout.SetTrimming(&trimming, &ellipsis)?;
+            }
             if cache.len() >= 48 {
                 cache.remove(0);
             }
@@ -589,7 +607,7 @@ impl Painter {
             });
             cache.len() - 1
         };
-        self.brush.SetColor(&color(c, 1.));
+        self.brush.SetColor(&color(ink, 1.));
         self.ctx.DrawTextLayout(
             Vector2 {
                 X: r.left,
@@ -644,9 +662,8 @@ impl Painter {
             }));
             let sf = c.scene.surface(v.dpi);
             let [l, t, r, b] = sf.bounds.map(|x| x as f32 / scale);
-            let pad = 2.0f32;
+            let pad = if v.edge { 1.0 } else { 2.0 };
             let pill = if c.macos_style {
-                // True compact macOS Sonoma/Sequoia 64-DIP floating glass shelf
                 rect(l + 1.5, t + 1.0, r - 1.5, b - 1.5)
             } else {
                 rect(l + pad, t + pad, r - pad, b - pad)

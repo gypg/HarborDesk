@@ -159,6 +159,13 @@ pub(crate) fn open_tray_popup_in_process(
     })
 }
 
+pub(crate) fn open_tray_favorites(anchor: harbor_control_center::Bounds) -> Result<(), String> {
+    let bounds = [anchor.left, anchor.top, anchor.right, anchor.bottom];
+    spawn_in_process("harbor-tray-favorites", "常用托盘", move || {
+        harbor_studio::run_tray_favorites(Some(bounds))
+    })
+}
+
 pub(crate) fn open_spotlight_in_process() -> Result<(), String> {
     spawn_in_process("harbor-spotlight", "聚焦搜索", || {
         match harbor_studio::run_spotlight() {
@@ -200,19 +207,7 @@ pub(crate) fn toggle_glass_widget_in_process(kind: &'static str) -> Result<bool,
 }
 
 pub(crate) fn open_activity_island_in_process() -> Result<(), String> {
-    spawn_in_process("harbor-activity-island", "灵动岛", harbor_activity_island::run)
-}
-
-pub(crate) fn toggle_activity_island_in_process() -> Result<(), String> {
-    unsafe {
-        let existing = FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null());
-        if existing != 0 {
-            harbor_studio::verify_running_copy(existing)?;
-            let _ = PostMessageW(existing, WM_CLOSE, 0, 0);
-            return Ok(());
-        }
-    }
-    open_activity_island_in_process()
+    spawn_in_process("harbor-activity-island", "灵动岛", harbor_studio::run_activity_island)
 }
 
 pub(crate) fn close_activity_island_in_process() {

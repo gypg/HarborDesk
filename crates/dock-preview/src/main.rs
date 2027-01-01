@@ -401,7 +401,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
             if forward_to_running_dock(174)? {
                 return Ok(());
             }
-            harbor_activity_island::run()
+            harbor_studio::run_activity_island()
         }
         [a] if a == "--activity-island-check" => harbor_activity_island::self_check(),
         [a] if a == "--spectrum" => harbor_audio_spectrum_panel::run(),

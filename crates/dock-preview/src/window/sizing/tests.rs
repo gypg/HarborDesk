@@ -154,16 +154,19 @@ unsafe fn bridge_check(dock: HWND) -> Result<(), String> {
         }
         response
     };
-    for classic in [false, true] {
-        let style = if classic { "macos" } else { "fusion" };
-        shell_state::update_in_env(|shell| shell.set_desktop_style(classic))?;
-        SendMessageW(dock, WM_COMMAND, if classic { 188 } else { 187 }, 0);
+    for (style, command, scale) in [
+        (DockStyle::Fusion, 187, 82),
+        (DockStyle::Classic, 188, 110),
+        (DockStyle::Smooth, smooth::STYLE as usize, 50),
+    ] {
+        shell_state::update_in_env(|shell| shell.set_dock_style(style))?;
+        SendMessageW(dock, WM_COMMAND, command, 0);
         let size = DockSize {
-            scale: if classic { 110 } else { 82 },
+            scale,
             length: 90,
             thickness: 125,
         };
-        let payload = json!({"style":style, "size":size});
+        let payload = json!({"style":style.name(), "size":size});
         let response = request("previewDockSize", payload.clone());
         assert_eq!(response["ok"], true);
         assert_eq!(displayed(), size);
@@ -179,7 +182,7 @@ unsafe fn bridge_check(dock: HWND) -> Result<(), String> {
         assert_eq!(saved(), size);
         assert_eq!(displayed(), size);
         assert_eq!(shell_state::load_from_env().dock_size(), size);
-        let stale = if classic { "fusion" } else { "macos" };
+        let stale = if style == DockStyle::Classic { "fusion" } else { "macos" };
         let response = request(
             "setDockSize",
             json!({"style":stale,"size":DockSize::default()}),
@@ -190,12 +193,16 @@ unsafe fn bridge_check(dock: HWND) -> Result<(), String> {
         assert!(active());
         assert_eq!(with(|ui| ui.scene.grips().count()), Some(3));
         cancel(dock);
+        if style == DockStyle::Smooth {
+            smooth::check_capsule(dock)?;
+            smooth::pins::check(dock)?;
+        }
     }
     Ok(())
 }
 
 #[test]
-fn studio_preview_save_and_reopen_both_profiles() {
+fn studio_preview_save_and_reopen_all_profiles() {
     const CHILD: &str = "HARBOR_PRIVATE_SIZE_CHECK";
     if let Some(root) = std::env::var_os(CHILD) {
         assert_eq!(Some(root), std::env::var_os("LOCALAPPDATA"));
@@ -208,7 +215,7 @@ fn studio_preview_save_and_reopen_both_profiles() {
     let result = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
-            "window::sizing::tests::studio_preview_save_and_reopen_both_profiles",
+            "window::sizing::tests::studio_preview_save_and_reopen_all_profiles",
             "--nocapture",
         ])
         .env(CHILD, &root)
@@ -221,6 +228,7 @@ fn studio_preview_save_and_reopen_both_profiles() {
     let saved = shell_state::load_in(&root);
     assert_eq!(saved.classic_dock_size.scale, 110);
     assert_eq!(saved.fusion_dock_size.scale, 82);
+    assert_eq!(saved.smooth_dock_size.scale, 50);
     assert_eq!(
         root.canonicalize().unwrap().parent(),
         Some(temp.canonicalize().unwrap().as_path())

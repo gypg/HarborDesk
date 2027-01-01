@@ -138,8 +138,8 @@ F/L/X/C按原条件保留独立编号，存在重叠，不合计成工程量。�
 
 ## 9. 证据入口
 
-- [最新累计开发报告](F:/project/codex/rust桌面美化/HarborDock-开发进度-2026-12-13.md)
-- [原计划与24功能族对照](F:/project/codex/rust桌面美化/HarborDock-计划对照.md)
+- [累计开发进度](F:/project/codex/rust桌面美化/00-项目资料/07-早期计划与交接/2026-12-12至18-阶段纪要.md#时间线)
+- [原计划与24功能族对照](F:/project/codex/rust桌面美化/00-项目资料/07-早期计划与交接/2026-12-12至18-阶段纪要.md#四组范围)
 - [.43–.48最终交付回执](F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/next-mainline-publication/stage43-48-final-1/verified.json)
 - [.49/.50父输入对账](F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/next-legacy49-50/parent48-1/final-readback.json)
 - [原现场/平台台账](F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/next-stage-report-preparation-1/pending-ledger.json)

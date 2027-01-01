@@ -367,6 +367,11 @@ pub struct MusicReader {
 }
 
 impl MusicReader {
+    pub(crate) fn has_update(&self) -> bool {
+        let sequence = self.mapping.slot().sequence.load(Ordering::Acquire);
+        sequence > self.sequence && sequence & 1 == 0
+    }
+
     pub fn connect(profile: &Profile, binding: &SourceBinding) -> Result<Self, SourceIssue> {
         binding.validate()?;
         if binding.profile_key != profile.key() {
@@ -497,6 +502,35 @@ mod tests {
         assert_eq!(source.action(2, stamp("another", 5, MusicAction::Pause)), None);
         source.close().unwrap();
         assert_eq!(source.action(4, stamp(&source.binding.nonce, 5, MusicAction::Next)), None);
+    }
+
+    #[test]
+    fn local_observer_sees_new_sources_without_consuming_island_events() {
+        let profile = profile("two-readers");
+        let mut observer = crate::LocalMediaObserver::open(profile.clone()).unwrap();
+        assert!(!observer.has_update());
+        let mut source = MusicPublisher::new(&profile).unwrap();
+        let mut reader = MusicReader::connect(&profile, &source.binding()).unwrap();
+        let registration = MusicRegistration::new(&profile, &source.binding()).unwrap();
+        assert!(observer.has_update());
+        assert!(observer.poll().is_none());
+        assert!(!observer.has_update());
+        source.publish(playing(1)).unwrap();
+        assert!(observer.has_update());
+        observer.poll();
+        assert!(!observer.has_update());
+        assert!(reader.wait_changed(0).unwrap());
+        assert_eq!(reader.sample().unwrap(), playing(1));
+        source.publish(playing(2)).unwrap();
+        assert!(reader.wait_changed(0).unwrap());
+        assert!(observer.has_update());
+        observer.poll();
+        assert!(!observer.has_update());
+        drop(registration);
+        assert!(observer.has_update());
+        assert!(observer.poll().is_none());
+        source.publish(playing(3)).unwrap();
+        assert!(!observer.has_update());
     }
 
     #[test]
@@ -635,6 +669,10 @@ pub(crate) struct MusicDirectory {
 }
 
 impl MusicDirectory {
+    pub(crate) fn revision(&self) -> u32 {
+        self.mapping.slot().sequence.load(Ordering::Acquire)
+    }
+
     pub(crate) fn open(profile: &Profile) -> Result<Self, SourceIssue> {
         let name = format!(
             "Local\\HarborDesk.ActivityIsland.v1.{}.music-directory",
@@ -661,7 +699,7 @@ impl MusicDirectory {
         })
     }
     pub(crate) fn binding(&self) -> Result<Option<SourceBinding>, SourceIssue> {
-        if self.mapping.slot().sequence.load(Ordering::Acquire) == 0 {
+        if self.revision() == 0 {
             return Ok(None);
         }
         let (_, bytes) = self.mapping.slot().read()?;
