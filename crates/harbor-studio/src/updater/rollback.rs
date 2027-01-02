@@ -11,6 +11,12 @@ const ROLLBACK_LIMIT: usize = 10;
 pub(super) const MANUAL_ONLY: &[&str] = &["1.0.0", "1.0.1", "1.0.2"];
 const RELEASES: &[Published] = &[
     Published {
+        version: "1.1.1",
+        size: 10_091_983,
+        archive: "8b688130486b70583b3d85f3592023bc4df7b14b3911c46a64f209ec65f8817e",
+        executable: "374fab69dc542ef44a0ee550fe2c01820a9eeea1c5ba6d1e430cbda90dafdd6e",
+    },
+    Published {
         version: "1.1.0",
         size: 9_974_996,
         archive: "2aad18fcecebfa2601e271baa430a489af41ca66fc5d51c70527f7d5383d5b48",
@@ -174,6 +180,10 @@ mod tests {
         assert_eq!(next.len(), 10);
         assert_eq!((next[0], next[9]), ("1.1.0", "1.0.1"));
         assert!(release("1.1.1", "1.0.0").is_none());
+        let stable = options("1.1.2");
+        assert_eq!(stable.len(), ROLLBACK_LIMIT);
+        assert_eq!((stable[0], stable[9]), ("1.1.1", "1.0.2"));
+        assert!(release("1.1.2", "1.1.1").unwrap().has_download());
         assert!(options("1.0.0").is_empty());
     }
 

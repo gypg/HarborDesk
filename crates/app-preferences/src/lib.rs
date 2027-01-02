@@ -9,6 +9,7 @@ pub mod registry;
 pub mod runtime;
 pub mod runtime_log;
 pub mod shell_state;
+pub mod smooth_layout;
 pub mod startup;
 pub mod trial;
 mod store;

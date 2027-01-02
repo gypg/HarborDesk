@@ -17,6 +17,12 @@ fn music(target: u64) -> Card {
 
 #[test]
 fn open_card_keeps_controls_fixed_and_hits_the_painted_buttons_on_every_edge() {
+    for order in super::super::permutations() {
+        check_expansion(order);
+    }
+}
+
+fn check_expansion(order: super::super::Order) {
     let mut expanded = 0;
     let mut fallback = 0;
     for span in [615., 860., 960., 1024., 1366., 1920., 3840.] {
@@ -24,6 +30,7 @@ fn open_card_keeps_controls_fixed_and_hits_the_painted_buttons_on_every_edge() {
             for thickness in [70, 100, 150] {
                 for count in [0, 4, 24] {
                     let mut scene = Scene::default();
+                    scene.set_section_order(order);
                     scene.set_style(DockStyle::Smooth);
                     scene.fit_strip(Strip { size: DockSize { scale, length: 0, thickness }, span });
                     let compact = scene.areas_with_pins(count);
@@ -31,9 +38,10 @@ fn open_card_keeps_controls_fixed_and_hits_the_painted_buttons_on_every_edge() {
                     for _ in 0..20 {
                         scene.step(1. / 60., false);
                         let areas = scene.areas_with_pins(count);
-                        let [_, apps, end] = areas.islands;
-                        assert!(apps.x + apps.width < end.x);
-                        assert!((areas.buttons[5].1.x - compact.buttons[5].1.x).abs() < 0.01);
+                        areas.check_order(&scene);
+                        if order[2] == super::super::Section::Status {
+                            assert!((areas.buttons[5].1.x - compact.buttons[5].1.x).abs() < 0.01);
+                        }
                         assert!((areas.buttons[4].1.x + areas.buttons[4].1.width - areas.buttons[5].1.x).abs() < 0.01);
                     }
                     let areas = scene.areas_with_pins(count);

@@ -1,14 +1,14 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.1.1",
-  "binary_sha256": "374fab69dc542ef44a0ee550fe2c01820a9eeea1c5ba6d1e430cbda90dafdd6e",
-  "binary_bytes": 27310080,
+  "version": "HarborDesk Dock 1.1.2",
+  "binary_sha256": "975dfc1368c3eeaeaa2e58ca70dc12c1fe66389872bb5d526a7a86cb54efaed8",
+  "binary_bytes": 27675648,
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "command": "Invoke-DevBuild.ps1 -Mode HarborPublic -PeakCGiB 4 -PeakFGiB 14 -Offline",
+    "command": "Invoke-DevBuild.ps1 -Mode HarborPublic -UseF -PeakCGiB 4 -PeakFGiB 28 -Offline",
     "cargo_arguments": ["build", "--release", "--locked", "--target", "x86_64-pc-windows-msvc", "-p", "harbor-dock-preview", "--offline"],
     "static_crt": true,
     "reproducible_path_remapping": true,
@@ -17,70 +17,48 @@
   "workspace_tests": {
     "scope": "targeted",
     "test_threads": 1,
-    "app_preferences": { "passed": 72, "failed": 0 },
-    "dock_pins": { "passed": 14, "failed": 0 },
-    "harbor_dock_preview": { "passed": 7, "failed": 0, "filtered": 178 },
-    "harbor_studio": { "passed": 82, "failed": 0, "ignored": 7, "filtered": 159 }
-  },
-  "previous_candidate": {
-    "binary_sha256": "20c761df4e92a69972ab8b6e68a53796a28c7a3f4bd6438bc1c6ec98450989d4",
-    "workspace_tests": { "packages": 8, "passed_including_doc_tests": 639, "ignored": 24 },
-    "tools_package_and_native_suite": { "passed": 12, "failed": 0 },
-    "smooth_tray_popup_center_offsets_px": [0, 0, 0, 0],
-    "trial_launches_with_daily_data_preserved": 2,
-    "portable_and_managed_upgrade_rollback_cases": 4,
-    "live_media": {
-      "system": "Windows 10 19045",
-      "player": "CloudMusic 3.1.46.205697",
-      "matched_island_studio_smooth_data": true,
-      "estimated_clock": true,
-      "lyric_changes": 2
-    }
+    "app_preferences_smooth_layout": { "passed": 12, "failed": 0, "filtered": 72 },
+    "harbor_dock_preview_scene_smooth_pins": { "passed": 31, "failed": 0, "ignored": 1, "filtered": 154 },
+    "harbor_studio_bridge_updater_apps": { "passed": 84, "failed": 0, "ignored": 8, "filtered": 157 },
+    "harbor_studio_backup": { "passed": 2, "failed": 0, "filtered": 247 }
   },
   "validation": {
     "git_diff_check": true,
     "release_build": true,
     "diagnostics": ["--version", "--build-info", "--studio-check", "--try --build-info"],
-    "handoff_script_fixture": {
-      "sha256": "7bfb79f22980ab1ea9067721d70c893e539bc58be763681347ad1955013c0721",
-      "scenarios": ["early", "error", "ready", "duplicate", "signaled-exit", "event-error", "timeout", "old-live"],
-      "false_installed_receipts_before": 5,
-      "false_installed_receipts_after": 0
+    "release_channel": "stable",
+    "smooth_geometry": {
+      "orders": 6,
+      "scales_percent": [50, 100, 140],
+      "edges": 4,
+      "spans": [615, 860, 1920],
+      "expanded_capsule_hit_test": true
     },
     "isolated_desktop": {
       "system": "Windows 10 19045, private Win32 desktop, WebView2",
-      "studio_launches": 3,
+      "previous_version": "1.1.1",
+      "initial_island_widths_px": [136, 396, 234],
+      "migrated_island_widths_px": [136, 396, 234],
+      "pinned_apps_unchanged": 4,
+      "editor_actions": ["button", "arrow-key", "cancel", "drag", "save", "reopen"],
+      "saved_order": ["apps", "status", "tools"],
+      "retained_through": ["fusion", "macos", "smooth", "restart"],
+      "tray_opened_from_moved_section": true,
+      "pin_order_after_drag": [2, 3, 1, 4],
+      "pin_order_after_detach": [3, 1, 4],
       "stable_only_by_default": true,
       "channel_selection_persisted_in_both_directions": true,
       "rollback_choices": 10,
-      "rollback_default": "1.1.0",
-      "rollback_review_opened": true,
-      "dock_pins": {
-        "style": "fusion",
-        "initial": 4,
-        "after_crossing_divider": 4,
-        "fifth_pinned_by_drag": true,
-        "after_dragging_44_logical_units_off_plate": 4,
-        "fifth_restored_by_context_menu": true,
-        "count_after_restart": 5,
-        "full_menu_opened_limit_control": true,
-        "limit_options": [1, 32],
-        "live_limit_change": [4, 5],
-        "saved_limit_after_restart": 5
-      }
+      "rollback_default": "1.1.1",
+      "rollback_review_opened": true
     },
     "isolated_update": {
-      "target": "1.1.1",
+      "target": "1.1.2",
       "deltas": [
         {
-          "source": "1.1.0",
-          "bytes": 2823857,
-          "sha256": "03d62bfcb654e684119c724c6cb46668d9cdaf43a92182cf94f05a0776477f46"
-        },
-        {
-          "source": "1.1.1-preview.2",
-          "bytes": 2599221,
-          "sha256": "208281c65eec8e3da9f919afc871b90fc140126dbe721ee27dc0bff72ec37c2a"
+          "source": "1.1.1",
+          "bytes": 2944566,
+          "sha256": "7b0ca46f3bfc538e17f2d79e51185f8df84168c5a68cd1417ca496e863528498"
         }
       ],
       "restored_byte_exact": true,

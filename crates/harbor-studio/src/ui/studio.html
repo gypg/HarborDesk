@@ -1857,6 +1857,25 @@ svg { display: block; }
 .surface-editor button:disabled { opacity:.4; cursor:default; }
 .surface-editor select, #rollbackVersion, #dockPinLimit { padding: 0 10px; max-width: 160px; color: var(--text); border:1px solid var(--border); background:var(--control-bg); height:32px; border-radius:10px; }
 .surface-editor option, #rollbackVersion option { color:CanvasText; background:Canvas; }
+.smooth-editor { container-type:inline-size; padding:6px 18px; }
+.smooth-editor .row-desc { line-height:1.6; }
+.smooth-sections { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:18px 0; border-bottom:1px dotted var(--divider); }
+.smooth-section { display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:16px 10px; border-radius:18px; background:var(--control-bg); border:1px solid var(--border); overflow-wrap:anywhere; }
+.smooth-section[data-movable] { cursor:grab; touch-action:none; user-select:none; }
+.smooth-section[data-moving] { opacity:.6; cursor:grabbing; }
+.smooth-section[data-target], .smooth-section:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.smooth-section .section-position { color:var(--muted); font-size:12px; font-weight:600; }
+.smooth-section .section-symbol { display:grid; place-items:center; width:72px; height:34px; color:var(--accent); background:var(--panel-bg); border:1px solid var(--border); border-radius:18px; }
+.smooth-section .row-desc { margin:0 0 4px; flex:1; }
+.smooth-section .action-pill { width:34px; padding:0; font-size:17px; }
+.smooth-editor .setting-row > .row-desc { flex:1 1 170px; }
+@container (max-width:420px) {
+  .smooth-sections { grid-template-columns:1fr; }
+  .smooth-section { flex-direction:row; flex-wrap:wrap; padding:12px; text-align:left; }
+  .smooth-section .section-symbol { display:none; }
+  .smooth-section .surface-actions { margin-left:auto; }
+  .smooth-section .row-desc { flex-basis:100%; order:1; margin:0; }
+}
 .rollback-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .music-session .setting-row { gap: 12px; flex-wrap: wrap; }
 .music-session .row-copy { min-width: 0; flex: 1 1 190px; overflow-wrap: anywhere; }
@@ -6004,6 +6023,128 @@ svg { display: block; }
   let barSampleIndex = 0;
   let surfaceSaving = false;
 
+  let smoothDraft = null;
+  let smoothSaving = false;
+
+  function smoothEditorHtml(layout, title) {
+    const order = smoothDraft?.order || layout.order;
+    const conflict = smoothDraft && smoothDraft.revision !== layout.revision;
+    const editable = layout.writable && !conflict && !smoothSaving;
+    const vertical = ['left','right'].includes(S.dock.edge);
+    const positions = vertical
+      ? [uiText('上','上','Top'),uiText('中','中','Middle'),uiText('下','下','Bottom')]
+      : [uiText('左','左','Left'),uiText('中','中','Middle'),uiText('右','右','Right')];
+    const info = {
+      tools: [uiText('工具','工具','Tools'),uiText('启动台、搜索和窗口总览','啟動台、搜尋與視窗總覽','Launcher, search and overview'),
+        '<path d="M12 5h5v5h-5zM12 14h5v5h-5zM21 5h5v5h-5zM21 14h5v5h-5z"/><circle cx="36" cy="10" r="5"/><path d="m40 14 5 5"/>'],
+      apps: [uiText('应用','應用程式','Apps'),uiText('固定应用和正在运行的窗口','固定應用程式和執行中的視窗','Pinned and running apps'),
+        '<rect x="5" y="6" width="12" height="12" rx="3"/><rect x="22" y="6" width="12" height="12" rx="3"/><rect x="39" y="6" width="12" height="12" rx="3"/>'],
+      status: [uiText('状态','狀態','Status'),uiText('系统托盘、活动胶囊和控制中心','系統匣、活動膠囊和控制中心','Tray, activities and controls'),
+        '<path d="m4 14 4-4 4 4M19 10v4m4-9v14m4-11v8m4-6v4M38 8h14m-14 8h14M42 6v4m6 4v4"/>'],
+    };
+    const status = conflict ? uiText('布局已在别处更改。取消草稿可载入最新布局。','佈局已在別處變更。取消草稿可載入最新佈局。','Layout changed elsewhere. Cancel to load the latest layout.')
+      : layout.recovered ? uiText('正在使用备份。请先修复布局文件。','正在使用備份。請先修復佈局檔案。','Using the backup. Repair the layout file to edit.')
+      : !layout.writable ? uiText('布局只读，请检查文件版本和权限。','佈局唯讀，請檢查檔案版本和權限。','Read-only layout. Check the file version and permissions.')
+      : smoothSaving ? uiText('保存中…','儲存中…','Saving…')
+      : smoothDraft ? uiText('尚未保存','尚未儲存','Unsaved changes')
+      : S.desktopStyle === 'smooth' ? uiText('当前布局','目前佈局','Current layout')
+      : uiText('切换到 Smooth 后生效','切換至 Smooth 後生效','Applies when you switch to Smooth');
+    return `<h3 class="settings-page-title">${title}</h3>
+      <section class="setting-group surface-editor smooth-editor">
+        <div class="setting-row"><div class="row-copy">
+          <div class="row-title">${uiText('分区顺序','分區順序','Section order')}</div>
+          <div class="row-desc">${uiText('拖动卡片或用方向键换位，保存后应用。固定应用的顺序保持不变。','拖曳卡片或用方向鍵換位，儲存後套用。固定應用程式的順序不變。','Drag a card or use the arrow keys, then save. Pinned apps keep their order.')}</div>
+        </div></div>
+        <div class="smooth-sections">${order.map((key,index) => {
+          const [label,description,symbol] = info[key];
+          return `<div class="smooth-section" data-smooth-section="${key}" ${editable ? 'data-movable tabindex="0"' : ''} role="group" aria-label="${positions[index]} · ${label}">
+            <span class="section-position">${positions[index]}</span>
+            <span class="section-symbol" aria-hidden="true"><svg width="56" height="24" viewBox="0 0 56 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none">${symbol}</svg></span>
+            <span class="row-title">${label}</span><span class="row-desc">${description}</span>
+            <div class="surface-actions">
+              <button class="action-pill" data-smooth-move="-1" aria-label="${label} · ${uiText('前移','前移','Move earlier')}" ${editable && index > 0 ? '' : 'disabled'}>${vertical ? '↑' : '←'}</button>
+              <button class="action-pill" data-smooth-move="1" aria-label="${label} · ${uiText('后移','後移','Move later')}" ${editable && index < order.length - 1 ? '' : 'disabled'}>${vertical ? '↓' : '→'}</button>
+            </div></div>`;
+        }).join('')}</div>
+        <div class="setting-row"><span class="row-desc" role="status">${status}</span><div class="surface-actions">
+          <button class="action-pill" data-smooth-action="cancel" ${smoothDraft && !smoothSaving ? '' : 'disabled'}>${uiText('取消','取消','Cancel')}</button>
+          <button class="action-pill primary" data-smooth-action="save" ${smoothDraft && editable ? '' : 'disabled'}>${uiText('保存布局','儲存佈局','Save layout')}</button>
+        </div></div>
+      </section>`;
+  }
+
+  function moveSmoothSection(card, offset) {
+    if (!card?.isConnected || !card.hasAttribute('data-movable') || smoothSaving) return;
+    const layout = S.dock.smoothLayout;
+    const order = [...(smoothDraft?.order || layout.order)];
+    const key = card.dataset.smoothSection;
+    const index = order.indexOf(key);
+    const next = index + offset;
+    if (index < 0 || next < 0 || next >= order.length || !offset) return;
+    order.splice(index, 1);
+    order.splice(next, 0, key);
+    smoothDraft = order.every((item, slot) => item === layout.order[slot]) ? null : {revision:layout.revision, order};
+    renderDetail();
+    document.querySelector(`[data-smooth-section="${key}"]`)?.focus({preventScroll:true});
+  }
+
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (!event.target.matches('[data-smooth-section][data-movable]')) return;
+    const offset = {ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[event.key];
+    if (offset) {
+      event.preventDefault();
+      moveSmoothSection(event.target, offset);
+    }
+  });
+
+  document.addEventListener('pointerdown', event => {
+    const card = event.target.closest('[data-smooth-section][data-movable]');
+    if (!card || !event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+    const cards = [...card.parentElement.children];
+    const targetAt = point => document.elementFromPoint(point.clientX,point.clientY)?.closest('[data-smooth-section]');
+    const highlight = point => {
+      const target = targetAt(point);
+      cards.forEach(item => item.toggleAttribute('data-target', item === target && item !== card));
+    };
+    const finish = point => {
+      if (point.pointerId !== event.pointerId) return;
+      card.removeEventListener('pointermove', highlight);
+      card.removeEventListener('pointerup', finish);
+      card.removeEventListener('lostpointercapture', finish);
+      card.removeAttribute('data-moving');
+      cards.forEach(item => item.removeAttribute('data-target'));
+      const target = cards.indexOf(targetAt(point));
+      if (point.type === 'pointerup' && target >= 0) moveSmoothSection(card, target - cards.indexOf(card));
+    };
+    card.setPointerCapture(event.pointerId);
+    card.setAttribute('data-moving','');
+    card.addEventListener('pointermove', highlight);
+    card.addEventListener('pointerup', finish);
+    card.addEventListener('lostpointercapture', finish);
+  });
+
+  async function editSmoothLayout(action) {
+    if (smoothSaving || !smoothDraft) return;
+    if (action === 'cancel') {
+      smoothDraft = null;
+      renderDetail();
+      return;
+    }
+    smoothSaving = true;
+    renderDetail();
+    try {
+      const result = await rpc('saveSmoothLayout', smoothDraft);
+      if (result?.ok) smoothDraft = null;
+      if (result?.state) syncState(result.state);
+      toast(result?.ok ? uiText('已保存 Smooth 布局','已儲存 Smooth 佈局','Smooth layout saved')
+        : uiText('保存失败，已保留草稿。','儲存失敗，已保留草稿。','Save failed. Your draft is intact.'));
+    } finally {
+      smoothSaving = false;
+      if (activeDetail === 'dock' && activeDetailSub === 4) renderDetail();
+    }
+  }
+
   function surfaceEditorHtml(surface, title) {
     const isBar = surface === 'menuBar';
     const editor = isBar ? S.menuBar.editor : S.quickCenter;
@@ -6223,11 +6364,14 @@ svg { display: block; }
     if (activeDetail === 'dock') {
       navTitle.textContent = 'Dock 栏';
       const tabs = [uiText('外观与材质','外觀與材質','Appearance'),uiText('位置与行为','位置與行為','Position & behavior'),
-        uiText('顶栏分区','頂欄分區','Menu bar layout'),uiText('控制中心','控制中心','Control Center')];
+        uiText('顶栏分区','頂欄分區','Menu bar layout'),uiText('控制中心','控制中心','Control Center'),
+        uiText('Smooth 分区','Smooth 分區','Smooth sections')];
       navList.innerHTML = tabs.map((t, i) => `<button class="settings-nav-btn ${activeDetailSub===i?'active':''}" data-dsub="${i}"><span>${t}</span></button>`).join('');
       const layout = S.desktopLayout || { presets: [] };
       const mb = S.menuBar || {};
-      if (activeDetailSub === 2 || activeDetailSub === 3) {
+      if (activeDetailSub === 4) {
+        body.innerHTML = smoothEditorHtml(d.smoothLayout, tabs[4]);
+      } else if (activeDetailSub === 2 || activeDetailSub === 3) {
         body.innerHTML = surfaceEditorHtml(activeDetailSub === 2 ? 'menuBar' : 'quickCenter', tabs[activeDetailSub]);
       } else if (activeDetailSub === 0) {
         body.innerHTML = `
@@ -6245,7 +6389,7 @@ svg { display: block; }
                   <span class="mat-sub">${item.key === 'smooth' ? '活动胶囊' : item.menubar ? '顶部状态栏' : '灵动岛'} · ${{bottom:'底部', left:'左侧', right:'右侧'}[item.edge]}</span>
                 </button>`).join('')}
             </div>
-            ${S.desktopStyle === 'smooth' ? `<div class="row-desc">${uiText('左侧打开启动台、搜索和窗口总览。中间保留应用。右侧显示下载、专注和音乐，点时钟展开活动，点滑杆打开控制中心。','左側開啟啟動台、搜尋與視窗總覽。中間保留應用程式。點右側時鐘展開活動，點滑桿開啟控制中心。','Launcher, search and overview on the left. Apps in the middle. Click the clock for activities or the sliders for controls.')}</div>` : ''}
+            ${S.desktopStyle === 'smooth' ? `<div class="layout-review"><span>${uiText('点时钟展开活动，点滑杆打开控制中心。','點時鐘展開活動，點滑桿開啟控制中心。','Click the clock for activities or the sliders for controls.')}</span><button class="action-pill" data-dsub="4">${uiText('调整分区顺序','調整分區順序','Arrange sections')}</button></div>` : ''}
             ${layout.canUndo ? `<div class="layout-review">
               <span>可继续试选，撤销会回到最初的布局。</span>
               <button class="action-pill" data-layout-preset="undo">撤销</button>
@@ -7177,7 +7321,7 @@ svg { display: block; }
           <div class="setting-row">
             <div class="row-copy">
               <div class="row-title" id="musicWheelState">滚轮调音 · 等待读取</div>
-              <div class="row-desc">收起的灵动岛${smooth ? '或右侧活动胶囊' : ''}显示音乐时，滚动调播放器音量。找不到对应会话时调系统音量，匹配冲突时不调整。灵动岛展开后滚动切换标签页。</div>
+              <div class="row-desc">收起的灵动岛${smooth ? '或活动胶囊' : ''}显示音乐时，滚动调播放器音量。找不到对应会话时调系统音量，匹配冲突时不调整。灵动岛展开后滚动切换标签页。</div>
             </div>
             <span class="badge-tag" style="white-space:nowrap">${capsule ? (top.running ? '灵动岛 + 胶囊' : '活动胶囊') : top.running ? '灵动岛运行中' : '需开启灵动岛'}</span>
           </div>
@@ -8300,6 +8444,10 @@ svg { display: block; }
 
     const sampleButton = e.target.closest('[data-bar-sample]');
     if (sampleButton) { barSampleIndex = Number(sampleButton.dataset.barSample); renderDetail(); return; }
+    const movement = e.target.closest('[data-smooth-move]');
+    if (movement) { moveSmoothSection(movement.closest('[data-smooth-section]'), Number(movement.dataset.smoothMove)); return; }
+    const smoothAction = e.target.closest('[data-smooth-action]');
+    if (smoothAction) { await editSmoothLayout(smoothAction.dataset.smoothAction); return; }
     const surfaceButton = e.target.closest('[data-surface-op],[data-surface] [data-step]');
     if (surfaceButton) { await editSurface(surfaceButton); return; }
     const dsub = e.target.closest('[data-dsub]');

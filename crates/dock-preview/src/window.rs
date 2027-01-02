@@ -541,6 +541,29 @@ unsafe fn command(h: HWND, id: u32) {
         }
         return;
     }
+    if id as usize == harbor_studio::bridge::SYNC_SMOOTH_LAYOUT {
+        if with(|ui| ui.action_log.is_none()) == Some(true) {
+            let layout = harbor_app_preferences::smooth_layout::load_from_env();
+            if with(|ui| ui.scene.section_order != layout.order) == Some(true) {
+                if with(|ui| ui.scene.smooth.is_some()) == Some(true) {
+                    sizing::cancel(h);
+                    if pin_ui::cancel(h) && GetCapture() == h {
+                        ReleaseCapture();
+                    }
+                    window_preview::hide();
+                    hover_label::hide();
+                    with(|ui| {
+                        ui.scene.set_pressed(None);
+                        ui.drop_hint = None;
+                    });
+                }
+                with(|ui| ui.scene.set_section_order(layout.order));
+                refresh(h);
+                animate(h);
+            }
+        }
+        return;
+    }
     if id as usize == harbor_studio::bridge::SYNC_DOCK_BEHAVIOR {
         let shell = harbor_app_preferences::shell_state::load_from_env();
         sizing::cancel(h);
@@ -1741,6 +1764,9 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         };
         let policy = current_runtime_policy(&prefs);
         let mut scene = Scene::from_layout(&layout);
+        if is_interactive(&how) {
+            scene.set_section_order(harbor_app_preferences::smooth_layout::load_from_env().order);
+        }
         scene.set_style(saved_shell.dock_style());
         let initial_running_order = persist_dir
             .as_deref()

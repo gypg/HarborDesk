@@ -2,6 +2,7 @@ mod capsule;
 pub(crate) use capsule::{Capsule, Card, Choice};
 use super::{Rect, Scene, WIDTH};
 use crate::pin_art::PinArt;
+use harbor_app_preferences::smooth_layout::{Order, Section};
 use harbor_dock_pins::Program;
 use harbor_studio::tray_popup::favorites::Favorite;
 
@@ -95,6 +96,41 @@ impl Scene {
         self.canvas_width - 2. * self.right_wing() - CLEARANCE
     }
 
+    pub(crate) fn set_section_order(&mut self, order: Order) {
+        self.section_order = order;
+        if self.smooth.is_some() {
+            self.capsule = Capsule::default();
+            self.pointer(None);
+            self.layout();
+        }
+    }
+
+    pub(super) fn smooth_apps_left(&self, width: f32) -> f32 {
+        let spare = (self.canvas_width - width).max(0.);
+        match self.section_order {
+            [Section::Apps, ..] => 0.,
+            [.., Section::Apps] => spare,
+            _ => spare * 0.5,
+        }
+    }
+
+    fn wing_left(&self, section: Section, width: f32, app_rest: f32, status_limit: f32) -> f32 {
+        let [first, _, last] = self.section_order;
+        let span = (self.canvas_width - width).max(0.);
+        if first == section {
+            return 0.;
+        }
+        if last == section {
+            return span;
+        }
+        let reserve = |wing| match wing {
+            Section::Apps => app_rest + CLEARANCE - 12.,
+            Section::Tools => self.left_wing() + 12.,
+            Section::Status => status_limit + 12.,
+        };
+        (span * 0.5).max(reserve(first)).min(span - reserve(last)).max(0.)
+    }
+
     pub(crate) fn smooth_areas(&self) -> Option<Areas> {
         self.smooth.as_ref()?;
         Some(self.areas_with_pins(self.smooth_pins.len()))
@@ -112,7 +148,8 @@ impl Scene {
         let left_w = self.left_wing();
         let base = self.right_wing();
         let cell = (3200. / self.strip.size.scale.max(1) as f32).clamp(32., 48.);
-        let spare = ((self.canvas_width - self.rest_width() - CLEARANCE) * 0.5 - base).max(0.);
+        let app_rest = self.rest_width();
+        let spare = ((self.canvas_width - app_rest - CLEARANCE) * 0.5 - base).max(0.);
         let capacity = ((spare + (base - 164.).max(0.)) / cell).floor() as usize;
         let slots = count.min(capacity).min(VISIBLE + 1);
         let shown = if count > slots || count > VISIBLE { slots.saturating_sub(1) } else { slots };
@@ -127,11 +164,19 @@ impl Scene {
         let growth = (available.min(260.) - compact) * phase;
         let right_w = right_rest + growth;
         let outer = self.plate();
-        let start = Rect { width: left_w, ..outer };
+        let start = Rect {
+            x: self.wing_left(Section::Tools, left_w, app_rest, base + spare),
+            width: left_w,
+            ..outer
+        };
         let apps = Rect { x: self.left, width: self.width, ..outer };
-        let end = Rect { x: self.canvas_width - right_w, width: right_w, ..outer };
+        let end = Rect {
+            x: self.wing_left(Section::Status, right_w, app_rest, base + spare),
+            width: right_w,
+            ..outer
+        };
         let step = (left_w - 12.) / 3.;
-        let tool = |index: f32| Rect { x: 6. + index * step, width: step, ..start };
+        let tool = |index: f32| Rect { x: start.x + 6. + index * step, width: step, ..start };
         let message_w = compact + growth;
         let tray = Rect { x: end.x + 6., width: tray_w, ..end };
         let pins = std::array::from_fn(|index| {
@@ -174,12 +219,81 @@ impl Scene {
 }
 
 #[cfg(test)]
+fn permutations() -> [Order; 6] {
+    use Section::{Apps, Status, Tools};
+    [
+        [Tools, Apps, Status],
+        [Tools, Status, Apps],
+        [Apps, Tools, Status],
+        [Apps, Status, Tools],
+        [Status, Tools, Apps],
+        [Status, Apps, Tools],
+    ]
+}
+
+#[cfg(test)]
+impl Areas {
+    fn check_order(&self, scene: &Scene) {
+        let ordered = scene.section_order.map(|section| match section {
+            Section::Tools => self.islands[0],
+            Section::Apps => self.islands[1],
+            Section::Status => self.islands[2],
+        });
+        assert!(ordered[0].x.abs() < 0.01);
+        assert!((ordered[2].x + ordered[2].width - scene.canvas_width).abs() < 0.01);
+        assert!(ordered.windows(2).all(|pair| pair[0].x + pair[0].width < pair[1].x));
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::chrome::View;
     use crate::scene::sizing::Strip;
     use harbor_app_preferences::shell_state::{DockSize, DockStyle};
     use harbor_dock_core::reflection::Edge;
+
+    #[test]
+    fn moving_sections_keeps_app_targets_and_insertion_aligned() {
+        for order in permutations() {
+            for span in [615., 860., 1920.] {
+                for scale in [50, 100, 140] {
+                    let mut scene = Scene::default();
+                    scene.set_style(DockStyle::Smooth);
+                    scene.fit_strip(Strip { size: DockSize { scale, length: 0, thickness: 100 }, span });
+                    scene.set_section_order(order);
+                    let first = scene.order[0];
+                    let icon = scene.slots[first];
+                    let depth = icon.y + icon.height * 0.5;
+                    let center = icon.x + icon.width * 0.5;
+                    assert_eq!(scene.hit(center, depth), Some(first));
+                    assert_eq!(scene.insertion(icon.x, depth, None), Some(0));
+                    assert_eq!(scene.insertion(icon.x + icon.width, depth, None), Some(1));
+                    scene.pointer(Some((center, depth)));
+                    scene.drag_gap_pos = Some(1);
+                    scene.drag_gap_open.value = 1.25;
+                    for _ in 0..20 {
+                        scene.step(1. / 60., false);
+                        for count in [0, 4, 24] {
+                            let areas = scene.areas_with_pins(count);
+                            areas.check_order(&scene);
+                            for (zone, area) in areas.all() {
+                                let along = area.x + area.width * 0.5;
+                                let vertical = area.y + area.height * 0.5;
+                                assert_eq!(areas.hit(along, vertical), Some(zone));
+                                assert_eq!(scene.hit(along, vertical), None);
+                            }
+                        }
+                    }
+                    scene.set_style(DockStyle::Classic);
+                    scene.set_style(DockStyle::Fusion);
+                    scene.set_style(DockStyle::Smooth);
+                    assert_eq!(scene.section_order, order);
+                    scene.smooth_areas().unwrap().check_order(&scene);
+                }
+            }
+        }
+    }
 
     #[test]
     fn favorites_use_spare_space_without_crossing_apps_or_moving_on_hover() {

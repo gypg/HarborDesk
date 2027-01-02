@@ -55,6 +55,7 @@ unsafe fn install(h: HWND, layout: Layout, selected: Option<Key>) {
     let pick = selected.and_then(|k| scene.handle(k));
     with(|u| {
         u.layout = layout;
+        scene.set_section_order(u.scene.section_order);
         scene.fit_strip(u.scene.strip);
         scene.smooth = u.scene.smooth.take();
         u.scene = scene;

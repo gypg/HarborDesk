@@ -19,6 +19,7 @@ const FILES: &[&str] = &[
     "Theme/Smooth/dock-theme-v1.json",
     "Dock/dock-startup-v1.json",
     "InteractiveDock/dock-pins-v3.json",
+    "Layout/smooth-layout.json",
     "Studio/studio_theme.json",
     "glass-widgets-state.json",
     "Todo/tasks-v1.json",
@@ -70,6 +71,10 @@ fn check(name: &str, content: &str) -> Result<(), String> {
         }
         "glass-widgets-state.json" => {
             crate::widget_store::decode_snapshot(content.as_bytes())?;
+        }
+        "Layout/smooth-layout.json" => {
+            harbor_app_preferences::smooth_layout::validate_backup(content)
+                .map_err(|_| "Smooth 分区布局版本或内容无效")?;
         }
         "InteractiveDock/dock-pins-v3.json" => {
             serde_json::from_str::<harbor_dock_pins::Layout>(content)
@@ -126,7 +131,7 @@ pub fn export(local: &Path, target: &Path) -> Result<(), String> {
     for &name in FILES {
         let path = match name {
             "glass-widgets-state.json" => crate::widget_store::widget_path(&active, &root),
-            entry if entry.starts_with("Todo/") => active.join(entry),
+            entry if entry.starts_with("Todo/") || entry.starts_with("Layout/") => active.join(entry),
             _ => root.join(name),
         };
         if matches!(path.symlink_metadata(), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
@@ -288,6 +293,12 @@ mod tests {
                 .save(Preferences(preset))
                 .unwrap();
         }
+        let sections = r#"{"version":1,"order":["apps","status","tools"],"future":{"value":123}}"#;
+        let name = "Layout/smooth-layout.json";
+        assert!(check(name, &sections.replace("status", "apps")).is_err());
+        assert!(check(name, &sections.replace(":1,", ":2,")).is_err());
+        fs::create_dir(root.join("Layout")).unwrap();
+        fs::write(root.join(name), sections).unwrap();
         let archive = local.join("日常备份.hdbak");
         export(&local, &archive).unwrap();
         assert!(shell_state::load_in(&local).taskbar_release_space);
@@ -295,6 +306,7 @@ mod tests {
         assert!(!package.files["shell-state.json"].contains("ownedDesktopIconsSystemHidden"));
         let copy = local.join("recovered");
         let recovered = restore(&archive, &copy).unwrap();
+        assert_eq!(fs::read_to_string(recovered.join(name)).unwrap(), sections);
         for (classic, suffix, preset) in profiles.into_iter().rev() {
             shell_state::update_in(&copy, |state| state.set_desktop_style(classic)).unwrap();
             let saved = shell_state::load_in(&copy);

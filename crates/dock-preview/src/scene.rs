@@ -59,6 +59,7 @@ pub struct Scene {
     pub drag_marker: Option<f32>,
     pub macos_style: bool,
     pub(crate) smooth: Option<smooth::Status>,
+    pub(crate) section_order: harbor_app_preferences::smooth_layout::Order,
     pub(crate) capsule: smooth::Capsule,
     pub(crate) smooth_hover: Option<smooth::Zone>,
     pub(crate) smooth_pins: std::sync::Arc<[smooth::Pin]>,
@@ -106,7 +107,12 @@ impl Scene {
         })
     }
     fn rest_left(&self) -> f32 {
-        ((self.canvas_width - self.rest_width()) / 2.0).max(0.0)
+        let width = self.rest_width();
+        if self.smooth.is_some() {
+            self.smooth_apps_left(width)
+        } else {
+            ((self.canvas_width - width) / 2.0).max(0.0)
+        }
     }
     fn rest_rect_for_id(&self, target_id: usize) -> Option<Rect> {
         let pos = self.order.iter().position(|&id| id == target_id)?;
@@ -321,6 +327,7 @@ impl Scene {
             drag_marker: None,
             macos_style: false,
             smooth: None,
+            section_order: harbor_app_preferences::smooth_layout::DEFAULT_ORDER,
             capsule: Default::default(),
             smooth_hover: None,
             smooth_pins: Default::default(),
@@ -544,6 +551,7 @@ impl Scene {
         let mut base = Self::from_cached_layout(layout, &cache);
         base.macos_style = was_macos;
         base.smooth = self.smooth.take();
+        base.section_order = self.section_order;
         base.capsule = std::mem::take(&mut self.capsule);
         base.smooth_hover = self.smooth_hover;
         base.smooth_pins = std::mem::take(&mut self.smooth_pins);
@@ -755,7 +763,7 @@ impl Scene {
                 .map(|(&id, &k)| self.tile_width(k, self.scales[id].value))
                 .sum::<f32>();
         self.left = if self.smooth.is_some() {
-            ((self.canvas_width - self.width) * 0.5).max(0.)
+            self.smooth_apps_left(self.width)
         } else {
             self.anchor.value.clamp(0., (self.canvas_width - self.width).max(0.))
         };
@@ -930,13 +938,15 @@ impl Scene {
             }
         }
         self.layout();
-        moving |= self.anchor.step(
-            ((self.canvas_width - self.width) / 2.).max(0.),
-            clamped_dt,
-            Motion::Slide,
-            reduced,
-        );
-        self.layout();
+        if self.smooth.is_none() {
+            moving |= self.anchor.step(
+                ((self.canvas_width - self.width) / 2.).max(0.),
+                clamped_dt,
+                Motion::Slide,
+                reduced,
+            );
+            self.layout();
+        }
         self.hot = self.pointer.and_then(|(x, y)| self.hit(x, y));
         moving
     }

@@ -697,6 +697,7 @@ impl StudioBridge {
                 "mode": shell_state.dock_mode,
                 "pinCount": pin_count,
                 "pinLimit": shell_state.dock_pin_limit,
+                "smoothLayout": harbor_app_preferences::smooth_layout::load_from_env(),
                 "maxPins": harbor_dock_pins::MAX_PINS,
                 "recentApps": shell_state.dock_recent_apps,
                 "recycleBin": shell_state.dock_recycle_bin(),
@@ -1113,6 +1114,19 @@ impl StudioBridge {
                 }
                 (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()}))
             }
+            "saveSmoothLayout" => {
+                let Ok(layout) = serde_json::from_value::<SmoothLayoutEdit>(req.payload) else {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"请选择有效的 Smooth 分区顺序"}));
+                };
+                if let Err(error) = harbor_app_preferences::smooth_layout::save_order_from_env(
+                    &layout.revision, layout.order,
+                ) {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error,
+                        "state":self.full_state_json()}));
+                }
+                send_dock_command(SYNC_SMOOTH_LAYOUT);
+                (None, json!({"type":"result", "replyTo":id, "ok":true, "state":self.full_state_json()}))
+            }
             "setDockPinLimit" => {
                 let Some(limit) = req.payload.get("limit")
                     .and_then(Value::as_u64)
@@ -1527,7 +1541,7 @@ impl StudioBridge {
                 let toast = match style {
                     DockStyle::Classic => "已切换为 macOS 经典风格（顶部状态栏 + Dock）",
                     DockStyle::Fusion => "已切换为海港融合风格（灵动岛 + Dock）",
-                    DockStyle::Smooth => "已切换为 Smooth 分区，点击右侧胶囊查看活动",
+                    DockStyle::Smooth => "已切换为 Smooth 分区，点击活动胶囊查看详情",
                 };
                 if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|state| {
                     state.set_dock_style(style);
@@ -4582,6 +4596,13 @@ fn requested_taskbar_mode(current: crate::desktop_tools::TaskbarMode, payload: &
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SmoothLayoutEdit {
+    revision: String,
+    order: harbor_app_preferences::smooth_layout::Order,
+}
+
+#[derive(Deserialize)]
 struct BridgeRequest {
     #[serde(default)]
     id: String,
@@ -5377,6 +5398,7 @@ pub const PREVIEW_DOCK_SIZE: usize = 8194;
 pub const SYNC_DOCK_SIZE: usize = 8195;
 pub const EDIT_DOCK_SCALE: usize = 8196;
 pub const EDIT_DOCK_PLATE: usize = 8197;
+pub const SYNC_SMOOTH_LAYOUT: usize = 8203;
 #[cfg(windows)]
 pub const DOCK_MIN_LENGTH: *const u16 = windows_sys::core::w!("HarborDock.MinimumLengthPercent.v1");
 #[cfg(windows)]
@@ -5914,6 +5936,20 @@ mod tests {
         assert_eq!(cache.desktop_revision, 0);
         cache.invalidate_for_action("collectDesktopGames");
         assert_eq!(cache.desktop_revision, 1);
+    }
+
+    #[test]
+    fn smooth_layout_requires_a_revision_and_three_known_sections() {
+        for invalid in [
+            json!({"order":["apps","tools","status"]}),
+            json!({"revision":"old","order":["apps","tools"]}),
+            json!({"revision":"old","order":["apps","tools","other"]}),
+            json!({"revision":"old","order":["apps","tools","status"],"path":"other"}),
+        ] {
+            assert!(serde_json::from_value::<SmoothLayoutEdit>(invalid).is_err());
+        }
+        let valid = json!({"revision":"current","order":["apps","tools","status"]});
+        assert!(serde_json::from_value::<SmoothLayoutEdit>(valid).is_ok());
     }
 
     #[test]
