@@ -1855,7 +1855,7 @@ svg { display: block; }
 .surface-editor .setting-row { gap: 8px; min-height: 52px; flex-wrap:wrap; padding: 8px 0; }
 .surface-editor .surface-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .surface-editor button:disabled { opacity:.4; cursor:default; }
-.surface-editor select, #rollbackVersion { padding: 0 10px; max-width: 160px; color: var(--text); border:1px solid var(--border); background:var(--control-bg); height:32px; border-radius:10px; }
+.surface-editor select, #rollbackVersion, #dockPinLimit { padding: 0 10px; max-width: 160px; color: var(--text); border:1px solid var(--border); background:var(--control-bg); height:32px; border-radius:10px; }
 .surface-editor option, #rollbackVersion option { color:CanvasText; background:Canvas; }
 .rollback-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .music-session .setting-row { gap: 12px; flex-wrap: wrap; }
@@ -3186,6 +3186,18 @@ svg { display: block; }
   let diagOverview = null;
   let updateState = null;
   let rollbackChoice = '';
+  function manualRollback(version, current = updateState || S.update || {}) {
+    return (current.rollbackManualVersions || []).includes(version);
+  }
+  function rollbackAction(version, current, resume = false) {
+    if (manualRollback(version, current)) return uiText('打开旧版发布页','開啟舊版發佈頁','Open release page');
+    return resume ? uiText('查看回退进度','檢視回復進度','Review status') : uiText('查看回退','檢視回復','Review rollback');
+  }
+  function rollbackDescription(version, current) {
+    return manualRollback(version, current)
+      ? uiText('此版本无法确认启动。请先备份数据，从托盘退出，再用官方完整 ZIP 手动回退。','此版本無法確認啟動。請先備份資料，從系統匣結束，再用官方完整 ZIP 手動回復。','This version cannot confirm startup. Back up your data, exit from the tray and use the full official ZIP for manual rollback.')
+      : uiText('选择旧正式版，下载校验后再确认重启。保留本机数据。','選擇舊正式版，下載驗證後再確認重新啟動。保留本機資料。','Choose a previous release. Review it before restarting. Local data stays in place.');
+  }
   let updatePollTimer = null;
   let installRequested = false;
   let autoUpdateCheckedOnce = false;
@@ -5600,9 +5612,9 @@ svg { display: block; }
           const resume = current.rollback && (busy || current.latest?.version === rollbackChoice);
           const label = uiText('版本回退','版本回復','Version rollback');
           return `<div class="setting-row"><div class="row-copy"><div class="row-title">${label}</div>
-            <div class="row-desc">${uiText('选择旧正式版，下载校验后再确认重启。保留本机数据。','選擇舊正式版，下載驗證後再確認重新啟動。保留本機資料。','Choose a previous release. Review it before restarting. Local data stays in place.')}</div></div>
-            <div class="rollback-actions"><select id="rollbackVersion" aria-label="${label}" ${busy ? 'disabled' : ''}>${versions.map(version => `<option value="${esc(version)}" ${version === rollbackChoice ? 'selected' : ''}>v${esc(version)}</option>`).join('')}</select>
-            <button class="action-pill" data-rollback-review ${busy && !resume ? 'disabled' : ''}>${resume && current.status !== 'available' ? uiText('查看回退进度','檢視回復進度','Review status') : uiText('查看回退','檢視回復','Review rollback')}</button></div></div>`;
+            <div class="row-desc" id="rollbackDescription">${rollbackDescription(rollbackChoice, current)}</div></div>
+            <div class="rollback-actions"><select id="rollbackVersion" aria-label="${label}" ${busy ? 'disabled' : ''}>${versions.map(version => `<option value="${esc(version)}" ${version === rollbackChoice ? 'selected' : ''}>v${esc(version)}${manualRollback(version, current) ? uiText('（手动）','（手動）',' (manual)') : ''}</option>`).join('')}</select>
+            <button class="action-pill" data-rollback-review ${busy && !resume ? 'disabled' : ''}>${rollbackAction(rollbackChoice, current, resume && current.status !== 'available')}</button></div></div>`;
         })()}
         <div class="setting-row">
           <div class="row-copy">
@@ -6297,7 +6309,18 @@ svg { display: block; }
         showDockSize(dockDraft || d.size || defaultDockSize);
       } else {
         body.innerHTML = `
-          <h3 class="settings-page-title">位置与行为</h3>
+          <h3 class="settings-page-title">${tabs[1]}</h3>
+          <div class="group-label">${uiText('固定应用','固定應用程式','Pinned apps')}</div>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="row-copy">
+                <label class="row-title" for="dockPinLimit">${uiText('自选应用上限','自選應用程式上限','App pin limit')}</label>
+                <div class="row-desc" id="dockPinUsage">${Number.isInteger(d.pinCount) ? uiText(`已固定 ${d.pinCount} 个。`,`已固定 ${d.pinCount} 個。`,`${d.pinCount} pinned. `) : ''}${uiText('三种风格共用，内置图标和文件夹不占名额。调低上限会保留已有应用。','三種風格共用，內建圖示和資料夾不佔名額。調低上限會保留已有應用程式。','Shared across styles. Built-in icons and folders don’t count. Lowering the limit keeps all existing pins.')}</div>
+                <div class="row-desc">${uiText('沿栏拖动换位。向桌面拖出，看到红色「取消固定」再松手。','沿欄拖動換位。向桌面拖出，看到紅色「取消固定」再放開。','Drag along the Dock to reorder. Drag away toward the desktop and release at the red unpin prompt.')}</div>
+              </div>
+              <select id="dockPinLimit" aria-describedby="dockPinUsage">${Array.from({length:d.maxPins}, (_, index) => `<option value="${index + 1}" ${d.pinLimit === index + 1 ? 'selected' : ''}>${index + 1}</option>`).join('')}</select>
+            </div>
+          </div>
           <div class="group-label">停靠与启动</div>
           <div class="setting-group">
             <div class="setting-row">
@@ -7666,6 +7689,7 @@ svg { display: block; }
 
     function navigateToPage(page) {
       if (page === 'appearance') openDetail('dock', 0);
+      else if (page === 'dock-behavior') openDetail('dock', 1);
       else if (page === 'quick-center') openDetail('dock', 3);
       else if (page === 'island') openDetail('island', 0);
       else if (page === 'widgets') openDetail('widgets', 0);
@@ -8019,6 +8043,21 @@ svg { display: block; }
       if (!dockDraft || !field.value) return cancelDockSize();
       dockDraft[field.dataset.sizeField] = Math.max(Number(field.min), Math.min(Number(field.max), Math.round(Number(field.value))));
       return saveDockSize(dockDraft);
+    }
+    if (e.target.id === 'dockPinLimit') {
+      const control = e.target;
+      control.disabled = true;
+      try {
+        const result = await rpc('setDockPinLimit', { limit:Number(control.value) });
+        if (result?.state) syncState(result.state);
+        if (!result?.ok) {
+          control.value = S.dock.pinLimit;
+          toast(result?.error);
+        }
+      } finally {
+        control.disabled = false;
+      }
+      return;
     }
     if (e.target.matches('[data-hot-corner],[data-corner-delay]')) {
       const control = e.target;
@@ -9146,6 +9185,11 @@ svg { display: block; }
     if (e.target.closest('[data-rollback-review]')) {
       const version = document.getElementById('rollbackVersion')?.value;
       if (!version) return;
+      if (manualRollback(version)) {
+        const result = await rpc('openReleasePage', {url:`https://github.com/gypg/HarborDesk/releases/tag/v${encodeURIComponent(version)}`});
+        if (result?.error) toast(result.error);
+        return;
+      }
       if (updateState?.rollback && updateState.latest?.version === version) {
         openUpdateModal(updateState);
         return;
@@ -9328,7 +9372,9 @@ svg { display: block; }
     if (event.target.id === 'rollbackVersion') {
       rollbackChoice = event.target.value;
       const review = document.querySelector('[data-rollback-review]');
-      if (review) review.textContent = uiText('查看回退','檢視回復','Review rollback');
+      if (review) review.textContent = rollbackAction(rollbackChoice);
+      const description = document.getElementById('rollbackDescription');
+      if (description) description.textContent = rollbackDescription(rollbackChoice);
     }
   });
   document.getElementById('updPrimaryBtn')?.addEventListener('click', async (e) => {

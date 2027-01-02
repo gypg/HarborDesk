@@ -38,7 +38,10 @@ const CARD_R: f32 = 14.0;
 pub(super) enum GhostState {
     PinReady,
     PinHint,
+    PinFull,
     ReorderReady,
+    MovePinned,
+    RemoveHint,
     RemoveReady,
     Cancel,
 }
@@ -48,9 +51,12 @@ impl GhostState {
         match self {
             Self::PinReady => ("+ 固定到 Dock", 0x10B981, 0x6EE7B7),
             Self::PinHint => ("拖到左侧固定", 0x64748B, 0xCBD5E1),
+            Self::PinFull => ("已满 · 右键设置", 0xB45309, 0xFCD34D),
             Self::ReorderReady => ("松开放到此处", 0x0EA5E9, 0x7DD3FC),
-            Self::RemoveReady => ("× 松开移除固定", 0xEF4444, 0xFCA5A5),
-            Self::Cancel => ("松开取消操作", 0xEF4444, 0xFCA5A5),
+            Self::MovePinned => ("换位 · 保持固定", 0x0EA5E9, 0x7DD3FC),
+            Self::RemoveHint => ("继续拖出可取消固定", 0x64748B, 0xCBD5E1),
+            Self::RemoveReady => ("× 松开取消固定", 0xEF4444, 0xFCA5A5),
+            Self::Cancel => ("松开取消操作", 0x64748B, 0xCBD5E1),
         }
     }
 }

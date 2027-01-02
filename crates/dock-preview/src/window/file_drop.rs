@@ -68,14 +68,14 @@ impl Zone {
             }),
             (Self::Edge, [file]) => matches!(harbor_browser_pin::resolve_drop(file), Ok((0, _))),
             (Self::Pin(at), [file]) => {
-                with(|ui| ui.persist_dir.as_ref().map(|_| ui.layout.clone()))
+                with(|ui| ui.persist_dir.as_ref().map(|_| (ui.layout.clone(), ui.pin_limit)))
                     .flatten()
-                    .is_some_and(|mut layout| {
+                    .is_some_and(|(mut layout, limit)| {
                         if file.is_dir() {
                             layout.pin_folder(file, *at).is_ok()
                         } else {
                             Program::resolve(file)
-                                .and_then(|program| layout.pin(program, *at))
+                                .and_then(|program| layout.pin_with_limit(program, *at, limit))
                                 .is_ok()
                         }
                     })
@@ -89,7 +89,7 @@ impl Zone {
         }
     }
 
-    fn caption(&self, effect: DROPEFFECT) -> (String, u32) {
+    fn caption(&self, effect: DROPEFFECT, files: &[PathBuf]) -> (String, u32) {
         let lang = folder_stack::language();
         if effect == DROPEFFECT_NONE {
             let message = match self {
@@ -102,6 +102,14 @@ impl Zone {
                     "无法复制到此文件夹",
                     "無法複製到此資料夾",
                     "Cannot copy here",
+                ),
+                Self::Pin(_) if matches!(files, [file] if file.extension().and_then(|ext| ext.to_str()).is_some_and(|ext|
+                    ext.eq_ignore_ascii_case("exe") || ext.eq_ignore_ascii_case("lnk")))
+                    && with(|ui| ui.pin_limit_reached()) == Some(true) => tr(
+                    lang,
+                    "固定已满 · 在「位置与行为」调整",
+                    "固定已滿 · 在「位置與行為」調整",
+                    "Pin limit reached · Position & behavior",
                 ),
                 Self::Pin(_) => tr(
                     lang,
@@ -141,7 +149,7 @@ impl Zone {
         match (self, files) {
             (Self::Trash(id), _) => {
                 if self.effect(files, DROPEFFECT_MOVE) != DROPEFFECT_MOVE {
-                    return Err(self.caption(DROPEFFECT_NONE).0);
+                    return Err(self.caption(DROPEFFECT_NONE, files).0);
                 }
                 let prompt = tr(folder_stack::language(), "将所选项目移入回收站？", "將所選項目移入資源回收筒？", "Move selected items to the Recycle Bin?");
                 let message = format!("{prompt}  × {}\n\n{}", files.len(), files[0].display());

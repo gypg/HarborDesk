@@ -175,7 +175,8 @@ impl AppCatalog {
                 .iter()
                 .position(|&k| k == Key::Builtin(Builtin::Divider))
                 .unwrap_or(next.order().len());
-            next.pin(program, div_pos)
+            let limit = harbor_app_preferences::shell_state::load_from_env().dock_pin_limit;
+            next.pin_with_limit(program, div_pos, limit)
                 .map_err(|e| format!("固定到 Dock 失败：{e}"))?;
             true
         };

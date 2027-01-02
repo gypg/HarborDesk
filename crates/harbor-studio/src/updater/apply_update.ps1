@@ -20,7 +20,10 @@ $receipt = $source + '.install.txt'
 $swapped = $false
 $copied = $false
 $ready = $null
-foreach ($key in 'TARGET','SOURCE','OLD','NEW','DOCK','PID','MANAGED','ARCHIVE','ARCHIVE_HASH','CURRENT','VERSION','TOOL_HASH','VERIFIER_HASH') {
+$owner = $null
+$started = $null
+$startedIdentity = $null
+foreach ($key in 'TARGET','SOURCE','OLD','NEW','DOCK','PID','MANAGED','ARCHIVE','ARCHIVE_HASH','CURRENT','VERSION','TOOL_HASH','VERIFIER_HASH','READY') {
     [Environment]::SetEnvironmentVariable(('HD_UPDATE_' + $key), $null, 'Process')
 }
 
@@ -38,6 +41,15 @@ function Confirm-Image([string]$Path, [string]$Expected) {
 function Start-HarborDock {
     $launchArgs = if ($restartDock) { '--edge-dock' } else { '--studio','settings' }
     Start-Process -FilePath $target -ArgumentList $launchArgs -WindowStyle Hidden -PassThru
+}
+
+function Confirm-Started {
+    $started.Refresh()
+    if ($started.HasExited) { throw ('New program exited before handoff: ' + $started.ExitCode) }
+    if (!$startedIdentity -or $started.Id -ne $startedIdentity.Id -or
+        $started.StartTime.ToUniversalTime().Ticks -ne $startedIdentity.Created -or
+        $started.Path -ne $target) { throw 'New program identity changed during handoff' }
+    Confirm-Image $target $newHash
 }
 
 function Clear-InstalledPayload {
@@ -101,33 +113,38 @@ try {
     }
     $swapped = $true
     Confirm-Image $target $newHash
-    try {
-        $ready = [Threading.EventWaitHandle]::new($false, 'ManualReset', ('Local\HarborDock.Update.' + $ticket))
-        $env:HD_UPDATE_READY = $ticket
-    } catch { $ready = $null }
+    $ready = [Threading.EventWaitHandle]::new($false, 'ManualReset', ('Local\HarborDock.Update.' + $ticket))
+    $env:HD_UPDATE_READY = $ticket
     try { $started = Start-HarborDock }
     finally { [Environment]::SetEnvironmentVariable('HD_UPDATE_READY', $null, 'Process') }
-    $null = $started.WaitForExit(1200)
-    $confirmed = $false
-    for ($attempt = 0; $ready -and !$started.HasExited -and $attempt -lt 150; $attempt++) {
-        if ($ready.WaitOne(200)) {
-            $confirmed = $started.Path -eq $target -and !$started.HasExited
-            break
-        }
+    $null = $started.Handle
+    $startedIdentity = @{
+        Id = $started.Id
+        Created = $started.StartTime.ToUniversalTime().Ticks
     }
-    if ($started.HasExited -and $started.ExitCode -ne 0) { throw 'New program failed to start' }
-    $swapped = $false
+    if ($started.WaitForExit(1200)) { throw ('New program exited before handoff: ' + $started.ExitCode) }
+    $waiting = [Diagnostics.Stopwatch]::StartNew()
+    while (!$ready.WaitOne(200)) {
+        if ($started.HasExited) { throw ('New program exited before handoff: ' + $started.ExitCode) }
+        if ($waiting.ElapsedMilliseconds -ge 30000) { throw 'New program readiness timed out' }
+    }
+    if ($started.WaitForExit(200)) { throw ('New program exited after readiness: ' + $started.ExitCode) }
+    Confirm-Started
     [IO.File]::WriteAllText($receipt, ('installed ' + $ticket))
-    if ($confirmed) {
-        try { Clear-InstalledPayload } catch { }
-    }
+    $swapped = $false
+    try { Clear-InstalledPayload } catch { }
     if ($restartDock) {
-        Start-Process -FilePath $target -ArgumentList '--studio','settings' -WindowStyle Hidden
+        try { Start-Process -FilePath $target -ArgumentList '--studio','settings' -WindowStyle Hidden } catch { }
     }
 } catch {
     $reason = $_.Exception.Message
     if ($swapped) {
         try {
+            if ($started -and !$started.HasExited) {
+                Confirm-Started
+                $started.Kill()
+                if (!$started.WaitForExit(5000)) { throw 'New program did not stop for recovery' }
+            }
             if ($managed) {
                 Confirm-Image $original $oldHash
                 Switch-Managed 'Rollback' $nextVersion $currentVersion
@@ -137,13 +154,19 @@ try {
                 [IO.File]::Replace($backup, $target, ($target + '.' + $ticket + '.failed'), $true)
             }
             Confirm-Image $target $oldHash
-            $null = Start-HarborDock
+            $restored = Start-HarborDock
+            try {
+                if ($restored.WaitForExit(1200) -or $restored.Path -ne $target) { throw 'Restored program did not remain running' }
+                Confirm-Image $target $oldHash
+            } finally { $restored.Dispose() }
         } catch { $reason += '; recovery: ' + $_.Exception.Message }
     }
     [IO.File]::WriteAllText($receipt, ('failed ' + $reason))
     exit 1
 } finally {
     if ($ready) { $ready.Dispose() }
+    if ($owner) { $owner.Dispose() }
+    if ($started) { $started.Dispose() }
     if ($copied -and [IO.File]::Exists($pending)) {
         Remove-Item -LiteralPath $pending -Force
     }

@@ -178,7 +178,7 @@ impl IDropTarget_Impl for Receiver_Impl {
                 return Ok(());
             }
             let selected = zone.effect(&files, allowed);
-            let (title, color) = zone.caption(selected);
+            let (title, color) = zone.caption(selected, &files);
             let anchor = RECT {
                 left: screen.x,
                 right: screen.x,

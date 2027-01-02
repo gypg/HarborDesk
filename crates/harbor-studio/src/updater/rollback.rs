@@ -8,6 +8,7 @@ struct Published {
 }
 
 const ROLLBACK_LIMIT: usize = 10;
+pub(super) const MANUAL_ONLY: &[&str] = &["1.0.0", "1.0.1", "1.0.2"];
 const RELEASES: &[Published] = &[
     Published {
         version: "1.1.0",
@@ -119,6 +120,9 @@ impl UpdaterRuntime {
             return Err("正在检查、下载或安装，请等当前任务结束再回退".into());
         }
         let target = release(&self.current_version, version).ok_or("请选择列表中较早的正式版本")?;
+        if MANUAL_ONLY.contains(&version) {
+            return Err("此版本无法确认启动，请从发布页下载完整 ZIP 手动回退".into());
+        }
         if self.rollback && self.latest.as_ref() == Some(&target) {
             return Ok(());
         }
@@ -139,6 +143,9 @@ impl UpdaterRuntime {
             return self.newer_release();
         }
         let selected = self.latest.as_ref()?;
+        if MANUAL_ONLY.contains(&selected.version.as_str()) {
+            return None;
+        }
         (release(&self.current_version, &selected.version)? == *selected).then_some(selected)
     }
 }
@@ -192,6 +199,27 @@ mod tests {
         assert!(state.selected_release().is_none());
         state.record_release(Some(selected));
         assert!(!state.rollback && state.selected_release().is_none());
+    }
+
+    #[test]
+    fn rollback_requires_startup_confirmation_even_for_stale_selections() {
+        let mut state = UpdaterRuntime { current_version: "1.1.1".into(), ..Default::default() };
+        state.select_rollback("1.0.3").unwrap();
+        for version in ["1.0.1", "1.0.2"] {
+            assert!(options("1.1.1").contains(&version));
+            assert!(state.select_rollback(version).is_err());
+            assert_eq!(state.selected_release().unwrap().version, "1.0.3");
+            let stale = UpdaterRuntime {
+                current_version: "1.1.1".into(),
+                rollback: true,
+                status: "ready".into(),
+                latest: release("1.1.1", version),
+                ..Default::default()
+            };
+            assert!(stale.latest.is_some());
+            assert!(stale.selected_release().is_none());
+            assert!(stale.confirm_install(version, "app", "app").is_err());
+        }
     }
 
     #[test]

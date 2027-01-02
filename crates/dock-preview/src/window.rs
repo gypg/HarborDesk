@@ -150,6 +150,7 @@ struct Ui {
     running_order: Vec<String>,
     running_signature: Vec<String>,
     recent: crate::running_apps::RecentApps,
+    pin_limit: usize,
     show_recycle_bin: bool,
     recycle_bin: crate::actions::RecycleBin,
 }
@@ -170,6 +171,10 @@ impl Ui {
         self.reflection && self.scene.style() == DockStyle::Fusion && !self.policy.pause_background_effects
     }
 
+    fn pin_limit_reached(&self) -> bool {
+        self.layout.pin_limit_reached(self.pin_limit)
+    }
+
     unsafe fn apply_behavior(&mut self, shell: &harbor_app_preferences::ShellState) {
         self.motion = shell.dock_motion();
         self.dock_size = shell.dock_size();
@@ -177,6 +182,7 @@ impl Ui {
         self.reduced = self.motion.reduced || system_reduced();
         self.reflection = shell.dock_reflection;
         self.recent.set_enabled(shell.dock_recent_apps);
+        self.pin_limit = shell.dock_pin_limit;
         self.show_recycle_bin = shell.dock_recycle_bin();
     }
 
@@ -754,7 +760,7 @@ unsafe fn command(h: HWND, id: u32) {
         }
         return;
     }
-    if (200..=215).contains(&id) {
+    if (200..=216).contains(&id) {
         let page = harbor_studio::bridge::studio_code_to_page((id - 200) as usize);
         let _ = crate::actions::open_studio_page_in_process(page);
         return;
@@ -827,7 +833,7 @@ unsafe fn command(h: HWND, id: u32) {
         return;
     }
     if id == 130 {
-        MessageBoxW(h,wide("F8：贴到屏幕边缘（支持底/顶/左/右四边停靠），再按一次还原。贴边时右键也能切换停靠边缘或返回窗口；前台应用全屏时 Dock 会让位。\n\n点九宫格搜索应用：输入名称，用 ↑/↓ 选择，Enter 打开。Esc 清空输入，再按关闭。\n\n把本地 .exe 或 .lnk 放到 Dock 上可以固定应用（最多 4 个）。Edge 图标专门接收 Edge 配置。拖动图标到竖线处松开排序，Esc 取消；右键自选图标可移除。\n\n1 / 2 / 3 / 4：透明、磨砂、液态、实心\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出 Dock").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
+        MessageBoxW(h,wide("F8：贴到屏幕边缘（支持底/顶/左/右四边停靠），再按一次还原。贴边时右键也能切换停靠边缘或返回窗口；前台应用全屏时 Dock 会让位。\n\n点九宫格搜索应用：输入名称，用 ↑/↓ 选择，Enter 打开。Esc 清空输入，再按关闭。\n\n把运行中或最近的应用拖到固定区，或放入本地 .exe、.lnk。Edge 图标专门接收 Edge 配置。在「桌面美化 → Dock 栏 → 位置与行为」调整自选应用上限。\n\n沿栏拖动只换位。向桌面拖出，看到红色「松开取消固定」再松手，也可以右键取消固定。Esc 取消拖动。\n\n1 / 2 / 3 / 4：透明、磨砂、液态、实心\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出 Dock").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
         return;
     }
     with(|u| match id {
@@ -1792,6 +1798,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             running_order: initial_running_order,
             running_signature: Vec::new(),
             recent: crate::running_apps::RecentApps::new(is_interactive(&how) && saved_shell.dock_recent_apps),
+            pin_limit: saved_shell.dock_pin_limit,
             show_recycle_bin: saved_shell.dock_recycle_bin(),
             recycle_bin: Default::default(),
         };

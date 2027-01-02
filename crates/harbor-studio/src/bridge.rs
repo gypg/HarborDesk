@@ -582,6 +582,10 @@ impl StudioBridge {
         let account = collect_account();
         let dock_running = is_dock_running();
         let dock_visible = is_dock_visible();
+        let pin_count = harbor_dock_pins::store::directory()
+            .and_then(|dir| harbor_dock_pins::store::load(&dir))
+            .ok()
+            .map(|layout| layout.pin_count());
         let island_running = is_activity_island_running();
         self.dock_edge = shell_state.dock_edge.clone();
         self.dock_reflection = shell_state.dock_reflection;
@@ -691,6 +695,9 @@ impl StudioBridge {
                 "visible": dock_visible,
                 "topmost": shell_state.dock_topmost,
                 "mode": shell_state.dock_mode,
+                "pinCount": pin_count,
+                "pinLimit": shell_state.dock_pin_limit,
+                "maxPins": harbor_dock_pins::MAX_PINS,
                 "recentApps": shell_state.dock_recent_apps,
                 "recycleBin": shell_state.dock_recycle_bin(),
             },
@@ -1105,6 +1112,23 @@ impl StudioBridge {
                     _ => send_dock_command(SYNC_DOCK_BEHAVIOR),
                 }
                 (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()}))
+            }
+            "setDockPinLimit" => {
+                let Some(limit) = req.payload.get("limit")
+                    .and_then(Value::as_u64)
+                    .and_then(|value| usize::try_from(value).ok())
+                    .filter(|limit| (1..=harbor_dock_pins::MAX_PINS).contains(limit))
+                else {
+                    let error = format!("请选择 1 到 {} 之间的整数。", harbor_dock_pins::MAX_PINS);
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
+                };
+                if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|shell| {
+                    shell.dock_pin_limit = limit;
+                }) {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
+                }
+                send_dock_command(SYNC_DOCK_BEHAVIOR);
+                (None, json!({"type":"result", "replyTo":id, "ok":true, "state":self.full_state_json()}))
             }
             "setDockRecentApps" => {
                 let Some(enabled) = req.payload.get("enabled").and_then(Value::as_bool) else {
@@ -4599,6 +4623,7 @@ pub fn normalize_page(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
         "beauty" | "beautify" => "beauty",
         "appearance" | "dock" | "theme" | "material" => "appearance",
+        "dock-behavior" => "dock-behavior",
         "quick-center" => "quick-center",
         "island" | "activity-island" | "dynamic-island" => "island",
         "widgets" | "widget" => "widgets",
@@ -4633,6 +4658,7 @@ pub fn studio_page_to_code(page: &str) -> usize {
         "about" => 13,
         "quick-center" => 14,
         "updates" => 15,
+        "dock-behavior" => 16,
         _ => 0,
     }
 }
@@ -4654,6 +4680,7 @@ pub fn studio_code_to_page(code: usize) -> &'static str {
         13 => "about",
         14 => "quick-center",
         15 => "updates",
+        16 => "dock-behavior",
         _ => "overview",
     }
 }
@@ -5794,7 +5821,7 @@ mod tests {
             assert!(command.is_none());
             assert_eq!(response["ok"], false);
         }
-        for page in ["appearance", "quick-center", "settings", "widgets", "wallpapers", "taskbar", "desktop-icons", "organizer", "music", "island", "performance", "about", "updates"] {
+        for page in ["appearance", "dock-behavior", "quick-center", "settings", "widgets", "wallpapers", "taskbar", "desktop-icons", "organizer", "music", "island", "performance", "about", "updates"] {
             assert_eq!(studio_code_to_page(studio_page_to_code(page)), page);
         }
     }
@@ -5887,6 +5914,17 @@ mod tests {
         assert_eq!(cache.desktop_revision, 0);
         cache.invalidate_for_action("collectDesktopGames");
         assert_eq!(cache.desktop_revision, 1);
+    }
+
+    #[test]
+    fn dock_pin_limit_rejects_invalid_settings() {
+        let mut bridge = StudioBridge::new("dock-behavior");
+        for limit in [json!(0), json!(-1), json!(1.5), json!("5"), json!(harbor_dock_pins::MAX_PINS + 1)] {
+            let request = json!({"id":"pins","action":"setDockPinLimit","payload":{"limit":limit}});
+            let (_, response) = bridge.handle_message(&request.to_string());
+            assert_eq!(response["ok"], false);
+            assert!(response["error"].as_str().unwrap().contains("整数"));
+        }
     }
 
     #[test]

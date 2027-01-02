@@ -1,13 +1,14 @@
 {
   "schema": 2,
-  "distribution": "candidate",
+  "distribution": "public",
   "version": "HarborDesk Dock 1.1.1",
-  "binary_sha256": "20c761df4e92a69972ab8b6e68a53796a28c7a3f4bd6438bc1c6ec98450989d4",
+  "binary_sha256": "374fab69dc542ef44a0ee550fe2c01820a9eeea1c5ba6d1e430cbda90dafdd6e",
+  "binary_bytes": 27310080,
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "command": "Invoke-DevBuild.ps1 -Mode HarborPublic -PeakCGiB 2 -PeakFGiB 20 -Offline",
+    "command": "Invoke-DevBuild.ps1 -Mode HarborPublic -PeakCGiB 4 -PeakFGiB 14 -Offline",
     "cargo_arguments": ["build", "--release", "--locked", "--target", "x86_64-pc-windows-msvc", "-p", "harbor-dock-preview", "--offline"],
     "static_crt": true,
     "reproducible_path_remapping": true,
@@ -16,26 +17,35 @@
   "workspace_tests": {
     "scope": "targeted",
     "test_threads": 1,
-    "harbor_studio": { "passed": 232, "failed": 0, "ignored": 14 },
-    "harbor_dock_preview": { "passed": 178, "failed": 0, "ignored": 7 },
-    "activity_island": { "passed": 107, "failed": 0, "ignored": 3 },
-    "app_preferences": { "passed": 71, "failed": 0 },
-    "tray_bridge": { "passed": 2, "failed": 0 },
-    "tray_favorites": { "passed": 9, "failed": 0 },
-    "update_catalog": { "passed": 28, "doc_tests_passed": 1, "failed": 0 },
-    "update_installer": { "passed": 11, "failed": 0 },
-    "tools_package_and_native_suite": { "passed": 12, "failed": 0 }
+    "app_preferences": { "passed": 72, "failed": 0 },
+    "dock_pins": { "passed": 14, "failed": 0 },
+    "harbor_dock_preview": { "passed": 7, "failed": 0, "filtered": 178 },
+    "harbor_studio": { "passed": 82, "failed": 0, "ignored": 7, "filtered": 159 }
   },
-  "validation": {
-    "git_diff_check": true,
-    "release_build": true,
-    "diagnostics": ["--version", "--build-info", "--studio-check", "--try --build-info"],
+  "previous_candidate": {
+    "binary_sha256": "20c761df4e92a69972ab8b6e68a53796a28c7a3f4bd6438bc1c6ec98450989d4",
+    "workspace_tests": { "packages": 8, "passed_including_doc_tests": 639, "ignored": 24 },
+    "tools_package_and_native_suite": { "passed": 12, "failed": 0 },
+    "smooth_tray_popup_center_offsets_px": [0, 0, 0, 0],
+    "trial_launches_with_daily_data_preserved": 2,
+    "portable_and_managed_upgrade_rollback_cases": 4,
     "live_media": {
       "system": "Windows 10 19045",
       "player": "CloudMusic 3.1.46.205697",
       "matched_island_studio_smooth_data": true,
       "estimated_clock": true,
       "lyric_changes": 2
+    }
+  },
+  "validation": {
+    "git_diff_check": true,
+    "release_build": true,
+    "diagnostics": ["--version", "--build-info", "--studio-check", "--try --build-info"],
+    "handoff_script_fixture": {
+      "sha256": "7bfb79f22980ab1ea9067721d70c893e539bc58be763681347ad1955013c0721",
+      "scenarios": ["early", "error", "ready", "duplicate", "signaled-exit", "event-error", "timeout", "old-live"],
+      "false_installed_receipts_before": 5,
+      "false_installed_receipts_after": 0
     },
     "isolated_desktop": {
       "system": "Windows 10 19045, private Win32 desktop, WebView2",
@@ -45,22 +55,32 @@
       "rollback_choices": 10,
       "rollback_default": "1.1.0",
       "rollback_review_opened": true,
-      "smooth_tray_popup_center_offsets_px": [0, 0, 0, 0],
-      "trial_launches_with_daily_data_preserved": 2,
-      "pending_field_check": "NetEase pause, seek, tray restore, repeat, instrumental and multiple players; real Explorer taskbar work area, recovery and tray interactions"
+      "dock_pins": {
+        "style": "fusion",
+        "initial": 4,
+        "after_crossing_divider": 4,
+        "fifth_pinned_by_drag": true,
+        "after_dragging_44_logical_units_off_plate": 4,
+        "fifth_restored_by_context_menu": true,
+        "count_after_restart": 5,
+        "full_menu_opened_limit_control": true,
+        "limit_options": [1, 32],
+        "live_limit_change": [4, 5],
+        "saved_limit_after_restart": 5
+      }
     },
     "isolated_update": {
       "target": "1.1.1",
       "deltas": [
         {
           "source": "1.1.0",
-          "bytes": 2804635,
-          "sha256": "910ea3c5627eb4b592c5b5865adf78a162633eae0b244bd7f557dd42e92e4121"
+          "bytes": 2823857,
+          "sha256": "03d62bfcb654e684119c724c6cb46668d9cdaf43a92182cf94f05a0776477f46"
         },
         {
           "source": "1.1.1-preview.2",
-          "bytes": 2333075,
-          "sha256": "b423c24ffac51c1474525fb77c3e78f362a3e400cb5f08bb5e894ec2a3e29db3"
+          "bytes": 2599221,
+          "sha256": "208281c65eec8e3da9f919afc871b90fc140126dbe721ee27dc0bff72ec37c2a"
         }
       ],
       "restored_byte_exact": true,

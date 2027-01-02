@@ -394,6 +394,20 @@ unsafe fn build_dock_quick_submenu(h: HWND) -> Vec<modern_menu::Entry> {
     items
 }
 
+fn pin_menu_entry() -> modern_menu::Entry {
+    use modern_menu::{Entry, Icon};
+    let language = folder_stack::language();
+    if let Some((count, limit)) = with(|ui| {
+        ui.pin_limit_reached().then_some((ui.layout.pin_count(), ui.pin_limit))
+    }).flatten() {
+        let label = tr(language, "固定已满", "固定已滿", "Pin limit");
+        let settings = tr(language, "固定设置", "固定設定", "Settings");
+        Entry::action(227, format!("{label} {count}/{limit} · {settings}…"), Icon::Settings)
+    } else {
+        Entry::action(218, tr(language, "固定到 Dock", "固定到 Dock", "Pin to Dock"), Icon::Pin)
+    }
+}
+
 unsafe fn popup(h: HWND, i: usize, pt: POINT) {
     use modern_menu::{Entry, Icon};
     update_menu(h);
@@ -509,7 +523,7 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
                 let title = with(|ui| ui.scene.name(i).to_owned()).unwrap_or_default();
                 entries.push(Entry::Header(format!("{} · {title}", tr(language, "最近使用", "最近使用", "Recent"))));
                 entries.push(Entry::action(201, tr(language, "再次打开", "再次開啟", "Reopen"), Icon::Open));
-                entries.push(Entry::action(218, tr(language, "固定到 Dock", "固定到 Dock", "Pin to Dock"), Icon::Pin));
+                entries.push(pin_menu_entry());
                 entries.push(Entry::action(220, tr(language, "打开所在位置", "開啟所在位置", "Show in Explorer"), Icon::Folder));
                 entries.push(Entry::Separator);
                 entries.push(Entry::action(224, tr(language, "从最近应用移除", "從最近使用移除", "Remove from recents"), Icon::Layers));
@@ -520,7 +534,7 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
                 if windows.is_none() {
                     entries.push(Entry::action(201, "切换到窗口", Icon::Open));
                 }
-                entries.push(Entry::action(218, "固定到 Dock", Icon::Pin));
+                entries.push(pin_menu_entry());
                 if with(|u| u.scene.app_path(i).is_some()).unwrap_or(false) {
                     entries.push(Entry::action(220, "打开所在位置", Icon::Folder));
                 }
@@ -548,7 +562,7 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
                     entries.push(Entry::action(217, "最近关闭的标签页", Icon::Layers));
                 }
                 entries.push(Entry::Separator);
-                entries.push(Entry::danger(204, "从 Dock 移除", Icon::Danger));
+                entries.push(Entry::danger(204, tr(folder_stack::language(), "取消固定", "取消固定", "Unpin from Dock"), Icon::Pin));
                 entries.push(Entry::Separator);
                 entries.push(Entry::submenu(
                     "Dock 快捷设置",
@@ -692,6 +706,9 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
                 }
             });
             super::sync_running_apps(h);
+        }
+        (7.., 227) => {
+            let _ = actions::open_studio_page_in_process("dock-behavior");
         }
         (7.., 218) => {
             if let Some(path) = with(|u| u.scene.app_path(i).cloned()).flatten() {

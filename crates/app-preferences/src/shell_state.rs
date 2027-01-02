@@ -14,6 +14,8 @@ use std::{
 };
 
 pub const SHELL_STATE_FILE: &str = "shell-state.json";
+pub const DEFAULT_DOCK_PIN_LIMIT: usize = 12;
+pub const MAX_DOCK_PINS: usize = 32;
 const MAX_SHELL_STATE_BYTES: usize = 32768;
 
 fn optional_setting<'de, Deserializer, Setting>(source: Deserializer) -> Result<Setting, Deserializer::Error>
@@ -468,6 +470,8 @@ pub struct ShellState {
     pub dock_mode: DockMode,
     pub dock_recent_apps: bool,
     #[serde(deserialize_with = "optional_setting")]
+    pub dock_pin_limit: usize,
+    #[serde(deserialize_with = "optional_setting")]
     pub fusion_recycle_bin: bool,
     #[serde(deserialize_with = "optional_setting")]
     pub classic_recycle_bin: bool,
@@ -575,6 +579,7 @@ impl Default for ShellState {
             desktop_scene: DesktopScene::Custom,
             dock_mode: DockMode::Desktop,
             dock_recent_apps: true,
+            dock_pin_limit: DEFAULT_DOCK_PIN_LIMIT,
             fusion_recycle_bin: false,
             classic_recycle_bin: true,
             smooth_recycle_bin: false,
@@ -758,6 +763,9 @@ impl ShellState {
     }
 
     pub fn sanitized(mut self) -> Self {
+        if !(1..=MAX_DOCK_PINS).contains(&self.dock_pin_limit) {
+            self.dock_pin_limit = DEFAULT_DOCK_PIN_LIMIT;
+        }
         self.fusion_corners.normalize();
         self.classic_corners.normalize();
         self.smooth_corners.normalize();
@@ -1165,6 +1173,24 @@ mod tests {
         assert!(!reopened.dock_reflection);
         assert_eq!(saved["fusionDockSize"], original["fusionDockSize"]);
         assert_eq!(saved["classicDockSize"], original["classicDockSize"]);
+    }
+
+    #[test]
+    fn dock_pin_limit_is_shared_and_bad_values_preserve_other_settings() {
+        for raw in ["{}", r#"{"dockPinLimit":0}"#, r#"{"dockPinLimit":33}"#, r#"{"dockPinLimit":"bad"}"#] {
+            let mut value: serde_json::Value = serde_json::from_str(raw).unwrap();
+            value["dockRecentApps"] = false.into();
+            let state = serde_json::from_value::<ShellState>(value).unwrap().sanitized();
+            assert_eq!(state.dock_pin_limit, DEFAULT_DOCK_PIN_LIMIT);
+            assert!(!state.dock_recent_apps);
+        }
+        for limit in [1, 5, MAX_DOCK_PINS] {
+            let mut state = ShellState { dock_pin_limit: limit, ..ShellState::default() };
+            state.set_desktop_style(true);
+            let saved = serde_json::to_value(state.sanitized()).unwrap();
+            assert_eq!(saved["dockPinLimit"], limit);
+            assert_eq!(serde_json::from_value::<ShellState>(saved).unwrap().dock_pin_limit, limit);
+        }
     }
 
     #[test]

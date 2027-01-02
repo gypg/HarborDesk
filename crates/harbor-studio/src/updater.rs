@@ -550,6 +550,7 @@ pub fn state_json() -> Value {
         "updateAvailable": st.update_available,
         "rollback": st.rollback,
         "rollbackVersions": if harbor_app_preferences::trial::active() { Vec::new() } else { rollback::options(cur) },
+        "rollbackManualVersions": rollback::MANUAL_ONLY,
         "latest": st.latest,
         "canResolvePackage": st.newer_release().is_some_and(ReleaseInfo::can_resolve_package),
         "downloadedBytes": st.downloaded_bytes,

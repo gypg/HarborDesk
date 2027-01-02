@@ -105,6 +105,40 @@ fn folder_stacks_survive_reopen_and_can_be_unpinned_offline() {
 }
 
 #[test]
+fn pins_on_both_sides_count_and_lowering_the_limit_only_blocks_new_apps() {
+    let root = Temp::new();
+    let mut layout = Layout::default();
+    let programs: Vec<_> = (0..6)
+        .map(|index| Program::resolve(&root.exe(&format!("app{index}.exe"))).unwrap())
+        .collect();
+    for program in &programs[..4] {
+        layout.pin_with_limit(program.clone(), 0, 4).unwrap();
+    }
+    let first = layout.order()[0];
+    assert!(layout.move_to(first, layout.order().len() - 1));
+    assert!(layout.pin_limit_reached(4));
+    let four = layout.clone();
+    assert!(layout.pin_with_limit(programs[4].clone(), 0, 4).is_err());
+    assert_eq!(layout, four);
+    let default_limit = harbor_app_preferences::ShellState::default().dock_pin_limit;
+    let fifth = layout.pin_with_limit(programs[4].clone(), 0, default_limit).unwrap();
+    assert_eq!(layout.pin_count(), 5);
+    store::commit(&root.0, &Layout::default(), &layout).unwrap();
+    let mut opened = store::load(&root.0).unwrap();
+    assert!(opened.pin_with_limit(programs[5].clone(), 0, 2).is_err());
+    assert_eq!(opened, layout);
+    assert_eq!(opened.pin_with_limit(programs[4].clone(), 2, 2).unwrap(), fifth);
+    assert_eq!(opened.position(fifth), Some(2));
+    opened.pin_folder(&root.0, 0).unwrap();
+    assert_eq!(opened.pin_count(), 5);
+    assert!(opened.remove(first));
+    assert!(!opened.pin_limit_reached(5));
+    opened.pin_with_limit(programs[5].clone(), 0, 5).unwrap();
+    store::commit(&root.0, &layout, &opened).unwrap();
+    assert_eq!(store::load(&root.0).unwrap(), opened);
+}
+
+#[test]
 fn move_duplicate_remove_and_reopen_keep_stable_keys() {
     let tmp = Temp::new();
     let old = Layout::default();

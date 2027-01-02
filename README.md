@@ -8,11 +8,11 @@
 
 [![正式版](https://img.shields.io/github/v/release/gypg/HarborDesk?style=flat-square&color=10b981&label=Release)](https://github.com/gypg/HarborDesk/releases/latest) [![Windows x64](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square)](#快速上手) [![Rust](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Direct2D%2FD3D-f97316?style=flat-square)](#从源码构建) [![AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-6366f1?style=flat-square)](LICENSE)
 
-**[下载 1.1.0 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.1.0/HarborDock-1.1.0-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
+**[下载 1.1.1 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.1.1/HarborDock-1.1.1-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
 
-[试用 1.1.1-preview.2](https://github.com/gypg/HarborDesk/releases/tag/v1.1.1-preview.2) · [选择更新通道或回退](#升级与回退)
+[1.1.1 发布说明](https://github.com/gypg/HarborDesk/releases/tag/v1.1.1) · [选择更新通道或回退](#升级与回退)
 
-当前源码为 **1.1.1 候选版**。任务栏保留上次隐藏方式，完全隐藏的工作区选项移到「高级」；网易云切歌时会过滤上一首歌迟到的进度。已发布版本见[下载页](https://github.com/gypg/HarborDesk/releases)。
+**1.1.1 正式版**支持自定义 Dock 固定应用数量，记住上次任务栏隐藏方式，修复网易云切歌时进度串曲和 Smooth 常用托盘菜单定位。从本版发起更新，新程序确认启动后才会标记安装成功。
 
 <img src="docs/images/showcase/studio-starlight.webp" alt="HarborDock 1.0.0 主控台：星海之夜动态壁纸、半透明性能面板和六张自选壁纸，灵动岛、Dock、时钟和日历已开启" width="100%">
 
@@ -39,6 +39,7 @@
 
 <img src="docs/images/showcase/desktop-tools.webp" alt="控制中心切换桌面风格与玻璃材质，启动台按分类查找应用，湖面壁纸上的液态玻璃 Dock" width="100%">
 
+- **固定应用**：将运行中或最近使用的应用拖进固定区。沿栏拖动可换位，向桌面拖到出现红色「松开取消固定」即可取消固定。在「桌面美化 → Dock 栏 → 位置与行为」可将上限从默认的 12 个改为 1–32 个。
 - **切换窗口**：悬停 Dock 图标预览窗口，或按 `Alt+Shift+W` 打开总览，用方向键选择、回车切换。
 - **唤回后台应用**：从「最近使用」打开已缩到托盘的应用。登录多个账号时，可在「后台托盘」里选择对应图标。
 - **快速查找**：按 `Alt+Shift+S` 聚焦搜索应用、文件或设置。启动台还支持按拼音首字母找应用。
@@ -85,7 +86,7 @@
 
 ## 快速上手
 
-**[下载正式版便携包](https://github.com/gypg/HarborDesk/releases/download/v1.1.0/HarborDock-1.1.0-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.1.0/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.1.0/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
+**[下载正式版便携包](https://github.com/gypg/HarborDesk/releases/download/v1.1.1/HarborDock-1.1.1-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.1.1/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.1.1/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
 
 支持 **Windows 10 2004（内部版本 19041）及以上、Windows 11**，均需 x64。完整主控台和玻璃组件需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
@@ -98,9 +99,9 @@
 
 在 **应用设置 → 数据与关于** 选择版本通道，再点「检查更新」：
 
-- **1.1.0**：打开「接收预览版更新」可直接升级到 1.1.1-preview.2；关闭后只检查正式版。
-- **从 1.1.1-preview.1 起**：选「正式版和预览版」再检查更新，即可收到 1.1.1-preview.2。选「仅正式版」会跳过预览版。新配置默认仅正式版，升级沿用已保存的选择。
-- **返回正式版**：切换通道不会自动降级。若要立即返回，先选「仅正式版」，再在「版本回退」选择 1.1.0，点「查看回退 → 下载回退包 → 确认回退并重启」。
+- **升级到 1.1.1**：1.1.0 和两个 1.1.1 预览版都能通过正式通道升级。
+- **接收预览版**：选「正式版和预览版」。新配置默认「仅正式版」，升级沿用已保存的选择。
+- **退回旧版**：先备份数据。1.1.0 及更早版本最多读取 4 个自选应用，回退前请将固定项减到 4 个以内。在「版本回退」选择目标，点「查看回退 → 下载回退包 → 确认回退并重启」。标为「手动」的版本需从对应发布页下载完整包。
 
 <p align="center">
   <img src="docs/images/showcase/update-island.gif" alt="更新岛依次显示新版提示、下载进度、校验和绿色的重启更新按钮" width="792">
@@ -108,7 +109,7 @@
   <sub>启动更新岛演示：进度按演示时间播放。实际下载时可取消，校验通过后边框变绿。</sub>
 </p>
 
-- **增量更新**：从 1.1.0 或 1.1.1-preview.1 便携版升级到 1.1.1-preview.2 时，程序优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。安装版使用完整 ZIP。
+- **增量更新**：从 1.1.0 或 1.1.1-preview.2 便携版升级到 1.1.1 时，程序优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。安装版使用完整 ZIP。
 - **安装更新**：程序核对 SHA-256、文件格式和版本。点「重启更新」，确认程序路径，再点「立即重启并安装」。新版启动成功后清理本次升级的暂存文件，便携版在同目录保留上一个 EXE 的 `.bak` 备份。
 - **恢复桌面**：如果升级前图标已隐藏或任务栏触边才出现，在首页点「恢复系统桌面」，如有提示选「全部显示」。以后想保留美化偏好、只在本次退出时恢复桌面，请从托盘退出。
 - **旧安装版**：用安装脚本安装的 0.x 用户，请先用新 ZIP 里的脚本执行 `Upgrade` 和 `Launch`。需要切回上一版时执行 `Rollback`，见[安装与回退](tools/user-install/README.md)。
@@ -133,10 +134,10 @@
 
 ## 从源码构建
 
-在 Windows x64 上安装 Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。以下命令构建正式版；构建预览版时把标签改为 `v1.1.1-preview.2`。
+在 Windows x64 上安装 Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。构建其他版本时将标签换成对应发布页的标签。
 
 ```powershell
-git clone --depth 1 --branch v1.1.0 https://github.com/gypg/HarborDesk.git
+git clone --depth 1 --branch v1.1.1 https://github.com/gypg/HarborDesk.git
 cd HarborDesk
 cargo test --locked -p harbor-dock-core --lib
 cargo build --release --locked -p harbor-dock-preview --bin HarborDock

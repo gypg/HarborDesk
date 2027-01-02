@@ -158,6 +158,19 @@ unsafe fn check_feedback(dock: HWND) -> Result<(), String> {
             println!("OLE classic={classic} edge={edge:?}: reject, copy, leave, cancel, release");
         }
     }
+    let existing = root.join("pinned.exe");
+    let extra = root.join("another.exe");
+    fs::write(&existing, []).unwrap();
+    fs::write(&extra, []).unwrap();
+    with(|ui| ui.pin_limit = 1);
+    pin_ui::pin(dock, &existing, 0)?;
+    let zone = Zone::Pin(0);
+    assert_eq!(zone.effect(&[existing], allowed), DROPEFFECT_LINK);
+    assert_eq!(zone.effect(std::slice::from_ref(&extra), allowed), DROPEFFECT_NONE);
+    assert!(pin_ui::pin(dock, &extra, 0).is_err());
+    assert_eq!(harbor_dock_pins::store::load(&root)?.pin_count(), 1);
+    with(|ui| ui.pin_limit = 2);
+    assert_eq!(zone.effect(&[extra], allowed), DROPEFFECT_LINK);
     drop((document, stack, receiver, lease));
     assert_eq!(with(|ui| ui.drop_registered), Some(false));
     edge_host::toggle(dock)?;

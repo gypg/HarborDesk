@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-pub const MAX_PINS: usize = 4;
+pub use harbor_app_preferences::shell_state::MAX_DOCK_PINS as MAX_PINS;
 pub const MAX_FOLDERS: usize = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -92,6 +92,12 @@ impl Layout {
     pub fn order(&self) -> &[Key] {
         &self.order
     }
+    pub fn pin_count(&self) -> usize {
+        self.pins.len()
+    }
+    pub fn pin_limit_reached(&self, limit: usize) -> bool {
+        self.pin_count() >= limit.min(MAX_PINS)
+    }
     pub fn program(&self, key: Key) -> Option<&Program> {
         let Key::App(id) = key else {
             return None;
@@ -129,6 +135,9 @@ impl Layout {
         true
     }
     pub fn pin(&mut self, program: Program, at: usize) -> Result<Key, String> {
+        self.pin_with_limit(program, at, MAX_PINS)
+    }
+    pub fn pin_with_limit(&mut self, program: Program, at: usize, limit: usize) -> Result<Key, String> {
         program.validate()?;
         if let Some(p) = self.pins.iter().find(|p| p.program.same_source(&program)) {
             if !p.program.same_launch(&program) {
@@ -138,9 +147,13 @@ impl Layout {
             self.move_to(key, at.min(self.order.len() - 1));
             return Ok(key);
         }
-        if self.pins.len() >= MAX_PINS {
+        if self.pin_limit_reached(limit) {
+            if self.pin_count() >= MAX_PINS {
+                return Err(format!("已固定 {MAX_PINS} 个自选应用，请先取消一项固定。"));
+            }
             return Err(format!(
-                "Dock 最多固定 {MAX_PINS} 个自选应用，请先移除一项。"
+                "已固定 {} 个应用，上限为 {limit}。请在「Dock 栏 → 位置与行为」提高上限，或先取消固定。",
+                self.pin_count()
             ));
         }
         let id = self.next_id;

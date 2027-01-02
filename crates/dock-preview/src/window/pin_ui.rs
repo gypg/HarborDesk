@@ -20,17 +20,18 @@ pub(super) enum FinishOutcome {
     RunningCancelled,
 }
 
+const UNPIN_DISTANCE: f32 = 36.0;
+const PIN_FULL: &str = "固定应用已满，右键打开「固定设置」调整上限，或先取消固定。";
+
 fn is_drag_remove_zone(scene: &Scene, key: Key, x: f32, y: f32) -> bool {
     if !matches!(key, Key::App(_) | Key::Folder(_)) {
         return false;
     }
-    let top_bound = scene.bar_top() - harbor_dock_core::ICON * (harbor_dock_core::MAX_SCALE - 1.0);
-    let bottom_bound = harbor_dock_core::surface::HEADROOM + harbor_dock_core::BAR_HEIGHT;
     let plate = scene.plate();
-    y < top_bound - 72.0
-        || y > bottom_bound + 72.0
-        || x < plate.x - 84.0
-        || x > plate.x + plate.width + 84.0
+    y < plate.y - UNPIN_DISTANCE
+        || y > plate.y + plate.height + UNPIN_DISTANCE
+        || x < plate.x - UNPIN_DISTANCE
+        || x > plate.x + plate.width + UNPIN_DISTANCE
 }
 
 pub(super) fn initial(read: bool) -> (Layout, Option<PathBuf>, Option<String>) {
@@ -86,7 +87,11 @@ unsafe fn edit(
     match store::commit(&dir, &previous, &next) {
         Ok(()) => {
             if next != previous {
+                let count_changed = next.pin_count() != previous.pin_count();
                 install(h, next, selected.or(pick));
+                if count_changed {
+                    harbor_studio::notify_studio_state_changed();
+                }
             }
             Ok(note)
         }
@@ -111,9 +116,10 @@ pub(super) unsafe fn pin(h: HWND, path: &Path, at: usize) -> Result<String, Stri
     }
     let item = Program::resolve(path)?;
     let label = item.title();
-    edit(h, |l| {
-        let k = l.pin(item, at)?;
-        Ok((Some(k), format!("已固定：{label}")))
+    let limit = with(|ui| ui.pin_limit).ok_or("窗口已关闭")?;
+    edit(h, |layout| {
+        let key = layout.pin_with_limit(item, at, limit)?;
+        Ok((Some(key), format!("已固定：{label}")))
     })
 }
 pub(super) unsafe fn remove(h: HWND, k: Key) -> Result<String, String> {
@@ -187,13 +193,16 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
             let insertion = u.scene.left_segment_insertion(x, y);
             let handle = u.running_drag.as_ref().map(|r| r.handle);
             let running = handle.and_then(|id| u.scene.running_insertion(x, y, id));
-            let gap_pos = insertion.map(|(idx, _)| u.scene.left_segment_gap_order_pos(idx))
+            let full = running.is_none() && u.pin_limit_reached();
+            let gap_pos = insertion.filter(|_| !full).map(|(idx, _)| u.scene.left_segment_gap_order_pos(idx))
                 .or(running.map(|(_, _, pos)| pos));
             let gap_changed = u.scene.set_drag_gap(handle, gap_pos);
             if first {
                 u.scene.pointer(None);
             }
-            let next_notice = if insertion.is_some() {
+            let next_notice = if full {
+                PIN_FULL
+            } else if insertion.is_some() {
                 "松开以固定到 Dock  ·  Esc 取消"
             } else if running.is_some() {
                 "松开以调整应用顺序  ·  Esc 取消"
@@ -211,7 +220,9 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
             };
             let title = handle.map(|id| u.scene.name(id).to_owned()).unwrap_or_default();
             let art = handle.and_then(|id| u.scene.pin_art(id).cloned());
-            let state = if insertion.is_some() {
+            let state = if full {
+                drag_ghost::GhostState::PinFull
+            } else if insertion.is_some() {
                 drag_ghost::GhostState::PinReady
             } else if running.is_some() {
                 drag_ghost::GhostState::ReorderReady
@@ -253,8 +264,13 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
             u.selected = skip;
         }
         let has_marker = u.scene.drag_marker.is_some();
+        let removable = matches!(key, Key::App(_) | Key::Folder(_));
         let next_notice = if removing {
-            "松开以从 Dock 移除  ·  Esc 取消"
+            "松开取消固定  ·  Esc 取消拖动"
+        } else if removable && has_marker {
+            "松开换位，保持固定  ·  拖离 Dock 可取消固定"
+        } else if removable {
+            "继续拖出可取消固定，松开则保留原位"
         } else if has_marker {
             "松开以放到竖线处  ·  Esc 取消"
         } else {
@@ -271,6 +287,10 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
         let art = skip.and_then(|id| u.scene.pin_art(id).cloned());
         let state = if removing {
             drag_ghost::GhostState::RemoveReady
+        } else if removable && has_marker {
+            drag_ghost::GhostState::MovePinned
+        } else if removable {
+            drag_ghost::GhostState::RemoveHint
         } else if has_marker {
             drag_ghost::GhostState::ReorderReady
         } else {
@@ -320,7 +340,12 @@ pub(super) unsafe fn finish(h: HWND, l: LPARAM, hit: Option<usize>) -> FinishOut
             u.scene.drag_marker = None;
             if rd.active {
                 return if let Some((at, _)) = u.scene.left_segment_insertion(x, y) {
-                    FinishOutcome::PinRunning { path: rd.path, at }
+                    if u.pin_limit_reached() {
+                        u.notice = Some(PIN_FULL.into());
+                        FinishOutcome::RunningCancelled
+                    } else {
+                        FinishOutcome::PinRunning { path: rd.path, at }
+                    }
                 } else if let (Some(key), Some((at, _, _))) = (rd.key, u.scene.running_insertion(x, y, rd.handle)) {
                     FinishOutcome::MoveRunning { key, at }
                 } else {
@@ -415,13 +440,16 @@ mod tests {
     use harbor_dock_pins::Builtin;
 
     #[test]
-    fn drag_remove_zone_only_triggers_for_user_apps_far_from_dock() {
+    fn unpin_uses_the_plate_edge_and_leaves_a_buffer_for_reordering() {
         let scene = Scene::default();
-        let user_key = Key::App(1);
-        let builtin_key = Key::Builtin(Builtin::Edge);
-        assert!(!is_drag_remove_zone(&scene, user_key, scene.left + 60.0, 120.0));
-        assert!(is_drag_remove_zone(&scene, user_key, scene.left + 60.0, -40.0));
-        assert!(is_drag_remove_zone(&scene, user_key, scene.left - 120.0, 120.0));
-        assert!(!is_drag_remove_zone(&scene, builtin_key, scene.left + 60.0, -40.0));
+        let plate = scene.plate();
+        let center = plate.x + plate.width / 2.0;
+        for key in [Key::App(1), Key::Folder(1)] {
+            assert!(!is_drag_remove_zone(&scene, key, plate.x + plate.width, 120.0));
+            assert!(!is_drag_remove_zone(&scene, key, center, plate.y - 24.0));
+            assert!(is_drag_remove_zone(&scene, key, center, plate.y - 44.0));
+            assert!(is_drag_remove_zone(&scene, key, plate.x - 44.0, 120.0));
+        }
+        assert!(!is_drag_remove_zone(&scene, Key::Builtin(Builtin::Edge), center, -40.0));
     }
 }
