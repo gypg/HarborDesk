@@ -1084,6 +1084,9 @@ unsafe fn update_menu(h: HWND) {
 }
 unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     use harbor_studio::desktop_tools::{icon_policy, session};
+    if let Some(result) = modern_menu::accessibility_message(h, msg, w, l) {
+        return result;
+    }
     #[cfg(feature = "content-qa")]
     if let Some(result) = qa_host::filter(h, msg, w, l) {
         return result;

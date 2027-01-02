@@ -2,6 +2,24 @@
 //! inspired by Lume's `LumeWidgetMenu`. Returns the selected command ID (`0` if cancelled).
 
 use super::wide;
+mod interaction;
+mod menu_accessibility;
+mod menu_wire;
+#[cfg(feature = "content-qa")]
+#[path = "modern_menu/menu_check_qa.rs"]
+mod menu_check_qa;
+
+#[cfg(feature = "content-qa")]
+pub(super) unsafe fn menu_check_message(hwnd: HWND, message: u32, param: WPARAM, position: LPARAM) -> LRESULT {
+    menu_check_qa::message(hwnd, message, param, position)
+}
+
+pub(super) unsafe fn accessibility_message(
+    hwnd: HWND, message: u32, param: WPARAM, position: LPARAM,
+) -> Option<LRESULT> {
+    menu_accessibility::answer(hwnd, message, param, position)
+}
+
 use std::{
     cell::RefCell,
     mem::{size_of, zeroed},
@@ -1002,15 +1020,26 @@ struct Pane {
 }
 
 impl Pane {
+    fn row_screen_rect(&self, row: usize, scale: f32) -> interaction::ScreenRect {
+        let (left, top, width, height) = row_bounds(&self.entries, row, self.card_w);
+        interaction::ScreenRect {
+            left: self.screen_x + (left * scale).ceil() as i32,
+            top: self.screen_y + (top * scale).ceil() as i32,
+            right: self.screen_x + ((left + width) * scale).ceil() as i32,
+            bottom: self.screen_y + ((top + height) * scale).ceil() as i32,
+        }
+    }
+
     fn hit(&self, client_x: i32, client_y: i32, scale: f32) -> Option<usize> {
-        let dx = client_x as f32 / scale;
-        let dy = client_y as f32 / scale;
+        let point = interaction::ScreenPoint {
+            horizontal: self.screen_x + client_x,
+            vertical: self.screen_y + client_y,
+        };
         for (idx, entry) in self.entries.iter().enumerate() {
             if !entry.interactive() {
                 continue;
             }
-            let (rx, ry, rw, rh) = row_bounds(&self.entries, idx, self.card_w);
-            if dx >= rx && dx <= rx + rw && dy >= ry && dy <= ry + rh {
+            if self.row_screen_rect(idx, scale).contains(point) {
                 return Some(idx);
             }
         }
@@ -1031,7 +1060,36 @@ impl Pane {
     }
 }
 
+#[cfg(test)]
+#[test]
+fn row_edge_belongs_to_the_next_item() {
+    let pane = Pane {
+        hwnd: 0,
+        entries: vec![
+            Entry::action(1, "Parent", Icon::Open),
+            Entry::action(2, "Sibling", Icon::Open),
+        ],
+        card_w: 238.0,
+        card_h: 80.0,
+        screen_x: -1800,
+        screen_y: -900,
+        hover: None,
+    };
+    for scale in [1.0_f32, 0.5, 1.25, 1.4, 1.5, 2.0] {
+        let boundary = ((PAD_Y + CARD_PAD_Y + ROW_H) * scale).ceil() as i32;
+        let right = ((PAD_X + pane.card_w - CARD_PAD_X) * scale).ceil() as i32;
+        let parent = pane.row_screen_rect(0, scale);
+        let sibling = pane.row_screen_rect(1, scale);
+        assert_eq!(parent.bottom, sibling.top);
+        assert_eq!(sibling.top, pane.screen_y + boundary);
+        assert_eq!(pane.hit(right - 1, boundary - 1, scale), Some(0));
+        assert_eq!(pane.hit(right - 1, boundary, scale), Some(1));
+        assert_eq!(pane.hit(right, boundary, scale), None);
+    }
+}
+
 struct MenuSession {
+    wire: menu_wire::Wire,
     renderer: MenuRenderer,
     scale: f32,
     dark: bool,
@@ -1052,6 +1110,9 @@ unsafe fn session_mut<'a>() -> Option<&'a mut MenuSession> {
 }
 
 unsafe fn paint_pane(s: &MenuSession, is_sub: bool) {
+    if s.done {
+        return;
+    }
     if is_sub {
         if let Some((_, ref pane)) = s.sub {
             s.renderer.present(
@@ -1064,7 +1125,7 @@ unsafe fn paint_pane(s: &MenuSession, is_sub: bool) {
                 pane.card_w,
                 pane.card_h,
                 &pane.entries,
-                pane.hover,
+                menu_wire::hover(s, interaction::PaneKind::Child),
                 None,
             );
         }
@@ -1080,7 +1141,7 @@ unsafe fn paint_pane(s: &MenuSession, is_sub: bool) {
             s.root.card_w,
             s.root.card_h,
             &s.root.entries,
-            s.root.hover,
+            menu_wire::hover(s, interaction::PaneKind::Root),
             open_sub,
         );
     }
@@ -1088,6 +1149,7 @@ unsafe fn paint_pane(s: &MenuSession, is_sub: bool) {
 
 unsafe fn close_submenu(s: &mut MenuSession) {
     if let Some((_, pane)) = s.sub.take() {
+        menu_wire::child_closed(s, pane.hwnd);
         if IsWindow(pane.hwnd) != 0 {
             DestroyWindow(pane.hwnd);
         }
@@ -1157,132 +1219,36 @@ unsafe fn open_submenu(s: &mut MenuSession, parent_idx: usize, module: HINSTANCE
             hover: None,
         },
     ));
+    menu_wire::child_opened(s, parent_idx);
     paint_pane(s, false);
     paint_pane(s, true);
     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
 }
 
-unsafe extern "system" fn menu_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    let Some(s) = session_mut() else {
-        return DefWindowProcW(hwnd, msg, w, l);
+unsafe extern "system" fn menu_proc(hwnd: HWND, message: u32, param: WPARAM, position: LPARAM) -> LRESULT {
+    #[cfg(feature = "content-qa")]
+    if matches!(message, 0x85e5 | 0x85e6) { return menu_check_message(hwnd, message, param, position); }
+    if let Some(result) = accessibility_message(hwnd, message, param, position) {
+        return result;
+    }
+    if message == menu_accessibility::WAKE { return 0; }
+    let Some(session) = session_mut() else {
+        return DefWindowProcW(hwnd, message, param, position);
     };
-    let is_sub = s.sub.as_ref().is_some_and(|(_, p)| p.hwnd == hwnd);
-    match msg {
-        WM_MOUSEACTIVATE => MA_NOACTIVATE as isize,
-        WM_ERASEBKGND => 1,
-        WM_SETCURSOR => {
-            let has_hover = if is_sub {
-                s.sub.as_ref().and_then(|(_, p)| p.hover).is_some()
-            } else {
-                s.root.hover.is_some()
-            };
-            SetCursor(LoadCursorW(0, if has_hover { IDC_HAND } else { IDC_ARROW }));
-            1
-        }
-        WM_MOUSEMOVE => {
-            let cx = l as i16 as i32;
-            let cy = (l >> 16) as i16 as i32;
-            let mut tme = TRACKMOUSEEVENT {
-                cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
-                dwFlags: TME_LEAVE,
-                hwndTrack: hwnd,
-                dwHoverTime: 0,
-            };
-            TrackMouseEvent(&mut tme);
-            let scale = s.scale;
-            if is_sub {
-                if let Some((_, ref mut pane)) = s.sub {
-                    let next = pane.hit(cx, cy, scale);
-                    if pane.hover != next {
-                        pane.hover = next;
-                        paint_pane(s, true);
-                    }
-                }
-            } else {
-                let next = s.root.hit(cx, cy, scale);
-                if s.root.hover != next {
-                    s.root.hover = next;
-                    if let Some(idx) = next {
-                        if matches!(s.root.entries.get(idx), Some(Entry::Submenu { .. })) {
-                            let module = GetModuleHandleW(null());
-                            let root_hwnd = s.root.hwnd;
-                            open_submenu(s, idx, module, root_hwnd);
-                        } else {
-                            close_submenu(s);
-                            paint_pane(s, false);
-                        }
-                    } else {
-                        paint_pane(s, false);
-                    }
-                }
-            }
-            0
-        }
-        WM_MOUSELEAVE => {
-            if is_sub {
-                if let Some((_, ref mut pane)) = s.sub {
-                    if pane.hover.take().is_some() {
-                        paint_pane(s, true);
-                    }
-                }
-            } else if s.root.hover.take().is_some() {
-                paint_pane(s, false);
-            }
-            0
-        }
-        WM_LBUTTONUP | WM_RBUTTONUP => {
-            let cx = l as i16 as i32;
-            let cy = (l >> 16) as i16 as i32;
-            let scale = s.scale;
-            if is_sub {
-                if let Some((_, ref pane)) = s.sub {
-                    if let Some(idx) = pane.hit(cx, cy, scale) {
-                        if let Some(Entry::Action { id, enabled: true, .. }) = pane.entries.get(idx) {
-                            s.chosen = *id;
-                            s.done = true;
-                        }
-                    }
-                }
-            } else if let Some(idx) = s.root.hit(cx, cy, scale) {
-                match s.root.entries.get(idx) {
-                    Some(Entry::Action { id, enabled: true, .. }) => {
-                        s.chosen = *id;
-                        s.done = true;
-                    }
-                    Some(Entry::Submenu { .. }) => {
-                        let module = GetModuleHandleW(null());
-                        let root_hwnd = s.root.hwnd;
-                        open_submenu(s, idx, module, root_hwnd);
-                    }
-                    _ => {}
-                }
-            }
-            0
-        }
-        _ => DefWindowProcW(hwnd, msg, w, l),
+    if hwnd != session.root.hwnd && !session.sub.as_ref().is_some_and(|(_, pane)| pane.hwnd == hwnd) {
+        return DefWindowProcW(hwnd, message, param, position);
     }
-}
-
-fn step_hover(entries: &[Entry], current: Option<usize>, delta: isize) -> Option<usize> {
-    let valid: Vec<usize> = entries
-        .iter()
-        .enumerate()
-        .filter_map(|(i, e)| e.interactive().then_some(i))
-        .collect();
-    if valid.is_empty() {
-        return None;
+    match message {
+        WM_MOUSEACTIVATE => return MA_NOACTIVATE as isize,
+        WM_ERASEBKGND => return 1,
+        WM_SETCURSOR => { menu_wire::set_cursor(session, hwnd); return 1; }
+        WM_MOUSEMOVE => menu_wire::mouse_move(session, hwnd, position),
+        WM_MOUSELEAVE => menu_wire::leave(session, hwnd),
+        WM_LBUTTONUP | WM_RBUTTONUP => menu_wire::click(session, hwnd, position),
+        _ => return DefWindowProcW(hwnd, message, param, position),
     }
-    match current.and_then(|cur| valid.iter().position(|&v| v == cur)) {
-        Some(pos) => {
-            let next = (pos as isize + delta).rem_euclid(valid.len() as isize) as usize;
-            Some(valid[next])
-        }
-        None => Some(if delta >= 0 {
-            valid[0]
-        } else {
-            *valid.last().unwrap()
-        }),
-    }
+    menu_wire::publish(session);
+    0
 }
 
 pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u32 {
@@ -1390,7 +1356,9 @@ unsafe fn show_inner(
         0x0A84FF
     };
 
+    let wire = menu_wire::Wire::new(owner, hwnd, &entries);
     let mut session = MenuSession {
+        wire,
         renderer,
         scale,
         dark: theme_meta.dark,
@@ -1415,6 +1383,7 @@ unsafe fn show_inner(
 
     paint_pane(&session, false);
     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    menu_wire::begin(&session);
     // Drain click bits from the right-click that opened the menu
     let _ = GetAsyncKeyState(VK_LBUTTON as i32);
     let _ = GetAsyncKeyState(VK_RBUTTON as i32);
@@ -1434,6 +1403,10 @@ unsafe fn show_inner(
                 PostQuitMessage(msg.wParam as i32);
                 session.done = true;
                 break;
+            }
+            if menu_wire::maintenance_due(&session) {
+                menu_wire::tick(&mut session, file_press.is_some(), false);
+                if session.done { break; }
             }
             if let Some(press) = &file_press {
                 if GetCapture() != hwnd || matches!(msg.message, WM_CANCELMODE | WM_CAPTURECHANGED | WM_RBUTTONDOWN)
@@ -1460,8 +1433,8 @@ unsafe fn show_inner(
             }
             if let Some([previous, next]) = page_commands {
                 let page = match msg.message {
-                    WM_KEYDOWN if msg.wParam as u16 == VK_PRIOR => Some(previous),
-                    WM_KEYDOWN if msg.wParam as u16 == VK_NEXT => Some(next),
+                    WM_KEYDOWN if msg.wParam as u16 == VK_PRIOR && menu_wire::allows_key(&session, &msg) => Some(previous),
+                    WM_KEYDOWN if msg.wParam as u16 == VK_NEXT && menu_wire::allows_key(&session, &msg) => Some(next),
                     WM_MOUSEWHEEL if msg.hwnd == hwnd => {
                         wheel += (msg.wParam >> 16) as i16 as i32;
                         if wheel.abs() < WHEEL_DELTA as i32 { continue; }
@@ -1494,83 +1467,16 @@ unsafe fn show_inner(
                     continue;
                 }
             }
-            if msg.message == WM_KEYDOWN {
-                match msg.wParam as u16 {
-                    VK_ESCAPE => {
-                        if session.sub.is_some() {
-                            close_submenu(&mut session);
-                        } else {
-                            session.done = true;
-                        }
-                        continue;
-                    }
-                    VK_UP | VK_DOWN => {
-                        let delta = if msg.wParam as u16 == VK_DOWN { 1 } else { -1 };
-                        if let Some((_, ref mut pane)) = session.sub {
-                            pane.hover = step_hover(&pane.entries, pane.hover, delta);
-                            paint_pane(&session, true);
-                        } else {
-                            session.root.hover =
-                                step_hover(&session.root.entries, session.root.hover, delta);
-                            paint_pane(&session, false);
-                        }
-                        continue;
-                    }
-                    VK_RIGHT => {
-                        if session.sub.is_none() {
-                            if let Some(idx) = session.root.hover {
-                                if matches!(session.root.entries.get(idx), Some(Entry::Submenu { .. })) {
-                                    open_submenu(&mut session, idx, module, hwnd);
-                                    if let Some((_, ref mut pane)) = session.sub {
-                                        pane.hover = step_hover(&pane.entries, None, 1);
-                                        paint_pane(&session, true);
-                                    }
-                                }
-                            }
-                        }
-                        continue;
-                    }
-                    VK_LEFT => {
-                        if session.sub.is_some() {
-                            close_submenu(&mut session);
-                        }
-                        continue;
-                    }
-                    VK_RETURN => {
-                        if let Some((_, ref pane)) = session.sub {
-                            if let Some(idx) = pane.hover {
-                                if let Some(Entry::Action { id, enabled: true, .. }) =
-                                    pane.entries.get(idx)
-                                {
-                                    session.chosen = *id;
-                                    session.done = true;
-                                }
-                            }
-                        } else if let Some(idx) = session.root.hover {
-                            match session.root.entries.get(idx) {
-                                Some(Entry::Action { id, enabled: true, .. }) => {
-                                    session.chosen = *id;
-                                    session.done = true;
-                                }
-                                Some(Entry::Submenu { .. }) => {
-                                    open_submenu(&mut session, idx, module, hwnd);
-                                }
-                                _ => {}
-                            }
-                        }
-                        continue;
-                    }
-                    _ => {}
-                }
-            }
+            if menu_wire::key(&mut session, &msg) { continue; }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
         if session.done {
             break;
         }
-        // Detect Escape or click outside BOTH root & submenu cards
-        if (GetAsyncKeyState(VK_ESCAPE as i32) as u16 & 0x8000) != 0 || file_press.is_some() && GetCapture() != hwnd {
+        menu_wire::tick(&mut session, file_press.is_some(), true);
+        if session.done { break; }
+        if file_press.is_some() && GetCapture() != hwnd {
             session.done = true;
             break;
         }
@@ -1586,7 +1492,7 @@ unsafe fn show_inner(
             let mut pt: POINT = zeroed();
             if GetCursorPos(&mut pt) != 0 {
                 let in_rect = |r: RECT| {
-                    pt.x >= r.left && pt.x <= r.right && pt.y >= r.top && pt.y <= r.bottom
+                    pt.x >= r.left && pt.x < r.right && pt.y >= r.top && pt.y < r.bottom
                 };
                 let in_root = in_rect(session.root.card_screen_rect(session.scale));
                 let in_sub = session
@@ -1603,6 +1509,7 @@ unsafe fn show_inner(
     }
 
     if GetCapture() == hwnd { ReleaseCapture(); }
+    menu_wire::finish(&mut session);
     close_submenu(&mut session);
     if IsWindow(hwnd) != 0 {
         DestroyWindow(hwnd);

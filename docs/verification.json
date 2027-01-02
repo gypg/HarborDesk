@@ -1,9 +1,9 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.3.3",
-  "binary_sha256": "7d96235a36d29430f13b1c721c4c524e251a97daf27bdecc4420142648ced2ab",
-  "binary_bytes": 28558336,
+  "version": "HarborDesk Dock 1.3.4",
+  "binary_sha256": "57b5c68242138f1b06376ff5ac5d6b40f8a155a07cb29694c762a9b13b0605dc",
+  "binary_bytes": 28628992,
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -17,7 +17,7 @@
   "workspace_tests": {
     "scope": "targeted",
     "test_threads": 1,
-    "harbor_dock_preview_smooth_content_qa": { "passed": 106, "failed": 0, "ignored": 0, "filtered": 211 },
+    "harbor_dock_preview_modern_menu_content_qa": { "passed": 57, "failed": 0, "ignored": 0, "filtered": 317 },
     "harbor_studio_rollback": { "passed": 4, "failed": 0, "filtered": 245 },
     "harbor_studio_published_delta": { "passed": 1, "failed": 0, "filtered": 248 }
   },
@@ -26,44 +26,36 @@
     "release_build": true,
     "diagnostics": ["--version", "--build-info", "--studio-check", "--try --build-info"],
     "release_channel": "stable",
-    "layout_cases": ["100 reversals at simulated 60 and 144 Hz", "DPI changes on all four edges", "joined band", "hidden sections", "scene rebuild", "reduced motion", "high contrast", "stable hit, focus and drag targets"],
+    "menu_cases": ["submenu intent in both directions", "half-open row edges at six scales including negative coordinates", "keyboard and pointer focus", "escape repeat", "stale automation requests"],
     "isolated_desktop": {
       "system": "Windows 10 19045, private Win32 desktop, WebView2",
       "normal_exits": 3,
       "stable_only_by_default": true,
       "channel_selection_persisted_in_both_directions": true,
       "rollback_choices": 10,
-      "rollback_default": "1.3.2",
+      "rollback_default": "1.3.3",
       "rollback_review_opened": true
     },
     "separate_content_qa_build": {
-      "scope": "Private 60 Hz desktop, Smooth, 96 DPI",
-      "layout": {
-        "tools_targets_dip": [0, 1750],
-        "intermediate_seen_both_directions": true,
-        "immediate_jump_at_reversal_dip": [0, 0, 0],
-        "exact_settle": true,
-        "stable_repeated_commands": 10
-      },
-      "screening": {
-        "rounds": 1,
-        "baseline": "1.3.2 with matching QA inputs",
-        "warmup_seconds": 30,
-        "measurement_seconds": 60,
-        "intervals": "Content frame intervals including periods waiting for the next event",
-        "hover_p95_ms_before_after": [19.4737, 19.5926],
-        "expand_collapse_p95_ms_before_after": [24.2208, 25.7843],
-        "idle_cpu_pct_before_after": [0.00163, 0.00488],
-        "idle_commits_per_minute_before_after": [1, 1]
+      "scope": "Private Win32 desktop, 96 DPI, thread activation and focus, posted keyboard and pointer messages",
+      "menu": {
+        "uia": "In-process FragmentRoot.GetFocus and bounding rectangles for owner and panes",
+        "passed": 5,
+        "keyboard_focus_survives_mouse_leave": true,
+        "escape_repeat_closes_one_level": true,
+        "diagonal_selects_child_once": true,
+        "click_during_grace_selects_sibling_once": true,
+        "stationary_sibling_retained_at_ms": 200,
+        "stationary_sibling_expiry_upper_bound_ms": 313
       }
     },
     "isolated_update": {
-      "target": "1.3.3",
+      "target": "1.3.4",
       "deltas": [
         {
-          "source": "1.3.2",
-          "bytes": 2105790,
-          "sha256": "9a77ae79f8b80ba164e258b2e327980e28246714d0b9b72741c61218fdde8d4b"
+          "source": "1.3.3",
+          "bytes": 2129333,
+          "sha256": "003a2c5e4e46ea2b563d829d78f070db6bf664a161a3b8ac57d54566efeb132f"
         }
       ],
       "restored_byte_exact": true,

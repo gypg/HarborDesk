@@ -105,6 +105,7 @@ pub(crate) fn launch(args: &[OsString]) -> Result<(), String> {
 
 pub(super) unsafe fn filter(dock: HWND, message: u32, parameter: WPARAM, data: LPARAM) -> Option<LRESULT> {
     match message {
+        0x85e5 | 0x85e6 => return Some(modern_menu::menu_check_message(dock, message, parameter, data)),
         WM_COMMAND if matches!(parameter, 101..=104 | 140) => return None,
         WM_COMMAND if parameter == harbor_studio::bridge::SYNC_DOCK_BEHAVIOR => {
             let shell = harbor_app_preferences::shell_state::load_from_env();
