@@ -127,7 +127,7 @@ pub(super) struct State {
     style: i32,
     ex: i32,
     menu: HMENU,
-    _events: fullscreen::Watch,
+    _events: Option<fullscreen::Watch>,
     visibility: Visibility,
     slide: slide::Slide,
 }
@@ -768,7 +768,7 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
     let old_menu = GetMenu(h);
     let work = monitor_work(h)?;
     let hidden_taskbars = harbor_studio::desktop_tools::hidden_taskbar_rects();
-    let events = fullscreen::Watch::new(h)?;
+    let events = (!cfg!(feature = "content-qa")).then(|| fullscreen::Watch::new(h)).transpose()?;
     quiet(h);
     let saved = harbor_app_preferences::shell_state::load_from_env();
     with(|u| {

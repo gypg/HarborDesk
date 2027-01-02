@@ -27,7 +27,7 @@ use windows::{
 use windows_sys::Win32::{
     Foundation::{POINT, RECT, SIZE},
     Graphics::Gdi::*,
-    UI::WindowsAndMessaging::{GetWindowRect, UpdateLayeredWindow, ULW_ALPHA},
+    UI::WindowsAndMessaging::{UpdateLayeredWindow, ULW_ALPHA},
 };
 
 fn fail(e: windows::core::Error) -> String {
@@ -128,6 +128,13 @@ impl Drop for LayeredDib {
     }
 }
 
+struct Wallpaper {
+    fingerprint: u64,
+    bounds: [i32; 8],
+    bitmap: ID2D1Bitmap1,
+    brush: Option<ID2D1BitmapBrush1>,
+}
+
 pub struct Live {
     hwnd: isize,
     optics: Optics,
@@ -137,7 +144,7 @@ pub struct Live {
     dib: Option<LayeredDib>,
     size: [u32; 2],
     bg: Option<Back>,
-    edge_wp: Option<(u64, [i32; 4], ID2D1Bitmap1)>,
+    wallpaper: Option<Wallpaper>,
 }
 impl Live {
     pub fn new(hwnd: isize) -> Result<Self, String> {
@@ -160,7 +167,7 @@ impl Live {
             dib: None,
             size: [0, 0],
             bg: None,
-            edge_wp: None,
+            wallpaper: None,
         })
     }
     unsafe fn resize(&mut self, size: [u32; 2]) -> Result<(), String> {
@@ -244,12 +251,67 @@ impl Live {
         context.Unmap(stg, 0);
         Ok(())
     }
+    unsafe fn wallpaper_for(&mut self, view: View) -> Option<Wallpaper> {
+        let fingerprint = crate::wallpaper_blur::current_fingerprint()?;
+        let mut origin = POINT { x: 0, y: 0 };
+        if self.hwnd == 0 || ClientToScreen(self.hwnd, &mut origin) == 0 {
+            return None;
+        }
+        let monitor = MonitorFromWindow(self.hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut info: MONITORINFO = zeroed();
+        info.cbSize = size_of::<MONITORINFO>() as u32;
+        if monitor == 0 || GetMonitorInfoW(monitor, &mut info) == 0 {
+            return None;
+        }
+        let screen = info.rcMonitor;
+        let bounds = [
+            origin.x, origin.y, view.w, view.h,
+            screen.left, screen.top, screen.right, screen.bottom,
+        ];
+        if self.wallpaper.as_ref().is_some_and(|cached| {
+            cached.fingerprint == fingerprint && cached.bounds == bounds
+        }) {
+            return self.wallpaper.take();
+        }
+        let target = RECT {
+            left: origin.x,
+            top: origin.y,
+            right: origin.x.checked_add(view.w)?,
+            bottom: origin.y.checked_add(view.h)?,
+        };
+        let (width, height) = if view.w >= view.h { (256, 64) } else { (64, 256) };
+        let (fingerprint, width, height, pixels) =
+            crate::wallpaper_blur::sample_region(screen, target, width, height)?;
+        let bitmap = bitmap(&self.painter.ctx, &pixels, width, height).ok()?;
+        let brush = self.painter.ctx.CreateBitmapBrush(&bitmap, None, None).ok();
+        Some(Wallpaper { fingerprint, bounds, bitmap, brush })
+    }
+
+    #[cfg(feature = "content-qa")]
+    pub(crate) unsafe fn print_client(&self, target: HDC) {
+        if let Some(dib) = self.dib.as_ref() {
+            BitBlt(target, 0, 0, dib.w as i32, dib.h as i32, dib.dc, 0, 0, SRCCOPY);
+        }
+    }
+
     /// `submit=false` leaves the rendered buffer in place for the isolated visual regression.
     pub fn draw(&mut self, v: View, c: Chrome<'_>, submit: bool) -> Result<(), String> {
         unsafe {
             if v.w <= 0 || v.h <= 0 {
                 return Ok(());
             }
+            #[cfg(feature = "content-qa")]
+            let attempt = crate::telemetry::content::begin(
+                self.hwnd,
+                v.w,
+                v.h,
+                if v.edge {
+                    crate::telemetry::content::Backend::Layered
+                } else {
+                    crate::telemetry::content::Backend::LiveBitBlt
+                },
+                submit,
+            );
             self.resize([v.w as u32, v.h as u32])?;
             if !v.edge
                 && !self
@@ -289,41 +351,21 @@ impl Live {
                     back.material_key = Some((bounds, c.mode));
                 }
             }
-            if v.edge && matches!(c.mode, Mode::Liquid | Mode::Frosted) && self.hwnd != 0 {
-                let mut wr: RECT = zeroed();
-                if GetWindowRect(self.hwnd, &mut wr) != 0 && wr.right > wr.left && wr.bottom > wr.top {
-                    if let Some(fp) = crate::wallpaper_blur::current_fingerprint() {
-                        let key = [wr.left, wr.top, wr.right, wr.bottom];
-                        let need_refresh = self
-                            .edge_wp
-                            .as_ref()
-                            .is_none_or(|(cfp, ck, _)| *cfp != fp || *ck != key);
-                        if need_refresh {
-                            let mon = MonitorFromWindow(self.hwnd, MONITOR_DEFAULTTONEAREST);
-                            let mut mi: MONITORINFO = zeroed();
-                            mi.cbSize = size_of::<MONITORINFO>() as u32;
-                            if mon != 0 && GetMonitorInfoW(mon, &mut mi) != 0 {
-                                if let Some((sfp, sw, sh, px)) =
-                                    crate::wallpaper_blur::sample_region(mi.rcMonitor, wr, 256, 64)
-                                {
-                                    if let Ok(bmp) = bitmap(&self.painter.ctx, &px, sw, sh) {
-                                        self.edge_wp = Some((sfp, key, bmp));
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        self.edge_wp = None;
-                    }
-                }
-            }
-            let edge_wp = if v.edge && matches!(c.mode, Mode::Liquid | Mode::Frosted) {
-                self.edge_wp.as_ref().map(|(_, _, b)| b)
+            self.wallpaper = if (v.edge || c.scene.smooth.is_some())
+                && matches!(c.mode, Mode::Liquid | Mode::Frosted)
+                && !c.palette.is_some_and(|palette| palette.high_contrast)
+            {
+                self.wallpaper_for(v)
             } else {
                 None
             };
+            #[cfg(feature = "content-qa")]
+            crate::private_wallpaper_qa::begin_frame(
+                self.hwnd,
+                self.wallpaper.as_ref().filter(|_| submit).map(|image| image.fingerprint),
+            );
             self.painter
-                .draw(v, c, self.bg.as_ref(), edge_wp)
+                .draw(v, c, self.bg.as_ref(), self.wallpaper.as_ref())
                 .map_err(fail)?;
             if submit {
                 self.copy_to_dib().map_err(fail)?;
@@ -342,22 +384,31 @@ impl Live {
                         SourceConstantAlpha: 255,
                         AlphaFormat: AC_SRC_ALPHA as u8,
                     };
-                    UpdateLayeredWindow(
-                        self.hwnd,
-                        0,
-                        null(),
-                        &size,
-                        dib.dc,
-                        &src_pt,
-                        0,
-                        &blend,
-                        ULW_ALPHA,
-                    ) != 0
+                    let present = || {
+                        UpdateLayeredWindow(
+                            self.hwnd,
+                            0,
+                            null(),
+                            &size,
+                            dib.dc,
+                            &src_pt,
+                            0,
+                            &blend,
+                            ULW_ALPHA,
+                        ) != 0
+                    };
+                    #[cfg(feature = "content-qa")]
+                    let present = || attempt.submit(present);
+                    present()
                 } else {
                     let dc = GetDC(self.hwnd);
                     if dc != 0 {
-                        let blitted =
-                            BitBlt(dc, 0, 0, dib.w as i32, dib.h as i32, dib.dc, 0, 0, SRCCOPY) != 0;
+                        let present = || {
+                            BitBlt(dc, 0, 0, dib.w as i32, dib.h as i32, dib.dc, 0, 0, SRCCOPY) != 0
+                        };
+                        #[cfg(feature = "content-qa")]
+                        let present = || attempt.submit(present);
+                        let blitted = present();
                         ReleaseDC(self.hwnd, dc);
                         blitted
                     } else {
@@ -365,6 +416,12 @@ impl Live {
                     }
                 };
                 crate::telemetry::present::sample_offscreen(self.hwnd, ok);
+                #[cfg(feature = "content-qa")]
+                if ok {
+                    if let Err(error) = crate::private_wallpaper_qa::presented(self.hwnd) {
+                        crate::emit_debug_string(&error);
+                    }
+                }
             }
             Ok(())
         }

@@ -1,6 +1,7 @@
 mod capsule;
 pub(super) mod custom;
 mod modules;
+pub(crate) mod plates;
 pub(crate) use capsule::{Capsule, Card, Choice};
 use super::{Rect, Scene, WIDTH};
 use crate::pin_art::PinArt;
@@ -80,12 +81,9 @@ impl Areas {
             .chain(self.pins.iter().flatten().copied())
     }
 
+    #[cfg(test)]
     fn hit(&self, along: f32, depth: f32) -> Option<Zone> {
-        self.all().find_map(|(zone, area)| {
-            ((area.x..area.x + area.width).contains(&along)
-                && (area.y..area.y + area.height).contains(&depth))
-            .then_some(zone)
-        })
+        plates::geometry(self, false).target_at(along, depth)
     }
 }
 
@@ -299,7 +297,11 @@ impl Scene {
     }
 
     pub(crate) fn smooth_hit(&self, along: f32, depth: f32) -> Option<Zone> {
-        self.smooth_areas()?.hit(along, depth)
+        let areas = self.smooth_areas()?;
+        match plates::geometry(&areas, self.smooth_joined).hit(along, depth) {
+            plates::Hit::Target(zone) => Some(zone),
+            plates::Hit::Background | plates::Hit::Outside => None,
+        }
     }
 
     pub(crate) fn card_at(&self, view: crate::chrome::View, horizontal: i32, vertical: i32) -> Option<Choice> {

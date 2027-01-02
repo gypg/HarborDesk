@@ -79,6 +79,13 @@ struct WallpaperCache {
 static CACHE: OnceLock<Mutex<WallpaperCache>> = OnceLock::new();
 
 fn current_wallpaper_path() -> Option<PathBuf> {
+    #[cfg(feature = "content-qa")]
+    if let Some(path) = crate::private_wallpaper_qa::path_override() {
+        return path;
+    }
+    if cfg!(feature = "content-qa") {
+        return None;
+    }
     let mut buf = [0u16; 1024];
     let ok = unsafe {
         SystemParametersInfoW(
@@ -113,6 +120,10 @@ fn path_fingerprint(path: &PathBuf) -> u64 {
                 h = h.wrapping_mul(0x100000001b3);
             }
         }
+    }
+    #[cfg(feature = "content-qa")]
+    {
+        h = crate::private_wallpaper_qa::fingerprint(path, h);
     }
     h
 }

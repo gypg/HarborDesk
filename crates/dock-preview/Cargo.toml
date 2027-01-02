@@ -1,6 +1,6 @@
 [package]
 name = "harbor-dock-preview"
-version = "1.2.0"
+version = "1.3.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -10,6 +10,7 @@ name = "HarborDock"
 path = "src/main.rs"
 
 [features]
+content-qa = []
 # Explicit private-desktop file-Shell test port; absent from normal builds.
 desktop-icons-qa = ["harbor-desktop-icon-visibility/qa-fixture"]
 

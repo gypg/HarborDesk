@@ -21,6 +21,8 @@ mod scene;
 mod support;
 mod taskbar;
 mod telemetry;
+#[cfg(feature = "content-qa")]
+mod private_wallpaper_qa;
 mod wallpaper_blur;
 mod window;
 use harbor_dock_core::reflection::Edge;
@@ -790,6 +792,14 @@ fn launch(args: &[OsString], role: &str) -> Result<(), String> {
 fn main() {
     harbor_studio::set_app_version(VERSION);
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    #[cfg(feature = "content-qa")]
+    if cfg!(feature = "content-qa") {
+        if let Err(error) = window::qa_host::launch(&args) {
+            let _ = write_stderr_line(&error);
+            std::process::exit(2);
+        }
+        return;
+    }
     let role = process_component_role(&args);
     if let Err(e) = launch(&args, &role) {
         let mut stderr = io::stderr().lock();

@@ -624,9 +624,10 @@ impl Painter {
         v: View,
         c: Chrome<'_>,
         back: Option<&Back>,
-        edge_wp: Option<&ID2D1Bitmap1>,
+        wallpaper: Option<&super::Wallpaper>,
     ) -> Result<()> {
         self.prepare_pins(c.scene)?;
+        let edge_wp = wallpaper.map(|image| &image.bitmap);
         let themed = |fallback, field: fn(harbor_dock_theme::Palette) -> u32| {
             c.palette.map_or(fallback, field)
         };
@@ -651,7 +652,8 @@ impl Painter {
         });
         if c.scene.smooth.is_some() {
             self.ctx.Clear(Some(&color(0x152134, if v.edge { 0. } else { 1. })));
-            self.smooth_plates(&c, is_light);
+            self.ctx.SetTransform(&Matrix3x2::identity());
+            self.smooth_plates(v, &c, is_light, wallpaper);
         } else if v.edge {
             // True per-pixel alpha transparent canvas: GPU anti-aliased glass pill, zero jagged edges
             self.ctx.Clear(Some(&D2D1_COLOR_F {

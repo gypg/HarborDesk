@@ -60,8 +60,8 @@ impl Default for Feed {
         Self {
             session: Session::default(),
             frame: Frame::default(),
-            local: LocalMediaObserver::start(),
-            system: SystemMediaObserver::start(),
+            local: (!cfg!(feature = "content-qa")).then(LocalMediaObserver::start).flatten(),
+            system: (!cfg!(feature = "content-qa")).then(SystemMediaObserver::start).flatten(),
             selection: None,
             track: None,
             wheel: MediaWheel::default(),
@@ -358,6 +358,11 @@ fn entries(ui: &mut Ui) -> (Vec<Entry>, Option<u64>) {
         Entry::action(169, tr(language, "主控台", "主控台", "Studio"), Icon::Settings),
     ]);
     (items, target)
+}
+
+#[cfg(feature = "content-qa")]
+pub(super) unsafe fn toggle_card(dock: HWND) {
+    card::toggle(dock);
 }
 
 pub(super) unsafe fn open(dock: HWND, id: u32) {

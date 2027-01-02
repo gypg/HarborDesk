@@ -62,6 +62,7 @@ unsafe fn install(h: HWND, layout: Layout, selected: Option<Key>) {
         );
         scene.fit_strip(u.scene.strip);
         scene.smooth = u.scene.smooth.take();
+        scene.smooth_joined = u.scene.smooth_joined;
         scene.readings = std::mem::take(&mut u.scene.readings);
         scene.smooth_pins = std::mem::take(&mut u.scene.smooth_pins);
         scene.pin_revision = u.scene.pin_revision.wrapping_add(1);

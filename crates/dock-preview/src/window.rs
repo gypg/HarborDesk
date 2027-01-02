@@ -2,6 +2,10 @@
 mod appearance_pref;
 #[cfg(test)]
 mod cadence_qa;
+#[cfg(feature = "content-qa")]
+mod content_qa;
+#[cfg(feature = "content-qa")]
+pub(crate) mod qa_host;
 mod display;
 mod drag_ghost;
 mod edge_host;
@@ -179,6 +183,7 @@ impl Ui {
     }
 
     unsafe fn apply_behavior(&mut self, shell: &harbor_app_preferences::ShellState) {
+        self.scene.smooth_joined = shell.smooth_joined;
         self.motion = shell.dock_motion();
         self.dock_size = shell.dock_size();
         self.corners.configure(shell.hot_corners());
@@ -300,7 +305,10 @@ unsafe fn sync_running_apps(h: HWND) {
         refresh(h);
     }
 }
-fn paint(dc: HDC, v: View, strict: bool) -> Result<(), String> {
+fn paint(target: HDC, view: View, strict: bool) -> Result<(), String> {
+    paint_content(target, view, strict).map(|_| ())
+}
+fn paint_content(dc: HDC, v: View, strict: bool) -> Result<bool, String> {
     with(|u| {
         if u.engine.is_none() {
             u.engine = Some(Renderer::new()?);
@@ -331,7 +339,7 @@ fn paint(dc: HDC, v: View, strict: bool) -> Result<(), String> {
             }
             Err(e) => return Err(e),
         };
-        unsafe {
+        let content_ready = unsafe {
             chrome::paint(
                 dc,
                 v,
@@ -346,9 +354,9 @@ fn paint(dc: HDC, v: View, strict: bool) -> Result<(), String> {
                     warning: u.notice.as_deref().or(u.warning.as_deref()),
                     palette: u.palette,
                 },
-            );
-        }
-        Ok(())
+            )
+        };
+        Ok(content_ready)
     })
     .unwrap_or_else(|| Err("窗口状态尚未就绪".into()))
 }
@@ -374,7 +382,7 @@ fn live_paint(v: View, submit: bool) -> Option<Result<(), String>> {
     })
     .flatten()
 }
-unsafe fn render_to(dc: HDC, v: View) -> Result<(), String> {
+unsafe fn render_to(_dock: HWND, dc: HDC, v: View) -> Result<(), String> {
     if let Some(res) = live_paint(v, true) {
         match res {
             Ok(()) => {
@@ -393,6 +401,10 @@ unsafe fn render_to(dc: HDC, v: View) -> Result<(), String> {
     if v.w < 1 || v.h < 1 {
         return Ok(());
     }
+    #[cfg(feature = "content-qa")]
+    let attempt = telemetry::content::begin(
+        _dock, v.w, v.h, telemetry::content::Backend::GdiBitBlt, true,
+    );
     let mem = CreateCompatibleDC(dc);
     if mem == 0 {
         return paint(dc, v, false);
@@ -403,14 +415,20 @@ unsafe fn render_to(dc: HDC, v: View) -> Result<(), String> {
         return paint(dc, v, false);
     }
     let old = SelectObject(mem, bmp);
-    let res = paint(mem, v, false);
-    if res.is_ok() {
+    let result = paint_content(mem, v, false);
+    if result.is_ok() {
+        #[cfg(feature = "content-qa")]
+        attempt.submit(|| {
+            let copied = BitBlt(dc, 0, 0, v.w, v.h, mem, 0, 0, SRCCOPY) != 0;
+            copied && old != 0 && old != -1 && result.as_ref().is_ok_and(|ready| *ready)
+        });
+        #[cfg(not(feature = "content-qa"))]
         BitBlt(dc, 0, 0, v.w, v.h, mem, 0, 0, SRCCOPY);
     }
     SelectObject(mem, old);
     DeleteObject(bmp);
     DeleteDC(mem);
-    res
+    result.map(|_| ())
 }
 unsafe fn refresh(h: HWND) {
     if let Err(e) = edge_host::reshape(h) {
@@ -1046,6 +1064,10 @@ unsafe fn update_menu(h: HWND) {
 }
 unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     use harbor_studio::desktop_tools::{icon_policy, session};
+    #[cfg(feature = "content-qa")]
+    if let Some(result) = qa_host::filter(h, msg, w, l) {
+        return result;
+    }
     match msg {
         theme_qa::CAPTURE_FRAME => match theme_qa::capture_current(h, w) {
             Ok(()) => 1,
@@ -1080,6 +1102,17 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_ERASEBKGND => 1,
+        WM_MOVE | WM_SHOWWINDOW => {
+            if (msg == WM_MOVE || w != 0) && IsIconic(h) == 0
+                && with(|ui| {
+                    ui.scene.smooth.is_some() && ui.live.is_some()
+                        && matches!(ui.mode, Mode::Liquid | Mode::Frosted)
+                }) == Some(true)
+            {
+                InvalidateRect(h, null(), 0);
+            }
+            DefWindowProcW(h, msg, w, l)
+        }
         WM_PAINT => {
             let mut ps = zeroed();
             let dc = BeginPaint(h, &mut ps);
@@ -1089,7 +1122,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                 telemetry::finish("layered");
                 return 0;
             }
-            if let Err(e) = render_to(dc, view(h)) {
+            if let Err(e) = render_to(h, dc, view(h)) {
                 let mut r = ps.rcPaint;
                 DrawTextW(dc, wide(&e).as_ptr(), -1, &mut r, DT_LEFT | DT_WORDBREAK);
             }
@@ -1395,6 +1428,8 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             }
             0
         }
+        #[cfg(feature = "content-qa")]
+        0x85e2 => content_qa::query(h, w, l),
         0x85e1 => {
             telemetry::phase(w);
             0
@@ -1733,11 +1768,14 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             std::fs::create_dir(&local).map_err(|e| e.to_string())?;
             std::env::set_var("LOCALAPPDATA", local);
         }
-        let _activity_session = is_interactive(&how).then(harbor_activity_island::activities::Session::default);
+        let desktop = is_interactive(&how) && !cfg!(feature = "content-qa");
+        let _activity_session = desktop.then(harbor_activity_island::activities::Session::default);
         let (layout, persist_dir, mut notice) =
             pin_ui::initial(is_interactive(&how) || matches!(how, Run::PinDrop(_)));
-        let saved_shell = if is_interactive(&how) {
+        let saved_shell = if desktop {
             harbor_app_preferences::shell_state::migrate_display_modes()
+        } else if is_interactive(&how) {
+            harbor_app_preferences::shell_state::load_from_env()
         } else {
             harbor_app_preferences::ShellState::default()
         };
@@ -1786,6 +1824,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             let saved_layout = harbor_app_preferences::smooth_layout::load_from_env();
             scene.set_smooth_layout(saved_layout.order, saved_layout.hidden, saved_layout.items);
         }
+        scene.smooth_joined = saved_shell.smooth_joined;
         scene.set_style(saved_shell.dock_style());
         let initial_running_order = persist_dir
             .as_deref()
@@ -1825,7 +1864,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             shell_message: 0,
             selected: None,
             warning: None,
-            startup: if is_interactive(&how) {
+            startup: if desktop {
                 startup_pref::open()
             } else {
                 startup_pref::State::unavailable("当前自检不读取启动偏好")
@@ -1850,9 +1889,15 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         };
         UI.with(|s| *s.borrow_mut() = Some(state));
         let h = create()?;
+        #[cfg(feature = "content-qa")]
+        if let Err(error) = telemetry::content::start(h) {
+            DestroyWindow(h);
+            UI.with(|slot| slot.borrow_mut().take());
+            return Err(format!("窗口测量未能在隔离环境中启动：{error}"));
+        }
         with(|ui| ui.readings.bind(h));
-        SetWindowLongPtrW(h, GWLP_USERDATA, is_interactive(&how) as isize);
-        let mut desktop_guard = if is_interactive(&how) {
+        SetWindowLongPtrW(h, GWLP_USERDATA, desktop as isize);
+        let mut desktop_guard = if desktop {
             match crate::desktop_guard::start() {
                 Ok(guard) => guard,
                 Err(error) => {
@@ -1870,6 +1915,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             Err(e) => u.warning = Some(format!("兼容绘制：{e}")),
         });
         let result = match how {
+            #[cfg(feature = "content-qa")]
+            Run::Interactive | Run::EdgeDock if !desktop => qa_host::replay(h, matches!(how, Run::EdgeDock)),
             Run::Interactive | Run::Windowed | Run::EdgeDock | Run::EdgeDockOn { .. } => {
                 harbor_studio::desktop_tools::session::request_early_shutdown();
                 with(|u| {
@@ -1962,7 +2009,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         if IsWindow(h) != 0 {
             DestroyWindow(h);
         }
-        if harbor_studio::desktop_tools::session::recovery_needed() {
+        if desktop && harbor_studio::desktop_tools::session::recovery_needed() {
             if let Some(guard) = &mut desktop_guard {
                 guard.handoff();
             }

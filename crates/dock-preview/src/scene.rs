@@ -59,6 +59,7 @@ pub struct Scene {
     pub drag_marker: Option<f32>,
     pub macos_style: bool,
     pub(crate) smooth: Option<smooth::Status>,
+    pub(crate) smooth_joined: bool,
     pub(crate) section_order: harbor_app_preferences::smooth_layout::Order,
     pub(crate) hidden_modules: Vec<harbor_app_preferences::smooth_layout::Module>,
     pub(crate) smooth_items: Vec<harbor_app_preferences::smooth_layout::Item>,
@@ -335,6 +336,7 @@ impl Scene {
             drag_marker: None,
             macos_style: false,
             smooth: None,
+            smooth_joined: false,
             section_order: harbor_app_preferences::smooth_layout::DEFAULT_ORDER,
             hidden_modules: Vec::new(),
             smooth_items: harbor_app_preferences::smooth_layout::DEFAULT_ITEMS.to_vec(),
@@ -563,6 +565,7 @@ impl Scene {
         let mut base = Self::from_cached_layout(layout, &cache);
         base.macos_style = was_macos;
         base.smooth = self.smooth.take();
+        base.smooth_joined = self.smooth_joined;
         base.section_order = self.section_order;
         base.hidden_modules = std::mem::take(&mut self.hidden_modules);
         base.smooth_items = std::mem::take(&mut self.smooth_items);
@@ -1014,6 +1017,35 @@ mod motion_parity;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn smooth_joined_defaults_off_and_survives_scene_rebuilds() {
+        let layout = Layout::default();
+        let mut scene = Scene::from_layout(&layout);
+        assert!(!scene.smooth_joined);
+        scene.smooth_joined = true;
+        for style in [DockStyle::Smooth, DockStyle::Fusion, DockStyle::Classic, DockStyle::Smooth] {
+            scene.set_style(style);
+            scene.sync_running(&layout, &[], &[], Default::default(), None, WIDTH as f32);
+            assert_eq!(scene.style(), style);
+            assert!(scene.smooth_joined);
+        }
+    }
+
+    #[test]
+    fn smooth_joined_is_independent_from_the_v2_module_layout() {
+        let mut scene = Scene::default();
+        let section_order = scene.section_order;
+        let hidden_modules = scene.hidden_modules.clone();
+        let smooth_items = scene.smooth_items.clone();
+        scene.smooth_joined = true;
+        scene.set_style(DockStyle::Smooth);
+        assert_eq!(scene.section_order, section_order);
+        assert_eq!(scene.hidden_modules, hidden_modules);
+        assert_eq!(scene.smooth_items, smooth_items);
+        scene.set_smooth_layout(section_order, hidden_modules, smooth_items);
+        assert!(scene.smooth_joined);
+    }
+
     #[test]
     fn moving_edge_across_divider_preserves_identity_visual_hit_and_keyboard_order() {
         let mut l = Layout::default();

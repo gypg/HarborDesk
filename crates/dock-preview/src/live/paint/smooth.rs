@@ -1,7 +1,7 @@
 mod card;
 mod extras;
 use super::*;
-use crate::scene::smooth::{Status, StatusKind, Zone};
+use crate::scene::smooth::{plates, Status, StatusKind, Zone};
 
 fn text_size(dpi: u32, base: f32, height: f32) -> u32 {
     let minimum = if base >= 14. { 11. } else { 10. };
@@ -52,7 +52,13 @@ impl Painter {
         self.label_at(area, text, kind, ink, em)
     }
 
-    pub(super) unsafe fn smooth_plates(&self, chrome: &Chrome<'_>, light: bool) {
+    pub(super) unsafe fn smooth_plates(
+        &self,
+        view: View,
+        chrome: &Chrome<'_>,
+        light: bool,
+        wallpaper: Option<&crate::live::Wallpaper>,
+    ) {
         let Some(areas) = chrome.scene.smooth_areas() else { return };
         let contrast = chrome.palette.is_some_and(|palette| palette.high_contrast);
         let base = chrome.palette.map_or(0x121520, |palette| palette.plate);
@@ -64,15 +70,37 @@ impl Painter {
                 Mode::Transparent => 0.52,
             }
         };
-        for area in areas.islands.into_iter().chain(areas.entry).filter(|area| area.width > 4.) {
-            let radius = (area.height.min(area.width) - 4.) / 2.;
-            let plate = rect(area.x + 2., area.y + 2., area.x + area.width - 2., area.y + area.height - 2.);
+        let texture = wallpaper.and_then(|image| {
+            let brush = image.brush.as_ref()?;
+            let size = image.bitmap.GetSize();
+            let scale = 96. / view.dpi as f32;
+            brush.SetTransform(&Matrix3x2::scale(
+                view.w as f32 * scale / size.width,
+                view.h as f32 * scale / size.height,
+            ));
+            brush.SetOpacity(if chrome.mode == Mode::Liquid { 0.82 } else { 0.68 });
+            Some(brush)
+        });
+        let geometry = plates::geometry(&areas, chrome.scene.smooth_joined);
+        for glass in geometry.backgrounds() {
+            let area = glass.bounds;
+            let radius = glass.radius;
+            let [left, top, right, bottom] = view.dip_rect(area.x, area.y, area.x + area.width, area.y + area.height);
+            let plate = rect(left, top, right, bottom);
             let shadow = rect(plate.left - 1., plate.top + 1., plate.right + 1., plate.bottom + 2.);
             self.rounded(shadow, radius + 1., 0x05091b, if light { 0.12 } else { 0.24 });
+            if let Some(brush) = texture {
+                self.ctx.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT { rect: plate, radiusX: radius, radiusY: radius },
+                    brush,
+                );
+                #[cfg(feature = "content-qa")]
+                crate::private_wallpaper_qa::texture_drawn();
+            }
             self.rounded(plate, radius, base, opacity);
             let border = if contrast { chrome.palette.unwrap().text } else if light { 0x202741 } else { 0xffffff };
             self.rounded_stroke(plate, radius, border, if contrast { 1. } else { 0.19 }, 1.);
-            if chrome.mode == Mode::Liquid && !contrast {
+            if chrome.mode == Mode::Liquid && !contrast && area.width > 2. && area.height > 3. {
                 self.rounded_stroke(rect(plate.left + 1., plate.top + 1., plate.right - 1., plate.bottom - 2.),
                     radius - 1., 0xffffff, if light { 0.55 } else { 0.08 }, 1.);
             }

@@ -314,7 +314,7 @@ impl Chrome<'_> {
         })
     }
 }
-pub unsafe fn paint(dc: HDC, v: View, frame: &[u32], c: Chrome<'_>) {
+pub unsafe fn paint(dc: HDC, v: View, frame: &[u32], c: Chrome<'_>) -> bool {
     let themed =
         |fallback, field: fn(harbor_dock_theme::Palette) -> u32| c.palette.map_or(fallback, field);
     let [w, h] = wh(v.dpi);
@@ -328,7 +328,7 @@ pub unsafe fn paint(dc: HDC, v: View, frame: &[u32], c: Chrome<'_>) {
         },
         themed(0x132733, |p| p.background),
     );
-    SetDIBitsToDevice(
+    let copied_lines = SetDIBitsToDevice(
         dc,
         v.ox,
         v.oy,
@@ -342,6 +342,7 @@ pub unsafe fn paint(dc: HDC, v: View, frame: &[u32], c: Chrome<'_>) {
         &dib(w, h),
         DIB_RGB_COLORS,
     );
+    let content_ready = copied_lines > 0 && copied_lines as u32 == h as u32;
     if !v.edge {
         let hdr = if c.backdrop == Backdrop::Harbor {
             "HARBOR  /  01     海湾"
@@ -374,7 +375,7 @@ pub unsafe fn paint(dc: HDC, v: View, frame: &[u32], c: Chrome<'_>) {
         );
     }
     if v.edge {
-        return;
+        return content_ready;
     }
     fill(
         dc,
@@ -434,6 +435,7 @@ pub unsafe fn paint(dc: HDC, v: View, frame: &[u32], c: Chrome<'_>) {
             DT_CENTER,
         );
     }
+    content_ready
 }
 /// Isolated memory target: self-check and PNG/BMP export use the same window paint code.
 pub unsafe fn offline<F>(w: i32, h: i32, draw: F) -> Result<Vec<u32>, String>

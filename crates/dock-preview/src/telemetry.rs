@@ -1,5 +1,7 @@
 //! Opt-in QA trace of distinct animation updates completed by the normal window.
 //! Values are buffered until window close; the normal path performs no file IO.
+#[cfg(feature = "content-qa")]
+pub(crate) mod content;
 pub(crate) mod present;
 use std::{
     cell::RefCell,
@@ -20,6 +22,8 @@ struct Trace {
 thread_local! {static TRACE:RefCell<Option<Trace>>=RefCell::new(std::env::var_os("HARBORDOCK_FRAME_TRACE").map(|p|Trace{ path:p.into(),origin:Instant::now(), start:None,phase:0,width:0.,hot:-1,rows:Vec::new()}));}
 pub fn phase(n: usize) {
     present::phase(n);
+    #[cfg(feature = "content-qa")]
+    content::phase(n);
     TRACE.with(|t| {
         if let Some(t) = t.borrow_mut().as_mut() {
             t.phase = n;
@@ -53,6 +57,10 @@ pub fn finish(backend: &'static str) {
     });
 }
 pub fn save() {
+    #[cfg(feature = "content-qa")]
+    if let Err(error) = content::save() {
+        crate::emit_debug_string(&format!("HarborDock content trace save failed: {error}"));
+    }
     if let Err(err) = present::save() {
         crate::emit_debug_string(&format!("HarborDock telemetry save fallback: {err}"));
     }

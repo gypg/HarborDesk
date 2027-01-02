@@ -87,6 +87,8 @@ pub(super) unsafe fn queue(h: HWND, resume: bool) {
 }
 
 pub(super) unsafe fn reset_clocks(dock: HWND) {
+    #[cfg(feature = "content-qa")]
+    telemetry::content::new_epoch(dock);
     with(|ui| {
         if let Some(clock) = &ui.clock {
             clock.reset_output();

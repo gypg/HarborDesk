@@ -6197,6 +6197,41 @@ svg { display: block; }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDockSize(); });
 
+  function smoothJoinedHtml(state) {
+    if (state?.desktopStyle !== 'smooth') return '';
+    return `<div class="setting-group">
+      <div class="setting-row">
+        <div class="row-copy">
+          <div class="row-title" id="smooth-joined-label">${uiText('连体玻璃带','連體玻璃帶','Joined glass strip')}</div>
+          <div class="row-desc" id="smooth-joined-description">${uiText('将 Smooth 分区连成一条玻璃带。关闭后恢复分岛，模块位置保持不变。','將 Smooth 分區連成一條玻璃帶。關閉後恢復分島，模組位置保持不變。','Connect Smooth sections into one strip. Turn off to restore separate islands without moving modules.')}</div>
+        </div>
+        <button type="button" id="smooth-joined-switch" class="lume-switch" role="switch" aria-labelledby="smooth-joined-label" aria-describedby="smooth-joined-description" aria-checked="${state.dock?.smoothJoined === true}" data-smooth-joined="1"></button>
+      </div>
+    </div>`;
+  }
+
+  async function saveSmoothJoined(control) {
+    if (control.disabled) return;
+    let restoreFocus = document.activeElement === control;
+    const enabled = control.getAttribute('aria-checked') !== 'true';
+    control.disabled = true;
+    try {
+      const result = await rpc('setSmoothJoined', {style:'smooth', enabled});
+      if (document.activeElement && document.activeElement !== document.body && document.activeElement !== control) {
+        restoreFocus = false;
+      }
+      if (result?.state) syncState(result.state);
+      if (result?.error) toast(result.error);
+    } catch (error) {
+      toast(error?.message || uiText('保存失败，请重试。','儲存失敗，請重試。','Could not save. Please try again.'));
+    } finally {
+      control.disabled = false;
+      if (restoreFocus && (!document.activeElement || document.activeElement === document.body || document.activeElement === control)) {
+        document.getElementById('smooth-joined-switch')?.focus();
+      }
+    }
+  }
+
   function dockMotionHtml(dock) {
     const style = desktopStyleName(S.desktopStyle);
     const motion = dock.motion || {launch:true, attention:true, edge:true, reduced:false};
@@ -6260,6 +6295,7 @@ svg { display: block; }
               <button class="action-pill primary" data-layout-preset="keep">保留当前布局</button>
             </div>` : ''}
           </div>
+          ${smoothJoinedHtml(S)}
           <div class="setting-group">
             <div class="setting-row">
               <div class="row-copy"><div class="row-title">${uiText('独立开关 · macOS 顶部状态栏','獨立開關 · macOS 頂部狀態列','macOS Menu Bar')}</div><div class="row-desc">${uiText('可单独开启或关闭，自动跟随深浅主题','可單獨開關，跟隨深淺主題','Works independently and follows your theme.')}</div></div>
@@ -8465,6 +8501,8 @@ svg { display: block; }
       if (res && res.toast) toast(res.toast);
       return;
     }
+    const joinedSwitch = e.target.closest('[data-smooth-joined]');
+    if (joinedSwitch) return saveSmoothJoined(joinedSwitch);
     const styleSwitch = e.target.closest('[data-dock-wallpaper-tint],[data-dock-recycle-bin]');
     if (styleSwitch) {
       const action = styleSwitch.hasAttribute('data-dock-recycle-bin') ? 'setDockRecycleBin' : 'setDockWallpaperTint';

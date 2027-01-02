@@ -698,6 +698,7 @@ impl StudioBridge {
                 "pinCount": pin_count,
                 "pinLimit": shell_state.dock_pin_limit,
                 "smoothLayout": harbor_app_preferences::smooth_layout::load_from_env(),
+                "smoothJoined": shell_state.smooth_joined,
                 "maxPins": harbor_dock_pins::MAX_PINS,
                 "recentApps": shell_state.dock_recent_apps,
                 "recycleBin": shell_state.dock_recycle_bin(),
@@ -1225,15 +1226,21 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "已开启 Dock 倒影" } else { "已关闭 Dock 倒影" }, "state": state }),
                 )
             }
-            "setDockWallpaperTint" | "setDockRecycleBin" => {
+            "setDockWallpaperTint" | "setDockRecycleBin" | "setSmoothJoined" => {
                 let recycle_bin = req.action == "setDockRecycleBin";
+                let smooth_joined = req.action == "setSmoothJoined";
                 let (Some(style @ ("fusion" | "macos" | "smooth")), Some(enabled)) = (
                     req.payload["style"].as_str(), req.payload["enabled"].as_bool()
                 ) else {
                     return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请选择桌面风格和开关状态"}));
                 };
+                if smooth_joined && style != "smooth" {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"连体玻璃带仅用于 Smooth 风格"}));
+                }
                 let saved = harbor_app_preferences::shell_state::update_in_env(|shell| {
-                    if recycle_bin {
+                    if smooth_joined {
+                        shell.set_smooth_joined(enabled);
+                    } else if recycle_bin {
                         shell.set_dock_recycle_bin(style, enabled);
                     } else {
                         shell.set_dock_wallpaper_tint(style, enabled);
@@ -1244,7 +1251,7 @@ impl StudioBridge {
                     Ok(shell) if shell.desktop_style != style => {
                         return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"桌面风格已切换，请重新选择","state":self.full_state_json()}));
                     }
-                    _ => send_dock_command(if recycle_bin { SYNC_DOCK_BEHAVIOR } else { SYNC_DOCK_THEME }),
+                    _ => send_dock_command(if recycle_bin || smooth_joined { SYNC_DOCK_BEHAVIOR } else { SYNC_DOCK_THEME }),
                 }
                 (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()}))
             }

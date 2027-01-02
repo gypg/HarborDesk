@@ -494,6 +494,8 @@ pub struct ShellState {
     #[serde(deserialize_with = "optional_setting")]
     pub smooth_wallpaper_tint: bool,
     #[serde(deserialize_with = "optional_setting")]
+    pub smooth_joined: bool,
+    #[serde(deserialize_with = "optional_setting")]
     pub fusion_dock_size: DockSize,
     #[serde(deserialize_with = "optional_setting")]
     pub classic_dock_size: DockSize,
@@ -592,6 +594,7 @@ impl Default for ShellState {
             fusion_wallpaper_tint: false,
             classic_wallpaper_tint: false,
             smooth_wallpaper_tint: false,
+            smooth_joined: false,
             fusion_dock_size: DockSize::default(),
             classic_dock_size: DockSize::default(),
             smooth_dock_size: DockSize::default(),
@@ -694,6 +697,12 @@ impl ShellState {
                 "smooth" => self.smooth_wallpaper_tint = enabled,
                 _ => {}
             }
+        }
+    }
+
+    pub fn set_smooth_joined(&mut self, enabled: bool) {
+        if self.dock_style() == DockStyle::Smooth {
+            self.smooth_joined = enabled;
         }
     }
 
@@ -1087,6 +1096,68 @@ fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn smooth_joined_defaults_off_without_discarding_legacy_fields() {
+        let legacy = serde_json::json!({
+            "desktopStyle":"smooth", "dockEdge":"right", "dockRecentApps":false,
+            "smoothDockSize":{"scale":90,"length":30,"thickness":80},
+            "smoothWallpaperTint":true, "fusionRecycleBin":true, "classicRecycleBin":false
+        });
+        let state = serde_json::from_value::<ShellState>(legacy.clone()).unwrap().sanitized();
+        assert!(!state.smooth_joined);
+        let saved = serde_json::to_value(state).unwrap();
+        for (field, expected) in legacy.as_object().unwrap() {
+            assert_eq!(&saved[field], expected, "{field}");
+        }
+        assert_eq!(saved["smoothJoined"], false);
+    }
+
+    #[test]
+    fn smooth_joined_bad_optional_values_preserve_sibling_settings() {
+        for invalid in [serde_json::json!(null), serde_json::json!("true"), serde_json::json!(1),
+            serde_json::json!([]), serde_json::json!({})]
+        {
+            let state = serde_json::from_value::<ShellState>(serde_json::json!({
+                "desktopStyle":"smooth", "dockEdge":"top", "smoothJoined":invalid
+            })).unwrap().sanitized();
+            assert!(!state.smooth_joined);
+            assert_eq!(state.dock_edge, "top");
+            assert_eq!(state.dock_style(), DockStyle::Smooth);
+        }
+    }
+
+    #[test]
+    fn smooth_joined_round_trip_only_changes_its_own_field() {
+        let mut state = ShellState::default().sanitized();
+        state.set_dock_style(DockStyle::Smooth);
+        let mut expected = serde_json::to_value(&state).unwrap();
+        for enabled in [true, false] {
+            state.set_smooth_joined(enabled);
+            state = serde_json::from_slice::<ShellState>(&serde_json::to_vec(&state).unwrap()).unwrap().sanitized();
+            expected["smoothJoined"] = enabled.into();
+            assert_eq!(serde_json::to_value(&state).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn smooth_joined_survives_style_changes_and_ignores_inactive_edits() {
+        let mut state = ShellState::default();
+        state.set_dock_style(DockStyle::Smooth);
+        state.set_smooth_joined(true);
+        for style in [DockStyle::Fusion, DockStyle::Classic] {
+            state.set_dock_style(style);
+            let before = state.clone();
+            state.set_smooth_joined(false);
+            assert_eq!(state, before);
+            state = serde_json::from_slice::<ShellState>(&serde_json::to_vec(&state).unwrap()).unwrap().sanitized();
+            assert!(state.smooth_joined);
+        }
+        state.set_dock_style(DockStyle::Smooth);
+        assert!(state.smooth_joined);
+        state.set_smooth_joined(false);
+        assert!(!state.smooth_joined);
+    }
 
     #[test]
     fn smooth_keeps_the_island_preference_when_switching_and_reopening() {
