@@ -1,6 +1,6 @@
 use super::{Areas, Rect, Zone};
 
-const INSET: f32 = 2.0;
+pub(super) const INSET: f32 = 2.0;
 const PLATE_COUNT: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

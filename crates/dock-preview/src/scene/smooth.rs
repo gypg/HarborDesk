@@ -1,5 +1,9 @@
 mod capsule;
 pub(super) mod custom;
+mod layout_paint;
+#[cfg(test)]
+mod layout_scene_tests;
+pub(crate) mod layout_tween;
 mod modules;
 pub(crate) mod plates;
 pub(crate) mod progress;

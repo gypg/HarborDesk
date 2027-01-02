@@ -2,6 +2,7 @@ pub(super) mod card;
 #[cfg(feature = "content-qa")]
 mod owned_feed;
 mod extras;
+pub(super) mod layout_wire;
 pub(super) mod pins;
 pub(super) mod progress;
 pub(crate) mod readings;
@@ -189,6 +190,11 @@ fn attention(scene: &Scene) -> Option<&str> {
 #[cfg(feature = "content-qa")]
 pub(super) unsafe fn owned_event(dock: HWND, operation: WPARAM, value: LPARAM) -> LRESULT {
     unsafe { owned_feed::dispatch(dock, operation, value) }
+}
+
+#[cfg(feature = "content-qa")]
+pub(super) unsafe fn owned_layout(dock: HWND, operation: WPARAM, value: LPARAM) -> LRESULT {
+    unsafe { owned_feed::layout(dock, operation, value) }
 }
 
 #[cfg(feature = "content-qa")]

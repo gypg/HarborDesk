@@ -37,6 +37,23 @@ pub(super) unsafe fn query(dock: HWND, selector: usize, index: isize) -> isize {
         11 => viewport.dpi as isize,
         #[cfg(feature = "content-qa")]
         12..=18 => smooth::owned_query(ui, selector),
+        19 | 20 if ui.scene.smooth.is_some() => {
+            let areas = if selector == 19 {
+                ui.scene.smooth_paint_areas()
+            } else {
+                ui.scene.smooth_areas()
+            };
+            areas.map_or(-2, |layout| (layout.islands[0].x * 100.).round() as isize)
+        }
+        21 if ui.scene.smooth.is_some() => isize::from(ui.scene.smooth_layout_tween.moving()),
+        22 if ui.scene.smooth.is_some() => {
+            use harbor_app_preferences::smooth_layout::Section::*;
+            match ui.scene.section_order {
+                [Tools, Apps, Status] => 0,
+                [Status, Apps, Tools] => 1,
+                _ => -2,
+            }
+        }
         _ => -2,
     })
     .unwrap_or(-2)

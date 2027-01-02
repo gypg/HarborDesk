@@ -76,14 +76,50 @@ fn apply(ui: &mut Ui, operation: usize, value: isize) -> Result<(isize, bool), (
     Ok((reply, sync_status(ui)))
 }
 
+fn private_replay() -> bool {
+    telemetry::content::active()
+        && std::env::var_os("HARBORDOCK_CONTENT_PROBE").as_deref()
+            == Some(std::ffi::OsStr::new("owned-private-v1"))
+        && std::env::var_os("HARBORDOCK_REPLAY_INPUT").as_deref()
+            == Some(std::ffi::OsStr::new("1"))
+        && telemetry::content::private_desktop().is_ok()
+}
+
+pub(super) unsafe fn layout(dock: HWND, operation: WPARAM, value: LPARAM) -> LRESULT {
+    use harbor_app_preferences::smooth_layout::{DEFAULT_ITEMS, DEFAULT_ORDER};
+    if !private_replay() {
+        return -2;
+    }
+    if operation == 0 && value == 0 {
+        return 0x53344c31;
+    }
+    if operation != 1 || !matches!(value, 0 | 1) {
+        return -2;
+    }
+    let mut order = DEFAULT_ORDER;
+    if value == 1 {
+        order.reverse();
+    }
+    let Some(Some(changed)) = with(|ui| {
+        if !available(ui) || ui.live.is_none() {
+            return None;
+        }
+        let changed = ui.scene.section_order != order;
+        if changed {
+            ui.scene.set_smooth_layout(order, Vec::new(), DEFAULT_ITEMS.to_vec());
+        }
+        Some(changed)
+    }) else {
+        return -2;
+    };
+    if changed {
+        unsafe { refresh(dock) };
+    }
+    value
+}
+
 pub(super) unsafe fn dispatch(dock: HWND, operation: WPARAM, value: LPARAM) -> LRESULT {
-    if !telemetry::content::active()
-        || std::env::var_os("HARBORDOCK_CONTENT_PROBE").as_deref()
-            != Some(std::ffi::OsStr::new("owned-private-v1"))
-        || std::env::var_os("HARBORDOCK_REPLAY_INPUT").as_deref()
-            != Some(std::ffi::OsStr::new("1"))
-        || telemetry::content::private_desktop().is_err()
-    {
+    if !private_replay() {
         return -2;
     }
     if operation == 0 {

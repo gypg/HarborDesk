@@ -8,11 +8,11 @@
 
 [![正式版](https://img.shields.io/github/v/release/gypg/HarborDesk?style=flat-square&color=10b981&label=Release)](https://github.com/gypg/HarborDesk/releases/latest) [![Windows x64](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square)](#快速上手) [![Rust](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Direct2D%2FD3D-f97316?style=flat-square)](#从源码构建) [![AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-6366f1?style=flat-square)](LICENSE)
 
-**[下载 1.3.2 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.3.2/HarborDock-1.3.2-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
+**[下载 1.3.3 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.3.3/HarborDock-1.3.3-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
 
-[1.3.2 发布说明](https://github.com/gypg/HarborDesk/releases/tag/v1.3.2) · [选择更新通道或回退](#升级与回退)
+[1.3.3 发布说明](https://github.com/gypg/HarborDesk/releases/tag/v1.3.3) · [选择更新通道或回退](#升级与回退)
 
-**1.3.2 正式版**让 Smooth 的活动进度条平滑跟随播放、下载和专注计时。连续快进或回退时，进度条从当前显示的位置接着走。切换曲目或下载任务时，直接显示新进度。
+**1.3.3 正式版**让 Smooth 分区换位更连贯。在「桌面美化 → Dock 栏 → Smooth 分区」拖动分区标题旁的 `↔`，玻璃底板会从当前位置滑到新位置。连续换位时可随时反向，按钮在新位置即可点击。
 
 <img src="docs/images/showcase/studio-starlight.webp" alt="HarborDock 1.0.0 主控台：星海之夜动态壁纸、半透明性能面板和六张自选壁纸，灵动岛、Dock、时钟和日历已开启" width="100%">
 
@@ -86,7 +86,7 @@
 
 ## 快速上手
 
-**[下载正式版便携包](https://github.com/gypg/HarborDesk/releases/download/v1.3.2/HarborDock-1.3.2-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.3.2/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.3.2/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
+**[下载正式版便携包](https://github.com/gypg/HarborDesk/releases/download/v1.3.3/HarborDock-1.3.3-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.3.3/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.3.3/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
 
 支持 **Windows 10 2004（内部版本 19041）及以上、Windows 11**，均需 x64。完整主控台和玻璃组件需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
@@ -99,7 +99,7 @@
 
 在 **应用设置 → 数据与关于** 选择版本通道，再点「检查更新」：
 
-- **升级到 1.3.2**：两个通道均可从 1.3.1 升级。保留已有模块布局和连体玻璃带选择，回退到 1.3.1 后仍可使用。
+- **升级到 1.3.3**：两个通道均可从 1.3.2 升级。保留已有模块布局和连体玻璃带选择，回退到 1.3.2 后仍可使用。
 - **接收预览版**：选「正式版和预览版」。新配置默认「仅正式版」，升级沿用已保存的选择。
 - **退回旧版**：先备份数据。1.1.0 及更早版本最多读取 4 个自选应用，回退前请将固定项减到 4 个以内。在「版本回退」选择目标，点「查看回退 → 下载回退包 → 确认回退并重启」。标为「手动」的版本需从对应发布页下载完整包。
 
@@ -109,7 +109,7 @@
   <sub>启动更新岛演示：进度按演示时间播放。实际下载时可取消，校验通过后边框变绿。</sub>
 </p>
 
-- **增量更新**：从 1.3.1 便携版升级到 1.3.2 时，程序优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。安装版使用完整 ZIP。
+- **增量更新**：从相邻正式版升级便携版时，程序优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。安装版使用完整 ZIP。
 - **安装更新**：程序核对 SHA-256、文件格式和版本。点「重启更新」，确认程序路径，再点「立即重启并安装」。新版启动成功后清理本次升级的暂存文件，便携版在同目录保留上一个 EXE 的 `.bak` 备份。
 - **恢复桌面**：如果升级前图标已隐藏或任务栏触边才出现，在首页点「恢复系统桌面」，如有提示选「全部显示」。以后想保留美化偏好、只在本次退出时恢复桌面，请从托盘退出。
 - **旧安装版**：用安装脚本安装的 0.x 用户，请先用新 ZIP 里的脚本执行 `Upgrade` 和 `Launch`。需要切回上一版时执行 `Rollback`，见[安装与回退](tools/user-install/README.md)。
@@ -137,7 +137,7 @@
 在 Windows x64 上安装 Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。构建其他版本时将标签换成对应发布页的标签。
 
 ```powershell
-git clone --depth 1 --branch v1.3.2 https://github.com/gypg/HarborDesk.git
+git clone --depth 1 --branch v1.3.3 https://github.com/gypg/HarborDesk.git
 cd HarborDesk
 cargo test --locked -p harbor-dock-core --lib
 cargo build --release --locked -p harbor-dock-preview --bin HarborDock

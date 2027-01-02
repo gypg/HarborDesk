@@ -13,15 +13,18 @@ impl Painter {
     ) -> Result<()> {
         let capsule = &chrome.scene.capsule;
         let panel = capsule.panel(view, area);
+        let moving = chrome.scene.smooth_layout_tween.moving();
+        let decoration = if moving { chrome.scene.smooth_paint_panel(view, area) } else { panel };
         let left = panel.x;
         let top = panel.y;
         let right = left + panel.width;
         let bottom = top + panel.height;
         let middle = (left + right) * 0.5;
-        let shape = rect(left, top, right, bottom);
+        let shape = rect(decoration.x, decoration.y,
+            decoration.x + decoration.width, decoration.y + decoration.height);
         let phase = capsule.phase();
         let contrast = style.high_contrast;
-        let radius = (panel.height.min(panel.width) * 0.46).min(18. + phase * 4.);
+        let radius = (decoration.height.min(decoration.width) * 0.46).min(18. + phase * 4.);
         let opacity = if contrast { 1. } else { 0.97 };
         let base = BackgroundBounds::UNKNOWN.over_opacity(style.base, opacity);
         self.rounded(shape, radius, style.base, opacity);
@@ -29,9 +32,11 @@ impl Painter {
             self.rounded(shape, radius, style.accent, 0.16 - 0.1 * phase);
             ink::opacity_range(base, style.accent, 0.06, 0.16)
         };
+        let background = if moving { BackgroundBounds::UNKNOWN } else { background };
         let surface = style.resolve(background, 0., [style.text_role(), Role::KeyIcon]);
         let [ink, accent] = surface.foregrounds;
-        self.smooth_guard(shape, radius, surface);
+        let guard_radius = (panel.height.min(panel.width) * 0.46).min(18. + phase * 4.);
+        self.smooth_guard(rect(left, top, right, bottom), guard_radius, surface);
         self.rounded_stroke(shape, radius, accent, if contrast { 1. } else { 0.48 }, 1.);
         let Some(card) = capsule.ready() else {
             let center = (top + bottom) * 0.5;

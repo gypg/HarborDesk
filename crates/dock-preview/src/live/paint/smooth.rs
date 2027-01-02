@@ -131,7 +131,7 @@ impl Painter {
         light: bool,
         wallpaper: Option<&crate::live::Wallpaper>,
     ) {
-        let Some(areas) = chrome.scene.smooth_areas() else { return };
+        let Some(mut areas) = chrome.scene.smooth_areas() else { return };
         let style = SmoothInk::new(chrome);
         let contrast = style.high_contrast;
         let glass_ink = style.glass(chrome.mode);
@@ -146,6 +146,16 @@ impl Painter {
             brush.SetOpacity(if chrome.mode == Mode::Liquid { 0.82 } else { 0.68 });
             Some(brush)
         });
+        if chrome.scene.smooth_layout_tween.moving() {
+            for target in plates::geometry(&areas, chrome.scene.smooth_joined).backgrounds() {
+                let area = target.bounds;
+                let [left, top, right, bottom] = view.dip_rect(
+                    area.x, area.y, area.x + area.width, area.y + area.height,
+                );
+                self.rounded(rect(left, top, right, bottom), target.radius, style.base, 1. / 255.);
+            }
+            chrome.scene.position_glass(&mut areas);
+        }
         let geometry = plates::geometry(&areas, chrome.scene.smooth_joined);
         for glass in geometry.backgrounds() {
             let area = glass.bounds;
@@ -173,7 +183,7 @@ impl Painter {
     }
 
     pub(super) unsafe fn smooth_controls(&self, view: View, chrome: &Chrome<'_>) -> Result<()> {
-        let Some(areas) = chrome.scene.smooth_areas() else { return Ok(()) };
+        let Some(areas) = chrome.scene.smooth_paint_areas() else { return Ok(()) };
         let Some(status) = &chrome.scene.smooth else { return Ok(()) };
         let style = SmoothInk::new(chrome);
         let contrast = style.high_contrast;

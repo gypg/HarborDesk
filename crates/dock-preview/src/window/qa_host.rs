@@ -139,6 +139,8 @@ pub(super) unsafe fn filter(dock: HWND, message: u32, parameter: WPARAM, data: L
         }
         #[cfg(feature = "content-qa")]
         0x85e3 => return Some(smooth::owned_event(dock, parameter, data)),
+        #[cfg(feature = "content-qa")]
+        0x85e4 => return Some(smooth::owned_layout(dock, parameter, data)),
         WM_TIMER if parameter == TICK => return None,
         WM_SETTINGCHANGE if parameter == 0 && data == 0 && crate::private_wallpaper_qa::armed() => {
             if let Err(error) = crate::private_wallpaper_qa::reload_owned(dock) {

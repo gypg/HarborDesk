@@ -436,7 +436,7 @@ unsafe fn refresh(h: HWND) {
     }
     if edge_host::active() {
         let frame_view = view(h);
-        prepare_smooth_progress(h, frame_view);
+        prepare_smooth_motion(h, frame_view);
         if let Some(Ok(())) = live_paint(frame_view, true) {
             telemetry::finish("layered");
             return;
@@ -444,8 +444,22 @@ unsafe fn refresh(h: HWND) {
     }
     InvalidateRect(h, null(), 0);
 }
-unsafe fn prepare_smooth_progress(dock: HWND, frame_view: View) {
-    if with(|ui| smooth::progress::prepare(ui, frame_view)) == Some(true) {
+unsafe fn prepare_smooth_motion(dock: HWND, frame_view: View) {
+    if with(|ui| ui.scene.smooth.is_some()) != Some(true) {
+        return;
+    }
+    let rest = if frame_view.edge { resting_view(dock) } else { frame_view };
+    let mut origin = POINT { x: 0, y: 0 };
+    let mapped = ClientToScreen(dock, &mut origin) != 0;
+    if with(|ui| {
+        let moving = if mapped {
+            smooth::layout_wire::prepare(ui, rest, [origin.x as f32, origin.y as f32])
+        } else {
+            ui.scene.smooth_layout_tween = Default::default();
+            false
+        };
+        smooth::progress::prepare(ui, frame_view) || moving
+    }) == Some(true) {
         animate(dock);
     }
 }
@@ -1123,7 +1137,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             let mut ps = zeroed();
             let dc = BeginPaint(h, &mut ps);
             let frame_view = view(h);
-            prepare_smooth_progress(h, frame_view);
+            prepare_smooth_motion(h, frame_view);
             if edge_host::active() {
                 let _ = live_paint(frame_view, true);
                 EndPaint(h, &ps);
