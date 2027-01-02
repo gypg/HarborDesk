@@ -1116,10 +1116,10 @@ impl StudioBridge {
             }
             "saveSmoothLayout" => {
                 let Ok(layout) = serde_json::from_value::<SmoothLayoutEdit>(req.payload) else {
-                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"请选择有效的 Smooth 分区顺序"}));
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"请选择有效的 Smooth 分区和模块"}));
                 };
-                if let Err(error) = harbor_app_preferences::smooth_layout::save_order_from_env(
-                    &layout.revision, layout.order,
+                if let Err(error) = harbor_app_preferences::smooth_layout::save_from_env(
+                    &layout.revision, layout.order, layout.hidden,
                 ) {
                     return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error,
                         "state":self.full_state_json()}));
@@ -4600,6 +4600,7 @@ fn requested_taskbar_mode(current: crate::desktop_tools::TaskbarMode, payload: &
 struct SmoothLayoutEdit {
     revision: String,
     order: harbor_app_preferences::smooth_layout::Order,
+    hidden: Vec<harbor_app_preferences::smooth_layout::Module>,
 }
 
 #[derive(Deserialize)]
@@ -4645,6 +4646,7 @@ pub fn normalize_page(raw: &str) -> &'static str {
         "beauty" | "beautify" => "beauty",
         "appearance" | "dock" | "theme" | "material" => "appearance",
         "dock-behavior" => "dock-behavior",
+        "smooth-layout" => "smooth-layout",
         "quick-center" => "quick-center",
         "island" | "activity-island" | "dynamic-island" => "island",
         "widgets" | "widget" => "widgets",
@@ -4680,6 +4682,7 @@ pub fn studio_page_to_code(page: &str) -> usize {
         "quick-center" => 14,
         "updates" => 15,
         "dock-behavior" => 16,
+        "smooth-layout" => 17,
         _ => 0,
     }
 }
@@ -4702,6 +4705,7 @@ pub fn studio_code_to_page(code: usize) -> &'static str {
         14 => "quick-center",
         15 => "updates",
         16 => "dock-behavior",
+        17 => "smooth-layout",
         _ => "overview",
     }
 }
@@ -5843,7 +5847,7 @@ mod tests {
             assert!(command.is_none());
             assert_eq!(response["ok"], false);
         }
-        for page in ["appearance", "dock-behavior", "quick-center", "settings", "widgets", "wallpapers", "taskbar", "desktop-icons", "organizer", "music", "island", "performance", "about", "updates"] {
+        for page in ["appearance", "dock-behavior", "smooth-layout", "quick-center", "settings", "widgets", "wallpapers", "taskbar", "desktop-icons", "organizer", "music", "island", "performance", "about", "updates"] {
             assert_eq!(studio_code_to_page(studio_page_to_code(page)), page);
         }
     }
@@ -5939,16 +5943,18 @@ mod tests {
     }
 
     #[test]
-    fn smooth_layout_requires_a_revision_and_three_known_sections() {
+    fn smooth_layout_requires_a_revision_three_sections_and_known_modules() {
         for invalid in [
-            json!({"order":["apps","tools","status"]}),
-            json!({"revision":"old","order":["apps","tools"]}),
-            json!({"revision":"old","order":["apps","tools","other"]}),
-            json!({"revision":"old","order":["apps","tools","status"],"path":"other"}),
+            json!({"order":["apps","tools","status"],"hidden":[]}),
+            json!({"revision":"old","order":["apps","tools"],"hidden":[]}),
+            json!({"revision":"old","order":["apps","tools","other"],"hidden":[]}),
+            json!({"revision":"old","order":["apps","tools","status"],"hidden":[],"path":"other"}),
+            json!({"revision":"old","order":["apps","tools","status"],"hidden":["unknown"]}),
+            json!({"revision":"old","order":["apps","tools","status"]}),
         ] {
             assert!(serde_json::from_value::<SmoothLayoutEdit>(invalid).is_err());
         }
-        let valid = json!({"revision":"current","order":["apps","tools","status"]});
+        let valid = json!({"revision":"current","order":["apps","tools","status"],"hidden":["builtin.search"]});
         assert!(serde_json::from_value::<SmoothLayoutEdit>(valid).is_ok());
     }
 

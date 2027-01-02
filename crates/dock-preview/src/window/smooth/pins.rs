@@ -106,7 +106,7 @@ impl Feed {
 
 pub(in crate::window) unsafe fn tick(dock: HWND) -> bool {
     let Some((changed, failed)) = with(|ui| {
-        if !available(ui) || ui.pressed.is_some() { return (false, None); }
+        if !available(ui) || !ui.scene.shows_module(Module::Tray) || ui.pressed.is_some() { return (false, None); }
         let changed = ui.tray_feed.poll(&mut ui.scene);
         let failed = ui.tray_feed.failed_pin(&ui.scene).map(|index| (index, ui.scene.pin_revision));
         (changed, failed)
@@ -140,7 +140,7 @@ const OPEN: u32 = 2;
 const MANAGE: u32 = 3;
 
 fn ready(ui: &Ui, epoch: u64) -> bool {
-    available(ui) && epoch == ui.scene.pin_revision && ui.tray_feed.request.is_none()
+    available(ui) && ui.scene.shows_module(Module::Tray) && epoch == ui.scene.pin_revision && ui.tray_feed.request.is_none()
 }
 
 fn menu_entries(language: Language, name: &str, available: bool) -> Vec<Entry> {
@@ -229,6 +229,7 @@ pub(in crate::window) fn hint(ui: &Ui) -> Option<(Rect, String)> {
         }
         Zone::Overflow(count) => format!("{} · +{count}", tr(language, "常用托盘", "常用托盤", "Favorites")),
         Zone::Tray => tr(language, "后台托盘 · 设置常用", "後台托盤 · 設定常用", "Tray · Edit favorites").to_owned(),
+        Zone::Edit => tr(language, "编辑 Smooth 布局", "編輯 Smooth 佈局", "Edit Smooth layout").to_owned(),
         _ => return None,
     };
     let (_, area) = ui.scene.smooth_areas()?.all().find(|(candidate, _)| *candidate == zone)?;

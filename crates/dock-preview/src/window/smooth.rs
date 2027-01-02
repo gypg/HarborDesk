@@ -6,7 +6,7 @@ use harbor_activity_island::{
     activities::{Activity, Command, Focus, Frame, Session, Source},
     LocalMediaObserver, MediaSelection, MediaWheel, MusicAction, SystemMediaInfo, SystemMediaObserver,
 };
-use harbor_app_preferences::Language;
+use harbor_app_preferences::{smooth_layout::Module, Language};
 use modern_menu::{Entry, Icon};
 use std::time::Duration;
 use windows_sys::Win32::System::SystemInformation::GetLocalTime;
@@ -22,6 +22,7 @@ const NEXT: u32 = 204;
 
 pub(super) fn button(zone: Zone) -> u32 {
     match zone {
+        Zone::Edit => 217,
         Zone::Launcher => 180,
         Zone::Search => harbor_studio::bridge::OPEN_SPOTLIGHT as u32,
         Zone::Overview => harbor_studio::bridge::OPEN_WINDOW_OVERVIEW as u32,
@@ -175,7 +176,11 @@ fn attention(scene: &Scene) -> Option<&str> {
 }
 
 pub(super) fn poll(ui: &mut Ui) -> bool {
-    if ui.scene.smooth.is_none() || ui.action_log.is_some() || ui.polling != polling::Mode::Idle {
+    if !ui.scene.shows_module(Module::Activity) {
+        ui.smooth_feed = None;
+        return false;
+    }
+    if ui.action_log.is_some() || ui.polling != polling::Mode::Idle {
         return false;
     }
     let reset_card = ui.policy.pause_background_effects
@@ -212,11 +217,12 @@ fn available(ui: &Ui) -> bool {
 }
 
 fn interactive(ui: &Ui) -> bool {
-    available(ui) && ui.scene.smooth.as_ref().is_some_and(|status| status.kind == StatusKind::Media)
+    available(ui) && ui.scene.shows_module(Module::Activity)
+        && ui.scene.smooth.as_ref().is_some_and(|status| status.kind == StatusKind::Media)
 }
 
 pub(super) fn tick(ui: &mut Ui) -> bool {
-    if !available(ui) { return false; }
+    if !available(ui) || !ui.scene.shows_module(Module::Activity) { return false; }
     let media_changed = if let Some(feed) = ui.smooth_feed.as_mut().filter(|feed| feed.media_changed()) {
         feed.refresh_media();
         sync_status(ui)
@@ -359,7 +365,7 @@ pub(super) unsafe fn open(dock: HWND, id: u32) {
 pub(super) unsafe fn popup(dock: HWND, id: u32) {
     let Some(area) = with(|ui| {
         if ui.action_log.is_some() { return None; }
-        ui.scene.smooth_areas()?.buttons.into_iter()
+        ui.scene.smooth_areas()?.all()
             .find(|(zone, _)| button(*zone) == id).map(|(_, area)| area)
     }).flatten() else { return };
     let Some(rect) = input::screen_rect(dock, area) else { return };

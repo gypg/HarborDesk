@@ -1,9 +1,9 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.1.2",
-  "binary_sha256": "975dfc1368c3eeaeaa2e58ca70dc12c1fe66389872bb5d526a7a86cb54efaed8",
-  "binary_bytes": 27675648,
+  "version": "HarborDesk Dock 1.1.3",
+  "binary_sha256": "4f4d629b852d8760aaa984eb190078a9be3685fe1e24a20b462bda8025323974",
+  "binary_bytes": 27691008,
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -17,10 +17,10 @@
   "workspace_tests": {
     "scope": "targeted",
     "test_threads": 1,
-    "app_preferences_smooth_layout": { "passed": 12, "failed": 0, "filtered": 72 },
-    "harbor_dock_preview_scene_smooth_pins": { "passed": 31, "failed": 0, "ignored": 1, "filtered": 154 },
-    "harbor_studio_bridge_updater_apps": { "passed": 84, "failed": 0, "ignored": 8, "filtered": 157 },
-    "harbor_studio_backup": { "passed": 2, "failed": 0, "filtered": 247 }
+    "app_preferences_smooth_layout": { "passed": 22, "failed": 0, "filtered": 72 },
+    "harbor_dock_preview_smooth": { "passed": 20, "failed": 0, "ignored": 1, "filtered": 167 },
+    "harbor_studio_bridge_rollback_backup": { "passed": 24, "failed": 0, "ignored": 1, "filtered": 224 },
+    "studio_visibility_checks": { "passed": 20, "failed": 0 }
   },
   "validation": {
     "git_diff_check": true,
@@ -29,6 +29,7 @@
     "release_channel": "stable",
     "smooth_geometry": {
       "orders": 6,
+      "visibility_combinations": 128,
       "scales_percent": [50, 100, 140],
       "edges": 4,
       "spans": [615, 860, 1920],
@@ -36,29 +37,27 @@
     },
     "isolated_desktop": {
       "system": "Windows 10 19045, private Win32 desktop, WebView2",
-      "previous_version": "1.1.1",
-      "initial_island_widths_px": [136, 396, 234],
-      "migrated_island_widths_px": [136, 396, 234],
+      "layout_input": "1.1.2, version 1 without hidden IDs",
+      "initial_order": ["apps", "status", "tools"],
+      "islands_through_save_and_restart": [3, 2, 2, 1, 1, 3, 3],
+      "edit_button_opens_layout": true,
       "pinned_apps_unchanged": 4,
-      "editor_actions": ["button", "arrow-key", "cancel", "drag", "save", "reopen"],
-      "saved_order": ["apps", "status", "tools"],
-      "retained_through": ["fusion", "macos", "smooth", "restart"],
-      "tray_opened_from_moved_section": true,
-      "pin_order_after_drag": [2, 3, 1, 4],
-      "pin_order_after_detach": [3, 1, 4],
+      "tray_favorites_unchanged": 2,
+      "editor_actions": ["hide-tools", "save", "restart", "hide-all", "save", "edit", "restore", "cancel", "restore", "save", "restart"],
+      "saved_order": ["tools", "apps", "status"],
       "stable_only_by_default": true,
       "channel_selection_persisted_in_both_directions": true,
       "rollback_choices": 10,
-      "rollback_default": "1.1.1",
+      "rollback_default": "1.1.2",
       "rollback_review_opened": true
     },
     "isolated_update": {
-      "target": "1.1.2",
+      "target": "1.1.3",
       "deltas": [
         {
-          "source": "1.1.1",
-          "bytes": 2944566,
-          "sha256": "7b0ca46f3bfc538e17f2d79e51185f8df84168c5a68cd1417ca496e863528498"
+          "source": "1.1.2",
+          "bytes": 2207715,
+          "sha256": "b9af9695c1b78aec1ded6edc8b873ef9e2cbf05a9093e4d1d17434301b06e867"
         }
       ],
       "restored_byte_exact": true,

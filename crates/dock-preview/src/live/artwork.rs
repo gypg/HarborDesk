@@ -11,6 +11,7 @@ pub(super) unsafe fn dock(
     is_light: bool,
     selected: Option<usize>,
 ) {
+    if !s.apps_visible() { return; }
     let map = |l: f32, t: f32, r: f32, b: f32| {
         let [dl, dt, dr, db] = v.dip_rect(l, t, r, b);
         rect(dl, dt, dr, db)

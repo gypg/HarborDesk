@@ -6,7 +6,7 @@ use serde::{
 use serde_json::value::{to_raw_value, RawValue};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fmt,
     fs::{self, File, OpenOptions},
     io::Read,
@@ -29,9 +29,38 @@ pub enum Section {
 pub type Order = [Section; 3];
 pub const DEFAULT_ORDER: Order = [Section::Tools, Section::Apps, Section::Status];
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Module {
+    #[serde(rename = "builtin.launcher")]
+    Launcher,
+    #[serde(rename = "builtin.search")]
+    Search,
+    #[serde(rename = "builtin.overview")]
+    Overview,
+    #[serde(rename = "builtin.apps")]
+    Apps,
+    #[serde(rename = "builtin.tray")]
+    Tray,
+    #[serde(rename = "builtin.activity")]
+    Activity,
+    #[serde(rename = "builtin.controls")]
+    Controls,
+}
+
+pub const BUILTIN_MODULES: [Module; 7] = [
+    Module::Launcher,
+    Module::Search,
+    Module::Overview,
+    Module::Apps,
+    Module::Tray,
+    Module::Activity,
+    Module::Controls,
+];
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct Snapshot {
     pub order: Order,
+    pub hidden: Vec<Module>,
     pub revision: String,
     pub writable: bool,
     pub recovered: bool,
@@ -57,7 +86,11 @@ struct Fields(BTreeMap<String, Box<RawValue>>);
 
 enum Decoded {
     Missing,
-    Current { fields: Fields, order: Order },
+    Current {
+        fields: Fields,
+        order: Order,
+        hidden: Vec<Module>,
+    },
     Unsupported,
     Invalid,
 }
@@ -75,8 +108,12 @@ pub fn load_from_env() -> Snapshot {
         .unwrap_or_else(|_| unavailable())
 }
 
-pub fn save_order_from_env(expected_revision: &str, order: Order) -> Result<Snapshot, String> {
-    save_in(&layout_directory()?, expected_revision, order)
+pub fn save_from_env(
+    expected_revision: &str,
+    order: Order,
+    hidden: Vec<Module>,
+) -> Result<Snapshot, String> {
+    save_in(&layout_directory()?, expected_revision, order, hidden)
 }
 
 fn layout_directory() -> Result<PathBuf, String> {
@@ -88,6 +125,7 @@ fn layout_directory() -> Result<PathBuf, String> {
 fn unavailable() -> Snapshot {
     Snapshot {
         order: DEFAULT_ORDER,
+        hidden: Vec::new(),
         revision: String::new(),
         writable: false,
         recovered: false,
@@ -100,6 +138,42 @@ fn validate_order(order: Order) -> Result<(), String> {
     } else {
         Err("Smooth order must contain tools, apps and status exactly once".into())
     }
+}
+
+fn validate_hidden(hidden: &[Module]) -> Result<(), String> {
+    for (index, module) in hidden.iter().enumerate() {
+        if hidden[..index].contains(module) {
+            return Err("Smooth hidden modules must be unique".into());
+        }
+    }
+    Ok(())
+}
+
+fn hidden_entries(fields: &Fields) -> Result<Vec<Box<RawValue>>, String> {
+    let Some(hidden) = fields.0.get("hidden") else {
+        return Ok(Vec::new());
+    };
+    let entries: Vec<Box<RawValue>> =
+        serde_json::from_str(hidden.get()).map_err(|error| error.to_string())?;
+    let mut identifiers = BTreeSet::new();
+    for entry in &entries {
+        let identifier: String =
+            serde_json::from_str(entry.get()).map_err(|error| error.to_string())?;
+        if identifier.is_empty()
+            || identifier
+                .chars()
+                .any(|character| character.is_whitespace() || character.is_control())
+        {
+            return Err(
+                "Smooth hidden module IDs must be nonempty without whitespace or control characters"
+                    .into(),
+            );
+        }
+        if !identifiers.insert(identifier) {
+            return Err("Smooth hidden module IDs must be unique".into());
+        }
+    }
+    Ok(entries)
 }
 
 fn read_file(path: &Path) -> FileInput {
@@ -168,8 +242,13 @@ fn inspect(directory: &Path) -> Result<State, String> {
         ..unavailable()
     };
     let fields = match primary {
-        Decoded::Current { fields, order } => {
+        Decoded::Current {
+            fields,
+            order,
+            hidden,
+        } => {
             snapshot.order = order;
+            snapshot.hidden = hidden;
             snapshot.writable = file_writable(&inputs.primary)
                 && file_writable(&inputs.backup)
                 && matches!(&backup, Decoded::Missing | Decoded::Current { .. });
@@ -181,8 +260,9 @@ fn inspect(directory: &Path) -> Result<State, String> {
             None
         }
         Decoded::Missing | Decoded::Invalid => {
-            if let Decoded::Current { order, .. } = backup {
+            if let Decoded::Current { order, hidden, .. } = backup {
                 snapshot.order = order;
+                snapshot.hidden = hidden;
                 snapshot.recovered = true;
             }
             None
@@ -207,11 +287,17 @@ fn check_expected(state: &State, expected_revision: &str) -> Result<(), String> 
     Ok(())
 }
 
-fn save_in(directory: &Path, expected_revision: &str, order: Order) -> Result<Snapshot, String> {
+fn save_in(
+    directory: &Path,
+    expected_revision: &str,
+    order: Order,
+    hidden: Vec<Module>,
+) -> Result<Snapshot, String> {
     validate_order(order)?;
+    validate_hidden(&hidden)?;
     let before = inspect(directory)?;
     check_expected(&before, expected_revision)?;
-    if before.snapshot.order == order {
+    if before.snapshot.order == order && before.snapshot.hidden == hidden {
         return Ok(before.snapshot);
     }
     store::safe_ancestors(directory)?;
@@ -221,9 +307,15 @@ fn save_in(directory: &Path, expected_revision: &str, order: Order) -> Result<Sn
     let mut current = inspect(directory)?;
     check_expected(&current, expected_revision)?;
     let mut fields = current.fields.take().unwrap_or_default();
+    let mut entries = hidden_entries(&fields)?;
+    entries.retain(|entry| serde_json::from_str::<Module>(entry.get()).is_err());
+    for module in hidden {
+        entries.push(to_raw_value(&module).map_err(|error| error.to_string())?);
+    }
     for (name, value) in [
         ("version", to_raw_value(&VERSION)),
         ("order", to_raw_value(&order)),
+        ("hidden", to_raw_value(&entries)),
         ("revision", to_raw_value(&store::nonce())),
     ] {
         fields
@@ -283,10 +375,18 @@ fn decode(text: &str) -> Result<Decoded, String> {
         serde_json::from_str(fields.0.get("order").ok_or("missing Smooth order")?.get())
             .map_err(|error| error.to_string())?;
     validate_order(order)?;
+    let hidden = hidden_entries(&fields)?
+        .iter()
+        .filter_map(|entry| serde_json::from_str::<Module>(entry.get()).ok())
+        .collect();
     if let Some(revision) = fields.0.get("revision") {
         serde_json::from_str::<String>(revision.get()).map_err(|error| error.to_string())?;
     }
-    Ok(Decoded::Current { fields, order })
+    Ok(Decoded::Current {
+        fields,
+        order,
+        hidden,
+    })
 }
 
 fn validate_value(value: &RawValue, depth: usize) -> Result<(), String> {
@@ -453,15 +553,23 @@ mod tests {
         let workspace = Workspace::new();
         let snapshot = workspace.snapshot();
         assert_eq!(snapshot.order, DEFAULT_ORDER);
+        assert!(snapshot.hidden.is_empty());
         assert!(snapshot.writable);
         assert!(!snapshot.recovered);
-        let saved = save_in(&workspace.directory, &snapshot.revision, DEFAULT_ORDER).unwrap();
+        let saved = save_in(
+            &workspace.directory,
+            &snapshot.revision,
+            DEFAULT_ORDER,
+            Vec::new(),
+        )
+        .unwrap();
         assert_eq!(saved, snapshot);
         assert!(!workspace.directory.exists());
         assert!(save_in(
             &workspace.directory,
             &snapshot.revision,
-            [Section::Tools; 3]
+            [Section::Tools; 3],
+            Vec::new(),
         )
         .is_err());
         assert!(!workspace.directory.exists());
@@ -471,26 +579,44 @@ mod tests {
     fn save_round_trip_backup_noop_and_stale_revision() {
         let workspace = Workspace::new();
         let initial = workspace.snapshot();
-        let first = save_in(&workspace.directory, &initial.revision, MOVED).unwrap();
+        let first = save_in(&workspace.directory, &initial.revision, MOVED, Vec::new()).unwrap();
         assert_eq!(first, workspace.snapshot());
         assert!(!workspace.directory.join(BACKUP_NAME).exists());
         let first_bytes = fs::read(workspace.directory.join(FILE_NAME)).unwrap();
-        let second = save_in(&workspace.directory, &first.revision, DEFAULT_ORDER).unwrap();
+        let second = save_in(
+            &workspace.directory,
+            &first.revision,
+            DEFAULT_ORDER,
+            Vec::new(),
+        )
+        .unwrap();
         assert_eq!(
             fs::read(workspace.directory.join(BACKUP_NAME)).unwrap(),
             first_bytes
         );
         let unchanged = read_inputs(&workspace.directory).unwrap();
-        assert!(save_in(&workspace.directory, &first.revision, MOVED).is_err());
+        assert!(save_in(&workspace.directory, &first.revision, MOVED, Vec::new()).is_err());
         assert!(read_inputs(&workspace.directory).unwrap() == unchanged);
         assert_eq!(
-            save_in(&workspace.directory, &second.revision, DEFAULT_ORDER).unwrap(),
+            save_in(
+                &workspace.directory,
+                &second.revision,
+                DEFAULT_ORDER,
+                Vec::new(),
+            )
+            .unwrap(),
             second
         );
         assert!(read_inputs(&workspace.directory).unwrap() == unchanged);
-        let third = save_in(&workspace.directory, &second.revision, MOVED).unwrap();
+        let third = save_in(&workspace.directory, &second.revision, MOVED, Vec::new()).unwrap();
         assert_ne!(first.revision, third.revision);
-        assert!(save_in(&workspace.directory, &first.revision, DEFAULT_ORDER).is_err());
+        assert!(save_in(
+            &workspace.directory,
+            &first.revision,
+            DEFAULT_ORDER,
+            Vec::new(),
+        )
+        .is_err());
     }
 
     #[test]
@@ -498,15 +624,15 @@ mod tests {
         let workspace = Workspace::new();
         let other = Workspace::new();
         let initial = workspace.snapshot();
-        assert!(save_in(&other.directory, &initial.revision, MOVED).is_err());
+        assert!(save_in(&other.directory, &initial.revision, MOVED, Vec::new()).is_err());
         assert!(!other.directory.exists());
         workspace.write(FILE_NAME, ORIGINAL);
         let before = workspace.snapshot();
         workspace.write(FILE_NAME, format!("{ORIGINAL}\n"));
-        assert!(save_in(&workspace.directory, &before.revision, MOVED).is_err());
+        assert!(save_in(&workspace.directory, &before.revision, MOVED, Vec::new()).is_err());
         let before = workspace.snapshot();
         workspace.write(BACKUP_NAME, ORIGINAL);
-        assert!(save_in(&workspace.directory, &before.revision, MOVED).is_err());
+        assert!(save_in(&workspace.directory, &before.revision, MOVED, Vec::new()).is_err());
         assert_eq!(
             fs::read(workspace.directory.join(FILE_NAME)).unwrap(),
             format!("{ORIGINAL}\n").as_bytes()
@@ -521,7 +647,7 @@ mod tests {
         let original = format!("\u{feff}{{\"version\":1,\"order\":[\"tools\",\"apps\",\"status\"],\"extension\":{extension},\"modules\":{modules}}}");
         workspace.write(FILE_NAME, &original);
         let before = workspace.snapshot();
-        let saved = save_in(&workspace.directory, &before.revision, MOVED).unwrap();
+        let saved = save_in(&workspace.directory, &before.revision, MOVED, Vec::new()).unwrap();
         assert_eq!(saved.order, MOVED);
         let fields = inspect(&workspace.directory).unwrap().fields.unwrap();
         assert_eq!(fields.0["extension"].get(), extension);
@@ -548,9 +674,10 @@ mod tests {
             let before = read_inputs(&workspace.directory).unwrap();
             let recovered = workspace.snapshot();
             assert_eq!(recovered.order, DEFAULT_ORDER);
+            assert!(recovered.hidden.is_empty());
             assert!(recovered.recovered);
             assert!(!recovered.writable);
-            assert!(save_in(&workspace.directory, &recovered.revision, MOVED).is_err());
+            assert!(save_in(&workspace.directory, &recovered.revision, MOVED, Vec::new()).is_err());
             assert!(read_inputs(&workspace.directory).unwrap() == before);
         }
     }
@@ -560,7 +687,7 @@ mod tests {
         let workspace = Workspace::new();
         workspace.write(
             BACKUP_NAME,
-            r#"{"version":1,"order":["status","tools","apps"]}"#,
+            r#"{"version":1,"order":["status","tools","apps"],"hidden":["builtin.activity"]}"#,
         );
         for version in ["2", "4294967296", "184467440737095516160123456789"] {
             workspace.write(
@@ -570,9 +697,10 @@ mod tests {
             let before = read_inputs(&workspace.directory).unwrap();
             let snapshot = workspace.snapshot();
             assert_eq!(snapshot.order, DEFAULT_ORDER);
+            assert!(snapshot.hidden.is_empty());
             assert!(!snapshot.recovered);
             assert!(!snapshot.writable);
-            assert!(save_in(&workspace.directory, &snapshot.revision, MOVED).is_err());
+            assert!(save_in(&workspace.directory, &snapshot.revision, MOVED, Vec::new()).is_err());
             assert!(read_inputs(&workspace.directory).unwrap() == before);
         }
     }
@@ -584,7 +712,7 @@ mod tests {
         let snapshot = workspace.snapshot();
         assert!(!snapshot.writable);
         assert!(!snapshot.recovered);
-        assert!(save_in(&workspace.directory, &snapshot.revision, MOVED).is_err());
+        assert!(save_in(&workspace.directory, &snapshot.revision, MOVED, Vec::new()).is_err());
         assert_eq!(fs::read(workspace.directory.join(FILE_NAME)).unwrap(), b"{");
         workspace.write(FILE_NAME, ORIGINAL);
         for backup in ["{", r#"{"version":2,"order":[]}"#] {
@@ -593,7 +721,7 @@ mod tests {
             let snapshot = workspace.snapshot();
             assert_eq!(snapshot.order, DEFAULT_ORDER);
             assert!(!snapshot.writable);
-            assert!(save_in(&workspace.directory, &snapshot.revision, MOVED).is_err());
+            assert!(save_in(&workspace.directory, &snapshot.revision, MOVED, Vec::new()).is_err());
             assert!(read_inputs(&workspace.directory).unwrap() == before);
         }
     }
@@ -603,6 +731,7 @@ mod tests {
         for text in [
             r#"{"version":1,"order":["tools","apps","status"],"ord\u0065r":["status","tools","apps"]}"#,
             r#"{"version":1,"order":["tools","apps","status"],"unknown":[{"key":1,"k\u0065y":2}]}"#,
+            r#"{"version":1,"order":["tools","apps","status"],"hidden":[],"hidd\u0065n":["builtin.apps"]}"#,
         ] {
             assert!(decode(text).is_err());
         }
@@ -622,7 +751,7 @@ mod tests {
         workspace.write(FILE_NAME, vec![b' '; store::MAX_BYTES + 1]);
         let snapshot = workspace.snapshot();
         assert!(!snapshot.writable);
-        assert!(save_in(&workspace.directory, &snapshot.revision, MOVED).is_err());
+        assert!(save_in(&workspace.directory, &snapshot.revision, MOVED, Vec::new()).is_err());
         assert_eq!(
             fs::metadata(workspace.directory.join(FILE_NAME))
                 .unwrap()
@@ -636,7 +765,7 @@ mod tests {
         permissions.set_readonly(true);
         fs::set_permissions(&path, permissions).unwrap();
         let snapshot = workspace.snapshot();
-        let result = save_in(&workspace.directory, &snapshot.revision, MOVED);
+        let result = save_in(&workspace.directory, &snapshot.revision, MOVED, Vec::new());
         fs::set_permissions(&path, original_permissions).unwrap();
         assert_eq!(snapshot.order, DEFAULT_ORDER);
         assert!(!snapshot.writable);
@@ -660,7 +789,7 @@ mod tests {
             let ready = barrier.clone();
             workers.push(std::thread::spawn(move || {
                 ready.wait();
-                save_in(&directory, &expected, order)
+                save_in(&directory, &expected, order, Vec::new())
             }));
         }
         barrier.wait();
@@ -679,6 +808,384 @@ mod tests {
             .any(|result| result == Ok(saved.clone())));
     }
 
+    #[test]
+    fn modules_use_stable_ids_in_snapshots() {
+        let modules = BUILTIN_MODULES;
+        let identifiers = [
+            "builtin.launcher",
+            "builtin.search",
+            "builtin.overview",
+            "builtin.apps",
+            "builtin.tray",
+            "builtin.activity",
+            "builtin.controls",
+        ];
+        for (module, identifier) in modules.into_iter().zip(identifiers) {
+            let copied = module;
+            let encoded = serde_json::to_string(&module).unwrap();
+            assert_eq!(encoded, format!("\"{identifier}\""));
+            assert_eq!(serde_json::from_str::<Module>(&encoded).unwrap(), copied);
+        }
+        let snapshot = Snapshot {
+            hidden: modules.to_vec(),
+            ..unavailable()
+        };
+        assert_eq!(
+            serde_json::to_value(&snapshot).unwrap()["hidden"],
+            serde_json::to_value(identifiers).unwrap()
+        );
+        for invalid in [r#""launcher""#, r#""builtin.future""#, "null", "1"] {
+            assert!(serde_json::from_str::<Module>(invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn old_layouts_and_empty_hidden_keep_defaults() {
+        assert!(unavailable().hidden.is_empty());
+        for text in [
+            ORIGINAL,
+            r#"{"version":1,"order":["tools","apps","status"],"hidden":[]}"#,
+        ] {
+            let workspace = Workspace::new();
+            workspace.write(FILE_NAME, text);
+            validate_backup(text).unwrap();
+            let snapshot = workspace.snapshot();
+            assert_eq!(snapshot.order, DEFAULT_ORDER);
+            assert!(snapshot.hidden.is_empty());
+            assert!(snapshot.writable);
+            let before = read_inputs(&workspace.directory).unwrap();
+            assert_eq!(
+                save_in(
+                    &workspace.directory,
+                    &snapshot.revision,
+                    DEFAULT_ORDER,
+                    Vec::new(),
+                )
+                .unwrap(),
+                snapshot
+            );
+            assert!(read_inputs(&workspace.directory).unwrap() == before);
+        }
+    }
+
+    #[test]
+    fn hidden_only_save_restore_noop_and_conflict() {
+        let workspace = Workspace::new();
+        let initial = workspace.snapshot();
+        let hidden = vec![
+            Module::Launcher,
+            Module::Search,
+            Module::Overview,
+            Module::Apps,
+            Module::Tray,
+            Module::Activity,
+            Module::Controls,
+        ];
+        let first = save_in(
+            &workspace.directory,
+            &initial.revision,
+            DEFAULT_ORDER,
+            hidden.clone(),
+        )
+        .unwrap();
+        assert_eq!(first.order, DEFAULT_ORDER);
+        assert_eq!(first.hidden, hidden);
+        assert_eq!(first, workspace.snapshot());
+        assert!(!workspace.directory.join(BACKUP_NAME).exists());
+        let fields = inspect(&workspace.directory).unwrap().fields.unwrap();
+        assert_eq!(fields.0["version"].get(), "1");
+        assert_eq!(
+            serde_json::from_str::<Vec<Module>>(fields.0["hidden"].get()).unwrap(),
+            hidden
+        );
+        let first_bytes = fs::read(workspace.directory.join(FILE_NAME)).unwrap();
+        let unchanged = read_inputs(&workspace.directory).unwrap();
+        assert_eq!(
+            save_in(
+                &workspace.directory,
+                &first.revision,
+                DEFAULT_ORDER,
+                hidden.clone(),
+            )
+            .unwrap(),
+            first
+        );
+        assert!(save_in(
+            &workspace.directory,
+            &initial.revision,
+            DEFAULT_ORDER,
+            hidden,
+        )
+        .is_err());
+        assert!(read_inputs(&workspace.directory).unwrap() == unchanged);
+        let restored = save_in(
+            &workspace.directory,
+            &first.revision,
+            DEFAULT_ORDER,
+            Vec::new(),
+        )
+        .unwrap();
+        assert_eq!(restored.order, DEFAULT_ORDER);
+        assert!(restored.hidden.is_empty());
+        assert_ne!(restored.revision, first.revision);
+        assert_eq!(
+            fs::read(workspace.directory.join(BACKUP_NAME)).unwrap(),
+            first_bytes
+        );
+        let fields = inspect(&workspace.directory).unwrap().fields.unwrap();
+        assert_eq!(fields.0["hidden"].get(), "[]");
+    }
+
+    #[test]
+    fn duplicate_hidden_save_inputs_leave_files_unchanged() {
+        let workspace = Workspace::new();
+        let initial = workspace.snapshot();
+        assert!(save_in(
+            &workspace.directory,
+            &initial.revision,
+            DEFAULT_ORDER,
+            vec![Module::Launcher, Module::Launcher],
+        )
+        .is_err());
+        assert!(!workspace.directory.exists());
+        workspace.write(FILE_NAME, ORIGINAL);
+        let snapshot = workspace.snapshot();
+        let before = read_inputs(&workspace.directory).unwrap();
+        assert!(save_in(
+            &workspace.directory,
+            &snapshot.revision,
+            DEFAULT_ORDER,
+            vec![Module::Apps, Module::Apps],
+        )
+        .is_err());
+        assert!(read_inputs(&workspace.directory).unwrap() == before);
+    }
+
+    #[test]
+    fn future_hidden_ids_survive_visibility_order_and_default_saves() {
+        let workspace = Workspace::new();
+        let extension = r#"{"number":184467440737095516160123456789,"scale":1e99999}"#;
+        let original = format!(
+            r#"{{"version":1,"order":["tools","apps","status"],"hidden":["future.\u0063lock","builtin.\u0074ray","builtin.clock","plugin.\u6d77\u6e2f"],"extension":{extension}}}"#
+        );
+        workspace.write(FILE_NAME, &original);
+        validate_backup(&original).unwrap();
+        let initial = workspace.snapshot();
+        assert_eq!(initial.hidden, vec![Module::Tray]);
+        assert_eq!(
+            serde_json::to_value(&initial).unwrap()["hidden"],
+            serde_json::json!(["builtin.tray"])
+        );
+        let expected_future = [
+            r#""future.\u0063lock""#,
+            r#""builtin.clock""#,
+            r#""plugin.\u6d77\u6e2f""#,
+        ];
+        for (order, hidden) in [
+            (DEFAULT_ORDER, vec![Module::Search]),
+            (MOVED, vec![Module::Search]),
+            (MOVED, vec![Module::Tray, Module::Controls]),
+            (DEFAULT_ORDER, Vec::new()),
+        ] {
+            let before = workspace.snapshot();
+            let before_bytes = fs::read(workspace.directory.join(FILE_NAME)).unwrap();
+            let saved = save_in(&workspace.directory, &before.revision, order, hidden.clone())
+                .unwrap();
+            assert_eq!(saved.order, order);
+            assert_eq!(saved.hidden, hidden);
+            assert_eq!(saved, workspace.snapshot());
+            let fields = inspect(&workspace.directory).unwrap().fields.unwrap();
+            let entries = hidden_entries(&fields).unwrap();
+            let future: Vec<_> = entries
+                .iter()
+                .filter(|entry| serde_json::from_str::<Module>(entry.get()).is_err())
+                .map(|entry| entry.get())
+                .collect();
+            assert_eq!(future, expected_future);
+            assert_eq!(fields.0["extension"].get(), extension);
+            assert_eq!(fields.0["version"].get(), "1");
+            assert_eq!(
+                fs::read(workspace.directory.join(BACKUP_NAME)).unwrap(),
+                before_bytes
+            );
+        }
+        let restored = workspace.snapshot();
+        let before = read_inputs(&workspace.directory).unwrap();
+        assert_eq!(
+            save_in(
+                &workspace.directory,
+                &restored.revision,
+                DEFAULT_ORDER,
+                Vec::new(),
+            )
+            .unwrap(),
+            restored
+        );
+        assert!(read_inputs(&workspace.directory).unwrap() == before);
+        assert_eq!(
+            serde_json::to_value(&restored).unwrap()["hidden"],
+            serde_json::json!([])
+        );
+    }
+
+    #[test]
+    fn invalid_hidden_arrays_and_duplicate_ids_are_rejected() {
+        for hidden in [
+            "null",
+            "true",
+            "0",
+            r#""builtin.apps""#,
+            "{}",
+            "[null]",
+            "[false]",
+            "[1]",
+            "[{}]",
+            "[[]]",
+            r#"[""]"#,
+            r#"[" "]"#,
+            r#"["future. clock"]"#,
+            r#"["future.\u0000clock"]"#,
+            r#"["builtin.apps","builtin.apps"]"#,
+            r#"["builtin.apps","builtin.\u0061pps"]"#,
+            r#"["future.clock","future.\u0063lock"]"#,
+        ] {
+            let text = format!(
+                r#"{{"version":1,"order":["tools","apps","status"],"hidden":{hidden}}}"#
+            );
+            assert!(decode(&text).is_err(), "accepted {hidden}");
+            assert!(validate_backup(&text).is_err(), "accepted backup {hidden}");
+        }
+    }
+
+    #[test]
+    fn invalid_hidden_primary_recovers_hidden_without_writing() {
+        let workspace = Workspace::new();
+        let backup = r#"{"version":1,"order":["status","tools","apps"],"hidden":["builtin.activity","future.clock"]}"#;
+        workspace.write(BACKUP_NAME, backup);
+        for primary in [
+            None,
+            Some("{"),
+            Some(r#"{"version":1,"order":["tools","apps","status"],"hidden":null}"#),
+            Some(r#"{"version":1,"order":["tools","apps","status"],"hidden":["builtin.apps","builtin.apps"]}"#),
+        ] {
+            if let Some(text) = primary {
+                workspace.write(FILE_NAME, text);
+            }
+            let before = read_inputs(&workspace.directory).unwrap();
+            let recovered = workspace.snapshot();
+            assert_eq!(recovered.order, MOVED);
+            assert_eq!(recovered.hidden, vec![Module::Activity]);
+            assert!(recovered.recovered);
+            assert!(!recovered.writable);
+            assert!(save_in(
+                &workspace.directory,
+                &recovered.revision,
+                recovered.order,
+                recovered.hidden.clone(),
+            )
+            .is_err());
+            assert!(read_inputs(&workspace.directory).unwrap() == before);
+            assert_eq!(
+                fs::read(workspace.directory.join(BACKUP_NAME)).unwrap(),
+                backup.as_bytes()
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_hidden_backups_block_hidden_saves() {
+        let workspace = Workspace::new();
+        workspace.write(
+            FILE_NAME,
+            r#"{"version":1,"order":["tools","apps","status"],"hidden":["builtin.tray"]}"#,
+        );
+        for hidden in [
+            "null",
+            r#"["future.clock","future.clock"]"#,
+            r#"["builtin.apps","builtin.apps"]"#,
+        ] {
+            workspace.write(
+                BACKUP_NAME,
+                format!(r#"{{"version":1,"order":["tools","apps","status"],"hidden":{hidden}}}"#),
+            );
+            let before = read_inputs(&workspace.directory).unwrap();
+            let snapshot = workspace.snapshot();
+            assert_eq!(snapshot.hidden, vec![Module::Tray]);
+            assert!(!snapshot.writable);
+            assert!(!snapshot.recovered);
+            assert!(save_in(
+                &workspace.directory,
+                &snapshot.revision,
+                DEFAULT_ORDER,
+                Vec::new(),
+            )
+            .is_err());
+            assert!(read_inputs(&workspace.directory).unwrap() == before);
+        }
+    }
+
+    #[test]
+    fn hidden_saves_respect_read_only_primary_and_backup() {
+        for name in [FILE_NAME, BACKUP_NAME] {
+            let workspace = Workspace::new();
+            workspace.write(FILE_NAME, ORIGINAL);
+            workspace.write(BACKUP_NAME, ORIGINAL);
+            let path = workspace.directory.join(name);
+            let original_permissions = fs::metadata(&path).unwrap().permissions();
+            let mut permissions = original_permissions.clone();
+            permissions.set_readonly(true);
+            fs::set_permissions(&path, permissions).unwrap();
+            let before = read_inputs(&workspace.directory).unwrap();
+            let snapshot = workspace.snapshot();
+            let result = save_in(
+                &workspace.directory,
+                &snapshot.revision,
+                DEFAULT_ORDER,
+                vec![Module::Controls],
+            );
+            let after = read_inputs(&workspace.directory).unwrap();
+            fs::set_permissions(&path, original_permissions).unwrap();
+            assert!(!snapshot.writable);
+            assert!(result.is_err());
+            assert!(after == before);
+        }
+    }
+
+    #[test]
+    fn competing_hidden_only_saves_commit_one_snapshot() {
+        use std::sync::{Arc, Barrier};
+
+        let workspace = Workspace::new();
+        workspace.write(FILE_NAME, ORIGINAL);
+        let revision = workspace.snapshot().revision;
+        let barrier = Arc::new(Barrier::new(3));
+        let mut workers = Vec::new();
+        for hidden in [vec![Module::Search], vec![Module::Controls]] {
+            let directory = workspace.directory.clone();
+            let expected = revision.clone();
+            let ready = barrier.clone();
+            workers.push(std::thread::spawn(move || {
+                ready.wait();
+                save_in(&directory, &expected, DEFAULT_ORDER, hidden)
+            }));
+        }
+        barrier.wait();
+        let results: Vec<_> = workers
+            .into_iter()
+            .map(|worker| worker.join().unwrap())
+            .collect();
+        assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
+        assert_eq!(
+            fs::read(workspace.directory.join(BACKUP_NAME)).unwrap(),
+            ORIGINAL.as_bytes()
+        );
+        let saved = workspace.snapshot();
+        assert_eq!(saved.order, DEFAULT_ORDER);
+        assert!(results
+            .into_iter()
+            .any(|result| result == Ok(saved.clone())));
+    }
+
     #[cfg(windows)]
     #[test]
     fn failed_main_replace_preserves_main_and_valid_backup_then_allows_retry() {
@@ -692,7 +1199,7 @@ mod tests {
             .share_mode(3)
             .open(workspace.directory.join(FILE_NAME))
             .unwrap();
-        let result = save_in(&workspace.directory, &before.revision, MOVED);
+        let result = save_in(&workspace.directory, &before.revision, MOVED, Vec::new());
         drop(reader);
         assert!(result.is_err());
         assert_eq!(
@@ -712,7 +1219,7 @@ mod tests {
                 .ends_with(".tmp")));
         let refreshed = workspace.snapshot();
         assert_eq!(
-            save_in(&workspace.directory, &refreshed.revision, MOVED)
+            save_in(&workspace.directory, &refreshed.revision, MOVED, Vec::new())
                 .unwrap()
                 .order,
             MOVED

@@ -2,7 +2,7 @@ mod capsule;
 pub(crate) use capsule::{Capsule, Card, Choice};
 use super::{Rect, Scene, WIDTH};
 use crate::pin_art::PinArt;
-use harbor_app_preferences::smooth_layout::{Order, Section};
+use harbor_app_preferences::smooth_layout::{Module, Order, Section};
 use harbor_dock_pins::Program;
 use harbor_studio::tray_popup::favorites::Favorite;
 
@@ -34,6 +34,7 @@ pub(crate) struct Status {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Zone {
+    Edit,
     Launcher,
     Search,
     Overview,
@@ -53,7 +54,8 @@ pub(crate) struct Areas {
 
 impl Areas {
     pub(crate) fn all(&self) -> impl Iterator<Item = (Zone, Rect)> + '_ {
-        self.buttons.iter().copied().chain(self.pins.iter().flatten().copied())
+        self.buttons.iter().copied().filter(|(_, area)| area.width > 0.)
+            .chain(self.pins.iter().flatten().copied())
     }
 
     fn hit(&self, along: f32, depth: f32) -> Option<Zone> {
@@ -96,13 +98,28 @@ impl Scene {
         self.canvas_width - 2. * self.right_wing() - CLEARANCE
     }
 
+    #[cfg(test)]
     pub(crate) fn set_section_order(&mut self, order: Order) {
+        self.set_smooth_layout(order, Vec::new());
+    }
+
+    pub(crate) fn set_smooth_layout(&mut self, order: Order, hidden: Vec<Module>) {
         self.section_order = order;
+        self.hidden_modules = hidden;
         if self.smooth.is_some() {
             self.capsule = Capsule::default();
+            self.pin_revision = self.pin_revision.wrapping_add(1);
             self.pointer(None);
             self.layout();
         }
+    }
+
+    pub(crate) fn shows_module(&self, module: Module) -> bool {
+        self.smooth.is_some() && !self.hidden_modules.contains(&module)
+    }
+
+    pub(crate) fn apps_visible(&self) -> bool {
+        self.smooth.is_none() || self.shows_module(Module::Apps)
     }
 
     pub(super) fn smooth_apps_left(&self, width: f32) -> f32 {
@@ -145,7 +162,14 @@ impl Scene {
     }
 
     fn areas_with_pins(&self, count: usize) -> Areas {
-        let left_w = self.left_wing();
+        let step = (self.left_wing() - 12.) / 3.;
+        let tools = [Module::Launcher, Module::Search, Module::Overview];
+        let visible_tools = tools.iter().filter(|module| self.shows_module(**module)).count();
+        let left_w = if visible_tools == 0 { 0. } else { 12. + step * visible_tools as f32 };
+        let tray_w = if self.shows_module(Module::Tray) { 28. } else { 0. };
+        let count = if tray_w > 0. { count } else { 0 };
+        let controls_w = if self.shows_module(Module::Controls) { 34. } else { 0. };
+        let activity = self.shows_module(Module::Activity);
         let base = self.right_wing();
         let cell = (3200. / self.strip.size.scale.max(1) as f32).clamp(32., 48.);
         let app_rest = self.rest_width();
@@ -154,12 +178,11 @@ impl Scene {
         let slots = count.min(capacity).min(VISIBLE + 1);
         let shown = if count > slots || count > VISIBLE { slots.saturating_sub(1) } else { slots };
         let extra = slots as f32 * cell;
-        let tray_w = 28.;
-        let controls_w = 34.;
-        let right_rest = base + spare.min(extra);
-        let compact = (right_rest - tray_w - controls_w - 12. - extra).max(1.);
+        let fixed = tray_w + controls_w + extra;
+        let compact = if activity { (base + spare.min(extra) - fixed - 12.).max(1.) } else { 0. };
+        let right_rest = if fixed + compact > 0. { fixed + compact + 12. } else { 0. };
         let available = compact + (spare - extra).max(0.);
-        let can_expand = available >= 134.;
+        let can_expand = activity && available >= 134.;
         let phase = if can_expand { self.capsule.phase() } else { 0. };
         let growth = (available.min(260.) - compact) * phase;
         let right_w = right_rest + growth;
@@ -169,14 +192,19 @@ impl Scene {
             width: left_w,
             ..outer
         };
-        let apps = Rect { x: self.left, width: self.width, ..outer };
+        let apps = Rect { x: self.left, width: if self.apps_visible() { self.width } else { 0. }, ..outer };
         let end = Rect {
             x: self.wing_left(Section::Status, right_w, app_rest, base + spare),
             width: right_w,
             ..outer
         };
-        let step = (left_w - 12.) / 3.;
-        let tool = |index: f32| Rect { x: start.x + 6. + index * step, width: step, ..start };
+        let mut cursor = start.x + 6.;
+        let mut tool = |module| {
+            let width = if self.shows_module(module) { step } else { 0. };
+            let area = Rect { x: cursor, width, ..start };
+            cursor += width;
+            area
+        };
         let message_w = compact + growth;
         let tray = Rect { x: end.x + 6., width: tray_w, ..end };
         let pins = std::array::from_fn(|index| {
@@ -192,19 +220,26 @@ impl Scene {
             height: end.height + depth,
         };
         let controls = Rect { x: message.x + message_w, width: controls_w, ..end };
-        Areas {
+        let mut areas = Areas {
             islands: [start, apps, end],
             pins,
             can_expand,
             buttons: [
-                (Zone::Launcher, tool(0.)),
-                (Zone::Search, tool(1.)),
-                (Zone::Overview, tool(2.)),
+                (Zone::Launcher, tool(Module::Launcher)),
+                (Zone::Search, tool(Module::Search)),
+                (Zone::Overview, tool(Module::Overview)),
                 (Zone::Tray, tray),
                 (Zone::Activity, message),
                 (Zone::Controls, controls),
             ],
+        };
+        if areas.islands.iter().all(|area| area.width == 0.) {
+            let width = self.canvas_width.min(56.);
+            let edit = Rect { x: (self.canvas_width - width) * 0.5, width, ..outer };
+            areas.islands[0] = edit;
+            areas.buttons[0] = (Zone::Edit, edit);
         }
+        areas
     }
 
     pub(crate) fn smooth_hit(&self, along: f32, depth: f32) -> Option<Zone> {
@@ -213,7 +248,7 @@ impl Scene {
 
     pub(crate) fn card_at(&self, view: crate::chrome::View, horizontal: i32, vertical: i32) -> Option<Choice> {
         self.capsule.ready()?;
-        let message = self.smooth_areas()?.buttons[4].1;
+        let (_, message) = self.smooth_areas()?.all().find(|(zone, _)| *zone == Zone::Activity)?;
         self.capsule.hit(view, message, horizontal, vertical)
     }
 }
@@ -251,7 +286,73 @@ mod tests {
     use crate::chrome::View;
     use crate::scene::sizing::Strip;
     use harbor_app_preferences::shell_state::{DockSize, DockStyle};
+    use harbor_app_preferences::smooth_layout::BUILTIN_MODULES;
     use harbor_dock_core::reflection::Edge;
+
+    #[test]
+    fn visibility_filters_paint_inputs_and_hits_together_for_every_order() {
+        for (span, scale) in [(615., 140), (860., 100), (1920., 50)] {
+            let mut scene = Scene::default();
+            scene.set_style(DockStyle::Smooth);
+            scene.fit_strip(Strip { size: DockSize { scale, length: 0, thickness: 100 }, span });
+            let pinned = scene.order.clone();
+            for order in permutations() {
+                for mask in 0..(1 << BUILTIN_MODULES.len()) {
+                    let hidden = BUILTIN_MODULES.iter().enumerate()
+                        .filter_map(|(index, module)| (mask & (1 << index) != 0).then_some(*module))
+                        .collect();
+                    scene.set_smooth_layout(order, hidden);
+                    let first = scene.slots[pinned[0]];
+                    let along = first.x + first.width * 0.5;
+                    let depth = first.y + first.height * 0.5;
+                    assert_eq!(scene.hit(along, depth).is_some(), scene.apps_visible());
+                    assert_eq!(scene.insertion(along, depth, None).is_some(), scene.apps_visible());
+                    scene.pointer(Some((along, depth)));
+                    assert_eq!(scene.hot.is_some(), scene.apps_visible());
+                    for count in [0, 24] {
+                        let areas = scene.areas_with_pins(count);
+                        let visible = |zone| areas.all().any(|(candidate, _)| candidate == zone);
+                        for (zone, module) in [
+                            (Zone::Launcher, Module::Launcher), (Zone::Search, Module::Search),
+                            (Zone::Overview, Module::Overview), (Zone::Tray, Module::Tray),
+                            (Zone::Activity, Module::Activity), (Zone::Controls, Module::Controls),
+                        ] {
+                            assert_eq!(visible(zone), !scene.hidden_modules.contains(&module));
+                        }
+                        assert_eq!(visible(Zone::Edit), mask == 127);
+                        assert_eq!(areas.islands[1].width > 0., scene.apps_visible());
+                        assert!(visible(Zone::Tray) || areas.pins.iter().all(Option::is_none));
+                        assert!(visible(Zone::Activity) || !areas.can_expand);
+                        for (zone, area) in areas.all() {
+                            let center = area.x + area.width * 0.5;
+                            let middle = area.y + area.height * 0.5;
+                            assert_eq!(areas.hit(center, middle), Some(zone));
+                            assert_eq!(scene.hit(center, middle), None);
+                            assert!(area.x >= 0. && area.x + area.width <= scene.canvas_width + 0.01);
+                        }
+                    }
+                    assert_eq!(scene.order, pinned);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn hiding_every_module_keeps_only_an_edit_target_and_leaves_other_styles_alone() {
+        let mut scene = Scene::default();
+        scene.set_style(DockStyle::Smooth);
+        scene.set_smooth_layout(permutations()[2], BUILTIN_MODULES.to_vec());
+        for style in [DockStyle::Classic, DockStyle::Fusion] {
+            scene.set_style(style);
+            assert!(scene.apps_visible());
+            assert!(scene.smooth_areas().is_none());
+            scene.set_style(DockStyle::Smooth);
+            let areas = scene.areas_with_pins(24);
+            assert_eq!(areas.all().map(|(zone, _)| zone).collect::<Vec<_>>(), [Zone::Edit]);
+            assert_eq!(areas.islands.iter().filter(|area| area.width > 0.).count(), 1);
+            assert!(!scene.apps_visible());
+        }
+    }
 
     #[test]
     fn moving_sections_keeps_app_targets_and_insertion_aligned() {

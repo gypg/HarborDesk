@@ -63,7 +63,7 @@ impl Painter {
                 Mode::Transparent => 0.52,
             }
         };
-        for area in areas.islands {
+        for area in areas.islands.into_iter().filter(|area| area.width > 0.) {
             let radius = (area.height - 4.) / 2.;
             let plate = rect(area.x + 2., area.y + 2., area.x + area.width - 2., area.y + area.height - 2.);
             let shadow = rect(plate.left - 1., plate.top + 1., plate.right + 1., plate.bottom + 2.);
@@ -111,10 +111,15 @@ impl Painter {
                 }
                 continue;
             }
-            if hover || zone == Zone::Launcher {
+            if hover || matches!(zone, Zone::Launcher | Zone::Edit) {
                 self.rounded(bounds(-radius, -radius, radius, radius), radius, accent, if hover { 0.30 } else { 0.14 });
             }
             match zone {
+                Zone::Edit => {
+                    self.line((horizontal - 6., vertical + 5.), (horizontal + 4., vertical - 5.), 4., accent, 1.);
+                    self.line((horizontal + 5., vertical - 6.), (horizontal + 7., vertical - 8.), 4., ink, 1.);
+                    self.line((horizontal - 8., vertical + 8.), (horizontal + 8., vertical + 8.), 1.5, ink, 1.);
+                }
                 Zone::Launcher => {
                     for start in [-7.5, 1.] {
                         for upper in [-7.5, 1.] {

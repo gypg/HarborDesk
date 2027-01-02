@@ -55,11 +55,11 @@ unsafe fn install(h: HWND, layout: Layout, selected: Option<Key>) {
     let pick = selected.and_then(|k| scene.handle(k));
     with(|u| {
         u.layout = layout;
-        scene.set_section_order(u.scene.section_order);
+        scene.set_smooth_layout(u.scene.section_order, std::mem::take(&mut u.scene.hidden_modules));
         scene.fit_strip(u.scene.strip);
         scene.smooth = u.scene.smooth.take();
         u.scene = scene;
-        u.selected = pick;
+        u.selected = pick.filter(|_| u.scene.apps_visible());
         u.running_signature.clear();
     });
     if h != 0 {

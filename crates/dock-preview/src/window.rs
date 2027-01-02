@@ -164,6 +164,7 @@ impl Ui {
             self.tray_feed.invalidate();
         }
         self.scene.set_style(style);
+        if !self.scene.apps_visible() { self.selected = None; }
         self.running_signature.clear();
     }
 
@@ -544,7 +545,7 @@ unsafe fn command(h: HWND, id: u32) {
     if id as usize == harbor_studio::bridge::SYNC_SMOOTH_LAYOUT {
         if with(|ui| ui.action_log.is_none()) == Some(true) {
             let layout = harbor_app_preferences::smooth_layout::load_from_env();
-            if with(|ui| ui.scene.section_order != layout.order) == Some(true) {
+            if with(|ui| ui.scene.section_order != layout.order || ui.scene.hidden_modules != layout.hidden) == Some(true) {
                 if with(|ui| ui.scene.smooth.is_some()) == Some(true) {
                     sizing::cancel(h);
                     if pin_ui::cancel(h) && GetCapture() == h {
@@ -554,10 +555,15 @@ unsafe fn command(h: HWND, id: u32) {
                     hover_label::hide();
                     with(|ui| {
                         ui.scene.set_pressed(None);
+                        ui.selected = None;
                         ui.drop_hint = None;
+                        ui.tray_feed.invalidate();
                     });
                 }
-                with(|ui| ui.scene.set_section_order(layout.order));
+                with(|ui| {
+                    ui.scene.set_smooth_layout(layout.order, layout.hidden);
+                    smooth::poll(ui);
+                });
                 refresh(h);
                 animate(h);
             }
@@ -783,7 +789,7 @@ unsafe fn command(h: HWND, id: u32) {
         }
         return;
     }
-    if (200..=216).contains(&id) {
+    if (200..=217).contains(&id) {
         let page = harbor_studio::bridge::studio_code_to_page((id - 200) as usize);
         let _ = crate::actions::open_studio_page_in_process(page);
         return;
@@ -1226,7 +1232,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                 return 0;
             }
             if matches!(key, 13 | 32) && l & (1 << 30) == 0 {
-                if let Some(i) = with(|u| u.selected).flatten() {
+                if let Some(i) = with(|ui| ui.selected.filter(|_| ui.scene.apps_visible())).flatten() {
                     input::activate(h, i);
                 }
                 return 0;
@@ -1235,6 +1241,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                 let backwards =
                     matches!(key, 37 | 38) || (key == 9 && GetKeyState(VK_SHIFT as i32) < 0);
                 with(|u| {
+                    if !u.scene.apps_visible() { return; }
                     let i = u.scene.navigate(u.selected, backwards);
                     u.selected = Some(i);
                     let r = u.scene.slots[i];
@@ -1765,7 +1772,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         let policy = current_runtime_policy(&prefs);
         let mut scene = Scene::from_layout(&layout);
         if is_interactive(&how) {
-            scene.set_section_order(harbor_app_preferences::smooth_layout::load_from_env().order);
+            let saved_layout = harbor_app_preferences::smooth_layout::load_from_env();
+            scene.set_smooth_layout(saved_layout.order, saved_layout.hidden);
         }
         scene.set_style(saved_shell.dock_style());
         let initial_running_order = persist_dir

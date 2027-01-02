@@ -60,6 +60,7 @@ pub struct Scene {
     pub macos_style: bool,
     pub(crate) smooth: Option<smooth::Status>,
     pub(crate) section_order: harbor_app_preferences::smooth_layout::Order,
+    pub(crate) hidden_modules: Vec<harbor_app_preferences::smooth_layout::Module>,
     pub(crate) capsule: smooth::Capsule,
     pub(crate) smooth_hover: Option<smooth::Zone>,
     pub(crate) smooth_pins: std::sync::Arc<[smooth::Pin]>,
@@ -328,6 +329,7 @@ impl Scene {
             macos_style: false,
             smooth: None,
             section_order: harbor_app_preferences::smooth_layout::DEFAULT_ORDER,
+            hidden_modules: Vec::new(),
             capsule: Default::default(),
             smooth_hover: None,
             smooth_pins: Default::default(),
@@ -552,6 +554,7 @@ impl Scene {
         base.macos_style = was_macos;
         base.smooth = self.smooth.take();
         base.section_order = self.section_order;
+        base.hidden_modules = std::mem::take(&mut self.hidden_modules);
         base.capsule = std::mem::take(&mut self.capsule);
         base.smooth_hover = self.smooth_hover;
         base.smooth_pins = std::mem::take(&mut self.smooth_pins);
@@ -655,6 +658,7 @@ impl Scene {
         }
     }
     pub fn insertion(&self, x: f32, y: f32, skip: Option<usize>) -> Option<usize> {
+        if !self.apps_visible() { return None; }
         let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.0);
         let rest_left = self.rest_left();
         let rest_right = rest_left + self.rest_width();
@@ -680,6 +684,7 @@ impl Scene {
     /// (strictly before divider `4`). Used when dragging a middle-segment running
     /// app leftward to pin it onto the Dock.
     pub fn left_segment_insertion(&self, x: f32, y: f32) -> Option<(usize, f32)> {
+        if !self.apps_visible() { return None; }
         let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.0);
         let gap = self.gap_size();
         if !(top_reach..=HEADROOM + BAR_HEIGHT).contains(&y) {
@@ -718,6 +723,7 @@ impl Scene {
     /// Running-app insertion index, marker and scene gap position. Both dividers
     /// bound the target so system tools and pinned items keep their own order.
     pub fn running_insertion(&self, x: f32, y: f32, skip: usize) -> Option<(usize, f32, usize)> {
+        if !self.apps_visible() { return None; }
         self.running_key(skip)?;
         let end = self.running_divider_id?;
         let left = self.rest_rect_for_id(4)?;
@@ -829,6 +835,7 @@ impl Scene {
         q
     }
     pub fn hit(&self, x: f32, y: f32) -> Option<usize> {
+        if !self.apps_visible() { return None; }
         let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.);
         let gap = self.gap_size();
         if !(top_reach..=HEADROOM + BAR_HEIGHT).contains(&y)
@@ -845,6 +852,7 @@ impl Scene {
     pub fn pointer(&mut self, pos: Option<(f32, f32)>) -> bool {
         let old = (self.pointer, self.hot, self.smooth_hover);
         self.smooth_hover = pos.and_then(|(along, depth)| self.smooth_hit(along, depth));
+        let pos = pos.filter(|_| self.apps_visible());
         let bar_top = self.bar_top();
         let top_reach = bar_top - self.icon_base() * (self.max_scale() - 1.);
         self.pointer = pos.filter(|&(x, y)| {
