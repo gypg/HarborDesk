@@ -1,4 +1,6 @@
+mod contrast;
 mod smooth;
+pub(super) use contrast::indicator_colors;
 use super::{bitmap, Back};
 use crate::{
     chrome::{Chrome, View, BUTTONS},
@@ -958,6 +960,7 @@ impl Painter {
             c.reflection && !c.macos_style,
             c.macos_style,
             is_light,
+            c.palette.filter(|palette| palette.high_contrast).map(|palette| palette.text),
             c.selection,
         );
         let result = self.chrome(v, c);

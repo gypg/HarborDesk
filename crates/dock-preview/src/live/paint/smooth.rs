@@ -1,7 +1,73 @@
 mod card;
 mod extras;
+mod ink;
+use super::contrast::{BackgroundBounds, Foreground, Layer, Resolution, Role};
 use super::*;
 use crate::scene::smooth::{plates, Status, StatusKind, Zone};
+
+#[derive(Clone, Copy)]
+struct SmoothInk {
+    base: u32,
+    text: u32,
+    accent: u32,
+    high_contrast: bool,
+}
+
+impl SmoothInk {
+    fn new(chrome: &Chrome<'_>) -> Self {
+        Self {
+            base: chrome.palette.map_or(0x121520, |palette| palette.plate),
+            text: chrome.palette.map_or(0xf6f8ff, |palette| palette.text),
+            accent: chrome.palette.map_or(0x8fe5ce, |palette| {
+                if palette.high_contrast { palette.text } else { palette.active }
+            }),
+            high_contrast: chrome.palette.is_some_and(|palette| palette.high_contrast),
+        }
+    }
+
+    fn text_role(self) -> Role {
+        if self.high_contrast { Role::HighContrastText } else { Role::Text }
+    }
+
+    fn resolve(self, background: BackgroundBounds, opacity: f32, roles: [Role; 2]) -> Resolution<2> {
+        ink::cached(background, ink::Request {
+            plate: Layer::from_opacity(self.base, opacity),
+            foregrounds: [
+                Foreground { preferred: self.text, alternative: self.text, role: roles[0] },
+                Foreground { preferred: self.accent, alternative: self.text, role: roles[1] },
+            ],
+        })
+    }
+
+    fn glass(self, mode: Mode) -> Resolution<2> {
+        let opacity = if self.high_contrast { 1. } else {
+            match mode {
+                Mode::Solid => 1.,
+                Mode::Frosted => 0.91,
+                Mode::Liquid => 0.79,
+                Mode::Transparent => 0.52,
+            }
+        };
+        self.resolve(BackgroundBounds::UNKNOWN, opacity, [self.text_role(), Role::KeyIcon])
+    }
+}
+
+fn glass_background(
+    view: View,
+    geometry: &plates::Geometry<'_>,
+    background: BackgroundBounds,
+    content: D2D_RECT_F,
+) -> BackgroundBounds {
+    let covered = geometry.backgrounds().any(|plate| {
+        let area = plate.bounds;
+        ink::inside_rounded(
+            [content.left, content.top, content.right, content.bottom],
+            view.dip_rect(area.x, area.y, area.x + area.width, area.y + area.height),
+            plate.radius, 2. + 96. / view.dpi as f32,
+        )
+    });
+    if covered { background } else { BackgroundBounds::UNKNOWN }
+}
 
 fn text_size(dpi: u32, base: f32, height: f32) -> u32 {
     let minimum = if base >= 14. { 11. } else { 10. };
@@ -44,6 +110,12 @@ fn compact_title(status: &Status, width: f32, em: f32) -> &str {
 }
 
 impl Painter {
+    unsafe fn smooth_guard(&self, area: D2D_RECT_F, radius: f32, resolved: Resolution<2>) {
+        if resolved.plate.alpha > 0 && area.right > area.left && area.bottom > area.top {
+            self.rounded(area, radius, resolved.plate.rgb, resolved.plate.opacity());
+        }
+    }
+
     unsafe fn smooth_label(&self, view: View, area: D2D_RECT_F, text: &str, kind: usize, ink: u32) -> Result<()> {
         if text.is_empty() || area.right <= area.left || area.bottom <= area.top {
             return Ok(());
@@ -60,16 +132,9 @@ impl Painter {
         wallpaper: Option<&crate::live::Wallpaper>,
     ) {
         let Some(areas) = chrome.scene.smooth_areas() else { return };
-        let contrast = chrome.palette.is_some_and(|palette| palette.high_contrast);
-        let base = chrome.palette.map_or(0x121520, |palette| palette.plate);
-        let opacity = if contrast { 1. } else {
-            match chrome.mode {
-                Mode::Solid => 1.,
-                Mode::Frosted => 0.91,
-                Mode::Liquid => 0.79,
-                Mode::Transparent => 0.52,
-            }
-        };
+        let style = SmoothInk::new(chrome);
+        let contrast = style.high_contrast;
+        let glass_ink = style.glass(chrome.mode);
         let texture = wallpaper.and_then(|image| {
             let brush = image.brush.as_ref()?;
             let size = image.bitmap.GetSize();
@@ -97,8 +162,8 @@ impl Painter {
                 #[cfg(feature = "content-qa")]
                 crate::private_wallpaper_qa::texture_drawn();
             }
-            self.rounded(plate, radius, base, opacity);
-            let border = if contrast { chrome.palette.unwrap().text } else if light { 0x202741 } else { 0xffffff };
+            self.smooth_guard(plate, radius, glass_ink);
+            let border = if contrast { glass_ink.foregrounds[0] } else if light { 0x202741 } else { 0xffffff };
             self.rounded_stroke(plate, radius, border, if contrast { 1. } else { 0.19 }, 1.);
             if chrome.mode == Mode::Liquid && !contrast && area.width > 2. && area.height > 3. {
                 self.rounded_stroke(rect(plate.left + 1., plate.top + 1., plate.right - 1., plate.bottom - 2.),
@@ -110,12 +175,11 @@ impl Painter {
     pub(super) unsafe fn smooth_controls(&self, view: View, chrome: &Chrome<'_>) -> Result<()> {
         let Some(areas) = chrome.scene.smooth_areas() else { return Ok(()) };
         let Some(status) = &chrome.scene.smooth else { return Ok(()) };
-        let ink = chrome.palette.map_or(0xf6f8ff, |palette| palette.text);
-        let accent = chrome.palette.map_or(0x8fe5ce, |palette| if palette.high_contrast { palette.text } else { palette.active });
-        let contrast = chrome.palette.is_some_and(|palette| palette.high_contrast);
-        let light = chrome.palette.is_some_and(|p| {
-            (((p.plate >> 16) & 0xff) + ((p.plate >> 8) & 0xff) + (p.plate & 0xff)) / 3 > 160
-        });
+        let style = SmoothInk::new(chrome);
+        let contrast = style.high_contrast;
+        let geometry = plates::geometry(&areas, chrome.scene.smooth_joined);
+        let glass = style.glass(chrome.mode);
+        let background_for = |content| glass_background(view, &geometry, glass.background, content);
         for (zone, area) in areas.all() {
             let [left, top, right, bottom] = view.dip_rect(area.x, area.y, area.x + area.width, area.y + area.height);
             let center = ((left + right) * 0.5, (top + bottom) * 0.5);
@@ -134,15 +198,42 @@ impl Painter {
             let hover = chrome.scene.smooth_hover == Some(zone);
             if zone == Zone::Activity {
                 if chrome.scene.capsule.phase() > 0. {
-                    self.smooth_card(view, chrome, area, ink, accent)?;
+                    self.smooth_card(view, chrome, area, style)?;
                 } else {
-                    self.smooth_message(view, rect(left, top, right, bottom), status, ink, accent, hover, light, contrast)?;
+                    let bounds = rect(left, top, right, bottom);
+                    self.smooth_message(view, bounds, status, style, hover, background_for)?;
                 }
                 continue;
             }
+            let content = match zone {
+                Zone::Overflow(_) => {
+                    let half = ((right - left) * 0.5 - 1.).min(23.);
+                    bounds(-half, -13., half, 13.)
+                }
+                Zone::Favorite(_) => bounds(-14., -14., 14., 14.),
+                Zone::Apps | Zone::Clock | Zone::Weather | Zone::Resources | Zone::Wallpaper
+                | Zone::Desktops | Zone::More => {
+                    let inset = 4.0_f32.min((right - left).min(bottom - top) * 0.2);
+                    rect(left + inset, top + inset, right - inset, bottom - inset)
+                }
+                _ => bounds(-11., -11., 11., 11.),
+            };
+            let mut background = background_for(content);
             if hover || matches!(zone, Zone::Launcher | Zone::Edit) {
-                self.rounded(bounds(-radius, -radius, radius, radius), radius, accent, if hover { 0.30 } else { 0.14 });
+                let alpha = if hover { 0.30 } else { 0.14 };
+                self.rounded(bounds(-radius, -radius, radius, radius), radius, style.accent, alpha);
+                background = ink::wash(background, style.accent, alpha);
             }
+            let text_role = match zone {
+                Zone::Overflow(_) | Zone::Favorite(_) | Zone::Clock | Zone::Weather | Zone::Resources => style.text_role(),
+                _ => Role::KeyIcon,
+            };
+            let accent_role = if zone == Zone::Resources { style.text_role() } else { Role::KeyIcon };
+            let resolved = style.resolve(background, 0., [text_role, accent_role]);
+            if !matches!(zone, Zone::Favorite(_)) {
+                self.smooth_guard(content, 5., resolved);
+            }
+            let [ink, accent] = resolved.foregrounds;
             match zone {
                 Zone::Edit => {
                     self.line((horizontal - 6., vertical + 5.), (horizontal + 4., vertical - 5.), 4., accent, 1.);
@@ -161,7 +252,7 @@ impl Painter {
                     self.line((horizontal + 3., vertical + 3.), (horizontal + 8., vertical + 8.), 2., ink, 1.);
                 }
                 Zone::Overview => {
-                    self.rounded_stroke(bounds(-8.5, -6.5, 2., 3.5), 2.5, ink, 0.76, 1.5);
+                    self.rounded_stroke(bounds(-8.5, -6.5, 2., 3.5), 2.5, ink, 1., 1.5);
                     self.rounded(bounds(-2., -3.5, 8.5, 6.5), 2.5, ink, 1.);
                 }
                 Zone::Tray => {
@@ -171,10 +262,10 @@ impl Painter {
                         Edge::Left => ((horizontal - 2.5, vertical - 5.0), (horizontal + 2.5, vertical), (horizontal - 2.5, vertical + 5.0)),
                         Edge::Right => ((horizontal + 2.5, vertical - 5.0), (horizontal - 2.5, vertical), (horizontal + 2.5, vertical + 5.0)),
                     };
-                    self.line(p0, mid, 1.75, ink, 0.92);
-                    self.line(mid, p1, 1.75, ink, 0.92);
+                    self.line(p0, mid, 1.75, ink, 1.);
+                    self.line(mid, p1, 1.75, ink, 1.);
                     // Subtle live tray indicator dot characteristic of the Smooth overflow pill.
-                    self.rounded(rect(horizontal + 5.2, vertical - 8.2, horizontal + 9.2, vertical - 4.2), 2.0, accent, 0.95);
+                    self.rounded(rect(horizontal + 5.2, vertical - 8.2, horizontal + 9.2, vertical - 4.2), 2.0, accent, 1.);
                 }
                 Zone::Favorite(index) => {
                     let Some(pin) = chrome.scene.smooth_pins.get(index) else { continue };
@@ -192,20 +283,24 @@ impl Painter {
                         };
                         self.img(image, tile, if available || contrast { 1. } else { 0.48 });
                     } else {
-                        self.rounded(tile, 6., accent, if available { 0.26 } else { 0.10 });
-                        self.smooth_label(view, tile, &pin.glyph, 0, ink)?;
+                        let alpha = if available { 0.26 } else { 0.10 };
+                        self.rounded(tile, 6., style.accent, alpha);
+                        let glyph = style.resolve(ink::wash(background, style.accent, alpha), 0., [style.text_role(), Role::KeyIcon]);
+                        self.smooth_guard(tile, 6., glyph);
+                        self.smooth_label(view, tile, &pin.glyph, 0, glyph.foregrounds[0])?;
                     }
                     if !available {
-                        self.rounded(bounds(size - 8., size - 3., size, size - 1.), 1., ink, 1.);
+                        let (fill, edge) = indicator_colors(false, Some(ink))[0];
+                        self.rounded(bounds(size - 9., size - 4., size + 1., size), 2., edge, 1.);
+                        self.rounded(bounds(size - 8., size - 3., size, size - 1.), 1., fill, 1.);
                     }
                 }
                 Zone::Overflow(count) => {
-                    let half = ((right - left) * 0.5 - 1.).min(23.);
-                    self.smooth_label(view, bounds(-half, -13., half, 13.), &format!("+{count}"), 0, ink)?;
+                    self.smooth_label(view, content, &format!("+{count}"), 0, ink)?;
                 }
                 Zone::Controls => {
                     for (row, position) in [(-4.5, 3.), (4.5, -3.)] {
-                        self.line((horizontal - 8., vertical + row), (horizontal + 8., vertical + row), 1.6, ink, 0.88);
+                        self.line((horizontal - 8., vertical + row), (horizontal + 8., vertical + row), 1.6, ink, 1.);
                         self.rounded(bounds(position - 2.8, row - 2.8, position + 2.8, row + 2.8), 2.8, ink, 1.);
                     }
                 }
@@ -219,20 +314,38 @@ impl Painter {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
+    unsafe fn smooth_track(
+        &self,
+        rail: D2D_RECT_F,
+        fill: f32,
+        style: SmoothInk,
+        surface: Resolution<2>,
+    ) {
+        if rail.right <= rail.left { return; }
+        let radius = (rail.bottom - rail.top) * 0.5;
+        let ink = surface.foregrounds[0];
+        let background = ink::wash(surface.background, ink, 0.20);
+        let track = style.resolve(background, 0., [Role::KeyIcon; 2]);
+        self.rounded(rail, radius, ink, 0.20);
+        self.smooth_guard(rail, radius, track);
+        if fill > 0. {
+            let end = (rail.left + fill).min(rail.right);
+            self.rounded(rect(rail.left, rail.top, end, rail.bottom), radius, track.foregrounds[1], 1.);
+        }
+    }
+
     unsafe fn smooth_message(
         &self,
         view: View,
         area: D2D_RECT_F,
         status: &Status,
-        ink: u32,
-        accent: u32,
+        style: SmoothInk,
         hover: bool,
-        light: bool,
-        contrast: bool,
+        background_for: impl Fn(D2D_RECT_F) -> BackgroundBounds,
     ) -> Result<()> {
         let center = (area.top + area.bottom) * 0.5;
         let vertical_strip = matches!(view.dock_edge, Edge::Left | Edge::Right);
+        let light = ((style.base >> 16) + ((style.base >> 8) & 255) + (style.base & 255)) / 3 > 160;
 
         let pill = if vertical_strip {
             rect(area.left + 4., area.top + 4., area.right - 4., area.bottom - 4.)
@@ -244,21 +357,30 @@ impl Painter {
         let pill_rad = (pill_h.min(pill_w) * 0.45).clamp(7., 18.);
 
         // Nested Smooth dynamic capsule container so the activity area reads as a live pill.
-        let (fill_color, fill_alpha, rim_color, rim_alpha) = if contrast {
-            (if light { 0xffffff } else { 0x000000 }, 1.0, ink, 0.9)
+        let (fill_color, fill_alpha, rim_color, rim_alpha) = if style.high_contrast {
+            (style.base, 1.0, style.text, 1.0)
         } else if status.active {
             let tint = match status.kind {
                 StatusKind::Alert => 0xf59e0b,
-                StatusKind::Download => accent,
                 StatusKind::Focus => 0xa78bfa,
-                StatusKind::Media | StatusKind::Idle => accent,
+                _ => style.accent,
             };
             (tint, if hover { 0.24 } else { 0.16 }, tint, if hover { 0.72 } else { 0.48 })
         } else {
             let wash = if light { 0x0f172a } else { 0xffffff };
             (wash, if hover { 0.14 } else { 0.08 }, wash, if hover { 0.28 } else { 0.14 })
         };
+        let accent = match status.kind {
+            StatusKind::Alert if !style.high_contrast => 0xfbbf24,
+            StatusKind::Focus if !style.high_contrast => 0xc4b5fd,
+            _ => style.accent,
+        };
+        let style = SmoothInk { accent, ..style };
+        let background = background_for(pill).over_opacity(fill_color, fill_alpha);
+        let surface = style.resolve(background, 0., [style.text_role(), Role::KeyIcon]);
+        let [ink, accent] = surface.foregrounds;
         self.rounded(pill, pill_rad, fill_color, fill_alpha);
+        self.smooth_guard(pill, pill_rad, surface);
         self.rounded_stroke(pill, pill_rad, rim_color, rim_alpha, 1.0);
 
         let text_bottom = pill.bottom - if status.progress.is_some() { 8. } else { 1. };
@@ -289,20 +411,12 @@ impl Painter {
                     for (idx, offset) in [0.0, 1.9, 3.6, 5.2].into_iter().enumerate() {
                         let height = 9.0 + (phase + offset).sin() * 4.2;
                         let bx = gx + idx as f32 * 4.0;
-                        self.rounded(rect(bx, center - height * 0.5, bx + 2.4, center + height * 0.5), 1.2, accent, 0.96);
+                        self.rounded(rect(bx, center - height * 0.5, bx + 2.4, center + height * 0.5), 1.2, accent, 1.);
                     }
                     gx + 21.
                 }
-                StatusKind::Alert => {
-                    self.rounded(rect(gx + 1., center - 4.5, gx + 10., center + 4.5), 4.5, 0xfbbf24, 1.0);
-                    gx + 15.
-                }
-                StatusKind::Focus => {
-                    self.rounded(rect(gx + 1., center - 4.5, gx + 10., center + 4.5), 4.5, 0xc4b5fd, 0.98);
-                    gx + 15.
-                }
-                StatusKind::Download | StatusKind::Idle => {
-                    self.rounded(rect(gx + 1., center - 4.5, gx + 10., center + 4.5), 4.5, accent, 0.98);
+                _ => {
+                    self.rounded(rect(gx + 1., center - 4.5, gx + 10., center + 4.5), 4.5, accent, 1.);
                     gx + 15.
                 }
             }
@@ -320,15 +434,7 @@ impl Painter {
             if end > start {
                 let fill = (end - start) * (progress as f32 / 100.);
                 let track_y = pill.bottom - 6.5;
-                let bar_color = match status.kind {
-                    StatusKind::Focus => 0xc4b5fd,
-                    StatusKind::Alert => 0xfbbf24,
-                    _ => accent,
-                };
-                self.rounded(rect(start, track_y, end, track_y + 2.8), 1.4, ink, 0.20);
-                if fill > 0. {
-                    self.rounded(rect(start, track_y, start + fill, track_y + 2.8), 1.4, bar_color, 1.);
-                }
+                self.smooth_track(rect(start, track_y, end, track_y + 2.8), fill, style, surface);
             }
         }
         Ok(())
@@ -342,6 +448,38 @@ fn center_x(r: D2D_RECT_F) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transparent_glass_and_nested_controls_keep_their_reading_contrast() {
+        for (base, text, accent, tint) in [
+            (0xe0f2ff, 0x17354b, 0x235b83, 0x0f172a),
+            (0x281b49, 0xf6f0ff, 0xc4b5fd, 0xffffff),
+            (0x777777, 0x777777, 0x777777, 0x0f172a),
+        ] {
+            for high_contrast in [false, true] {
+                let style = SmoothInk { base, text, accent, high_contrast };
+                let glass = style.glass(Mode::Transparent);
+                if high_contrast {
+                    assert_eq!(glass.plate.alpha, 255);
+                } else {
+                    assert!(glass.plate.alpha < 255);
+                }
+                for background in [glass.background, BackgroundBounds::UNKNOWN] {
+                    for (color, alpha) in [(tint, 0.08), (tint, 0.14), (accent, 0.24), (0xf59e0b, 0.16)] {
+                        let activity = style.resolve(
+                            background.over_opacity(color, alpha), 0., [style.text_role(), Role::KeyIcon],
+                        );
+                        assert!(activity.minimum_ratios[0] >= if high_contrast { 7. } else { 4.5 });
+                        assert!(activity.minimum_ratios[1] >= 3.);
+                        let track = style.resolve(
+                            ink::wash(activity.background, activity.foregrounds[0], 0.20), 0., [Role::KeyIcon; 2],
+                        );
+                        assert!(track.minimum_ratios[1] >= 3.);
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn small_clock_keeps_the_time_and_splits_only_on_narrow_edges() {

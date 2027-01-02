@@ -9,8 +9,7 @@ impl Painter {
         view: View,
         chrome: &Chrome<'_>,
         area: Rect,
-        ink: u32,
-        accent: u32,
+        style: SmoothInk,
     ) -> Result<()> {
         let capsule = &chrome.scene.capsule;
         let panel = capsule.panel(view, area);
@@ -21,13 +20,18 @@ impl Painter {
         let middle = (left + right) * 0.5;
         let shape = rect(left, top, right, bottom);
         let phase = capsule.phase();
-        let contrast = chrome.palette.is_some_and(|palette| palette.high_contrast);
-        let base = chrome.palette.map_or(0x121520, |palette| palette.plate);
+        let contrast = style.high_contrast;
         let radius = (panel.height.min(panel.width) * 0.46).min(18. + phase * 4.);
-        self.rounded(shape, radius, base, if contrast { 1. } else { 0.97 });
-        if !contrast {
-            self.rounded(shape, radius, accent, 0.16 - 0.1 * phase);
-        }
+        let opacity = if contrast { 1. } else { 0.97 };
+        let base = BackgroundBounds::UNKNOWN.over_opacity(style.base, opacity);
+        self.rounded(shape, radius, style.base, opacity);
+        let background = if contrast { base } else {
+            self.rounded(shape, radius, style.accent, 0.16 - 0.1 * phase);
+            ink::opacity_range(base, style.accent, 0.06, 0.16)
+        };
+        let surface = style.resolve(background, 0., [style.text_role(), Role::KeyIcon]);
+        let [ink, accent] = surface.foregrounds;
+        self.smooth_guard(shape, radius, surface);
         self.rounded_stroke(shape, radius, accent, if contrast { 1. } else { 0.48 }, 1.);
         let Some(card) = capsule.ready() else {
             let center = (top + bottom) * 0.5;
@@ -57,11 +61,8 @@ impl Painter {
             let start = left + 16.;
             let end = right - 16.;
             let bar = bottom - 51.;
-            self.rounded(rect(start, bar, end, bar + 3.), 1.5, ink, 0.23);
-            if progress != 0 {
-                let position = start + (end - start) * f32::from(progress) / 100.;
-                self.rounded(rect(start, bar, position, bar + 3.), 1.5, accent, 1.);
-            }
+            let fill = (end - start) * f32::from(progress) / 100.;
+            self.smooth_track(rect(start, bar, end, bar + 3.), fill, style, surface);
         }
         if card.actions.iter().all(Option::is_none) {
             self.smooth_label(view, rect(left + 9., bottom - 42., right - 9., bottom - 8.), &card.caption, 0, ink)?;
@@ -79,9 +80,15 @@ impl Painter {
             };
             let extent = (bounds.height * 0.5 - 2.).min(half);
             let tile = rect(center - half, row - extent, center + half, row + extent);
-            if hot || primary {
-                self.rounded(tile, extent, accent, if hot { 0.31 } else { 0.18 });
-            }
+            let background = if hot || primary {
+                let alpha = if hot { 0.31 } else { 0.18 };
+                self.rounded(tile, extent, accent, alpha);
+                ink::wash(surface.background, accent, alpha)
+            } else { surface.background };
+            let role = if matches!(choice, Choice::Open(_) | Choice::Focus(_)) { style.text_role() } else { Role::KeyIcon };
+            let button = style.resolve(background, 0., [role, Role::KeyIcon]);
+            self.smooth_guard(tile, extent, button);
+            let ink = button.foregrounds[0];
             if selected || (contrast && (primary || hot)) {
                 self.rounded_stroke(tile, extent, ink, 1., 1.5);
             }

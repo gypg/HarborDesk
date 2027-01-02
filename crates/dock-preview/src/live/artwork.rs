@@ -1,5 +1,5 @@
 //! Same DIPs and premultiplied originals as the reference, sampled at subpixel positions by Direct2D.
-use super::paint::{rect, Painter};
+use super::paint::{indicator_colors, rect, Painter};
 use crate::{chrome::View, scene::Scene};
 pub(super) unsafe fn dock(
     p: &Painter,
@@ -9,6 +9,7 @@ pub(super) unsafe fn dock(
     mirror: bool,
     macos_style: bool,
     is_light: bool,
+    system_text: Option<u32>,
     selected: Option<usize>,
 ) {
     if !s.apps_visible() { return; }
@@ -289,23 +290,22 @@ pub(super) unsafe fn dock(
     if let Some(x) = s.drag_marker {
         p.rounded(map(x - 1.5, s.bar_top() + 2., x + 1.5, reflection - 1.), 1.5, 0x8de6ff, 0.96);
     }
-    // Draw crisp running indicator dots beneath every running app icon (both pinned and live-running segments)
     let mut any_running_dot = false;
     let depth = s.indicator_depth();
     let indicator = |center: f32, half: f32, radius: f32| map(center - half, depth - radius, center + half, depth + radius);
+    let [running, launching, alert] = indicator_colors(is_light, system_text);
+    let rim = (1. / scale).clamp(1., 1.5);
+    let draw_mark = |center, half, radius, (fill, edge)| {
+        p.rounded(indicator(center, half + rim, radius + rim), radius + rim, edge, 1.);
+        p.rounded(indicator(center, half, radius), radius, fill, 1.);
+    };
     for &id in &s.order {
         let attention = s.needs_attention(id);
         if attention || s.launching(id) {
             let slot = s.slots[id];
             let center = slot.x + slot.width * 0.5;
             let half = if attention { 8.0 } else { 5.5 };
-            let color = match (attention, is_light) {
-                (true, true) => 0xd64509,
-                (true, false) => 0xffb24a,
-                (false, true) => 0x0062bc,
-                (false, false) => 0x65d7ff,
-            };
-            p.rounded(indicator(center, half, 2.3), 2.3, color, 1.0);
+            draw_mark(center, half, 2.3, if attention { alert } else { launching });
             any_running_dot = true;
         } else {
             let count = s.window_count(id).min(3);
@@ -313,15 +313,8 @@ pub(super) unsafe fn dock(
             let center = slot.x + slot.width * 0.5;
             for index in 0..count {
                 let position = center + (index as f32 - (count as f32 - 1.0) * 0.5) * 6.5;
-                if !macos_style {
-                    p.rounded(indicator(position, 2.2, 2.2), 2.2, 0xffffff, 0.90);
-                } else if is_light {
-                    p.rounded(indicator(position, 2.4, 2.4), 2.4, 0xffffff, 0.45);
-                    p.rounded(indicator(position, 1.9, 1.9), 1.9, 0x1e2430, 0.84);
-                } else {
-                    p.rounded(indicator(position, 2.5, 2.5), 2.5, 0x000000, 0.42);
-                    p.rounded(indicator(position, 1.9, 1.9), 1.9, 0xf8fafc, 0.96);
-                }
+                let radius = if macos_style { 1.9 } else { 2.2 };
+                draw_mark(position, radius, radius, running);
             }
             any_running_dot |= count != 0;
         }
@@ -329,7 +322,7 @@ pub(super) unsafe fn dock(
     if !any_running_dot {
         if let Some(r) = selected.and_then(|i| s.slots.get(i)) {
             let x = r.x + r.width / 2.;
-            p.rounded(indicator(x, 2., 2.), 2., 0xffffff, 0.85);
+            draw_mark(x, 2., 2., running);
         }
     }
     if v.edge && s.edit.is_some() {
