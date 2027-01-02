@@ -58,11 +58,8 @@ impl Painter {
         self.smooth_label(view, rect(left + inset, title, right - inset, title + row), heading, 4, ink)?;
         self.smooth_label(view, rect(left + 11., title + row, right - 11., title + row * 2.), &card.subtitle, 1, ink)?;
         if let Some(progress) = card.progress {
-            let start = left + 16.;
-            let end = right - 16.;
-            let bar = bottom - 51.;
-            let fill = (end - start) * f32::from(progress) / 100.;
-            self.smooth_track(rect(start, bar, end, bar + 3.), fill, style, surface);
+            let rail = Rail::card([left, top, right, bottom]);
+            self.smooth_track(rail, progress, chrome.scene.smooth_progress.value_dip(view.dpi), style, surface);
         }
         if card.actions.iter().all(Option::is_none) {
             self.smooth_label(view, rect(left + 9., bottom - 42., right - 9., bottom - 8.), &card.caption, 0, ink)?;

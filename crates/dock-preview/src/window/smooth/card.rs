@@ -181,8 +181,9 @@ pub(in crate::window) unsafe fn activate(dock: HWND, choice: Choice) {
         Choice::Focus(running) => {
             with(|ui| {
                 let Some(feed) = &mut ui.smooth_feed else { return };
-                if feed.session.poll(false).0.focus.running() == running {
-                    feed.session.command(Command::Toggle);
+                let Some(session) = feed.session.as_mut() else { return };
+                if session.poll(false).0.focus.running() == running {
+                    session.command(Command::Toggle);
                 }
                 poll(ui);
             });

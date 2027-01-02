@@ -2,8 +2,12 @@ mod capsule;
 pub(super) mod custom;
 mod modules;
 pub(crate) mod plates;
+pub(crate) mod progress;
+#[cfg(test)]
+mod progress_scene_tests;
 pub(crate) use capsule::{Capsule, Card, Choice};
 use super::{Rect, Scene, WIDTH};
+use crate::chrome::View;
 use crate::pin_art::PinArt;
 use harbor_app_preferences::smooth_layout::{Item, Module, Order, Section};
 #[cfg(test)]
@@ -200,6 +204,31 @@ impl Scene {
     pub(crate) fn smooth_areas(&self) -> Option<Areas> {
         self.smooth.as_ref()?;
         Some(self.areas_with_pins(self.smooth_pins.len()))
+    }
+
+    pub(crate) fn smooth_progress_rail(&self, view: View) -> Option<(progress::Surface, progress::Rail, u8)> {
+        let status = self.smooth.as_ref()?;
+        let expanded = self.capsule.phase() > 0.;
+        let percent = if expanded {
+            self.capsule.ready()?.progress?
+        } else {
+            if !status.active { return None; }
+            status.progress?
+        };
+        let areas = self.smooth_areas()?;
+        let (_, area) = areas.all().find(|(zone, _)| *zone == Zone::Activity)?;
+        if expanded {
+            let panel = self.capsule.panel(view, area);
+            let rail = progress::Rail::card([
+                panel.x, panel.y, panel.x + panel.width, panel.y + panel.height,
+            ]);
+            Some((progress::Surface::Card, rail, percent))
+        } else {
+            let bounds = view.dip_rect(area.x, area.y, area.x + area.width, area.y + area.height);
+            let vertical = matches!(view.dock_edge,
+                harbor_dock_core::reflection::Edge::Left | harbor_dock_core::reflection::Edge::Right);
+            Some((progress::Surface::Compact, progress::Rail::compact(bounds, vertical), percent))
+        }
     }
 
     pub(crate) fn check_capsule_space(&mut self) {

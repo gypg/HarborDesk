@@ -101,7 +101,7 @@ impl Spring {
             return false;
         }
         if dt <= 0.0 {
-            return self.value != target;
+            return self.value != target || self.velocity != 0.0;
         }
         let decay = zeta * omega;
         let frequency = omega * (1.0 - zeta * zeta).sqrt();

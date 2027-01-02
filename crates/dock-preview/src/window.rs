@@ -435,13 +435,19 @@ unsafe fn refresh(h: HWND) {
         edge_host::fallback(h, e);
     }
     if edge_host::active() {
-        let v = view(h);
-        if let Some(Ok(())) = live_paint(v, true) {
+        let frame_view = view(h);
+        prepare_smooth_progress(h, frame_view);
+        if let Some(Ok(())) = live_paint(frame_view, true) {
             telemetry::finish("layered");
             return;
         }
     }
     InvalidateRect(h, null(), 0);
+}
+unsafe fn prepare_smooth_progress(dock: HWND, frame_view: View) {
+    if with(|ui| smooth::progress::prepare(ui, frame_view)) == Some(true) {
+        animate(dock);
+    }
 }
 unsafe fn animate(h: HWND) {
     let timer_ms = with(|u| {
@@ -1116,13 +1122,15 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         WM_PAINT => {
             let mut ps = zeroed();
             let dc = BeginPaint(h, &mut ps);
+            let frame_view = view(h);
+            prepare_smooth_progress(h, frame_view);
             if edge_host::active() {
-                let _ = live_paint(view(h), true);
+                let _ = live_paint(frame_view, true);
                 EndPaint(h, &ps);
                 telemetry::finish("layered");
                 return 0;
             }
-            if let Err(e) = render_to(h, dc, view(h)) {
+            if let Err(e) = render_to(h, dc, frame_view) {
                 let mut r = ps.rcPaint;
                 DrawTextW(dc, wide(&e).as_ptr(), -1, &mut r, DT_LEFT | DT_WORDBREAK);
             }

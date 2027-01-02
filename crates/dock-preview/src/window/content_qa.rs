@@ -35,6 +35,8 @@ pub(super) unsafe fn query(dock: HWND, selector: usize, index: isize) -> isize {
                 horizontal as u16 as isize | ((vertical as u16 as isize) << 16)
             }),
         11 => viewport.dpi as isize,
+        #[cfg(feature = "content-qa")]
+        12..=18 => smooth::owned_query(ui, selector),
         _ => -2,
     })
     .unwrap_or(-2)

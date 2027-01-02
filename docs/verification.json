@@ -1,9 +1,9 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.3.1",
-  "binary_sha256": "6a9fa4dc738c31c9429244be6216f55ceb8d021e2d15ebc8f16d7bbe69bf0bc5",
-  "binary_bytes": 28558848,
+  "version": "HarborDesk Dock 1.3.2",
+  "binary_sha256": "028a852e9b94385bc48b9134cc8a60787338348849ca1903758486e0a50034fb",
+  "binary_bytes": 28559360,
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -17,7 +17,8 @@
   "workspace_tests": {
     "scope": "targeted",
     "test_threads": 1,
-    "harbor_dock_preview_smooth_contrast_content_qa": { "passed": 75, "failed": 0, "ignored": 0, "filtered": 195 },
+    "harbor_dock_core_spring_interruptions": { "passed": 9, "failed": 0, "ignored": 0, "filtered": 0 },
+    "harbor_dock_preview_smooth_content_qa": { "passed": 80, "failed": 0, "ignored": 0, "filtered": 211 },
     "harbor_studio_rollback": { "passed": 4, "failed": 0, "filtered": 245 },
     "harbor_studio_published_delta": { "passed": 1, "failed": 0, "filtered": 248 }
   },
@@ -26,49 +27,42 @@
     "release_build": true,
     "diagnostics": ["--version", "--build-info", "--studio-check", "--try --build-info"],
     "release_channel": "stable",
-    "contrast_unit_tests": {
-      "minimum_ratios": { "text": 4.5, "key_icon": 3.0, "high_contrast_text": 7.0 },
-      "colors": ["light", "dark", "system", "unknown background bounds"],
-      "cache_key_checks": true
-    },
+    "progress_cases": ["reversals", "0/50/100", "DPI", "four edges", "activity replacement", "reduced motion", "high contrast", "stable hit targets"],
     "isolated_desktop": {
       "system": "Windows 10 19045, private Win32 desktop, WebView2",
       "normal_exits": 3,
       "stable_only_by_default": true,
       "channel_selection_persisted_in_both_directions": true,
       "rollback_choices": 10,
-      "rollback_default": "1.3.0",
+      "rollback_default": "1.3.1",
       "rollback_review_opened": true
     },
     "separate_content_qa_build": {
-      "scope": "Private 60 Hz desktop, default and custom Smooth layouts, islands and joined, transparent and frosted",
-      "glass_captures": 20,
-      "capture_method": "Flattened PrintWindow RGB; two most common colors in each annotated glyph region over black",
-      "measured_frames": 8,
-      "glyph_regions_per_build": 32,
-      "below_threshold_before_after": [6, 0],
-      "minimum_text_ratio_before_after": [2.78657, 4.7356],
-      "minimum_icon_ratio_before_after": [1.63113, 3.12656],
-      "visible_pixel_failures": 0,
-      "normal_glass_exits": 2,
+      "scope": "Private 60 Hz desktop, Smooth, controlled in-memory music and download events, 96 DPI",
+      "progress_rail_px": 134,
+      "music": { "state_samples": 172, "fractional_intermediate": 17, "settled": 147 },
+      "download": { "state_samples": 172, "fractional_intermediate": 13, "settled": 144 },
       "screening": {
         "rounds": 1,
-        "baseline": "1.3.0",
-        "hover_p95_ms_before_after": [20.1215, 20.3954],
-        "expand_collapse_p95_ms_before_after": [23.4931, 25.9195],
-        "expand_collapse_retest_rounds": 3,
-        "expand_collapse_retest_median_p95_ms_before_after": [24.4288, 24.0935],
-        "idle_cpu_pct_before_after": [0, 0],
+        "baseline": "1.3.1 with matching QA inputs",
+        "warmup_seconds": 30,
+        "measurement_seconds": 60,
+        "intervals": "Content frame intervals including periods waiting for the next event",
+        "music_p95_ms_before_after": [127.8656, 126.5443],
+        "download_p95_ms_before_after": [1261.6358, 1079.1415],
+        "hover_p95_ms_before_after": [20.3954, 19.4737],
+        "expand_collapse_p95_ms_before_after": [25.9195, 24.2208],
+        "idle_cpu_pct_before_after": [0, 0.00163],
         "idle_commits_per_minute_before_after": [1, 1]
       }
     },
     "isolated_update": {
-      "target": "1.3.1",
+      "target": "1.3.2",
       "deltas": [
         {
-          "source": "1.3.0",
-          "bytes": 2242455,
-          "sha256": "1cd4f86c0b4beaf3c8ed14b0478db3d37471e1c2179954b6112228aedd3d9b8e"
+          "source": "1.3.1",
+          "bytes": 2051483,
+          "sha256": "1cdc215ff28c9db6ad608b4f38848a2bb72b772465cbd9f27c758668585e2142"
         }
       ],
       "restored_byte_exact": true,

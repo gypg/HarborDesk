@@ -59,6 +59,7 @@ pub struct Scene {
     pub drag_marker: Option<f32>,
     pub macos_style: bool,
     pub(crate) smooth: Option<smooth::Status>,
+    pub(crate) smooth_progress: smooth::progress::Progress,
     pub(crate) smooth_joined: bool,
     pub(crate) section_order: harbor_app_preferences::smooth_layout::Order,
     pub(crate) hidden_modules: Vec<harbor_app_preferences::smooth_layout::Module>,
@@ -226,6 +227,7 @@ impl Scene {
         }
         self.macos_style = style == DockStyle::Classic;
         self.smooth = (style == DockStyle::Smooth).then(smooth::Status::default);
+        self.smooth_progress = Default::default();
         self.custom = None;
         self.readings = Default::default();
         self.capsule = Default::default();
@@ -336,6 +338,7 @@ impl Scene {
             drag_marker: None,
             macos_style: false,
             smooth: None,
+            smooth_progress: Default::default(),
             smooth_joined: false,
             section_order: harbor_app_preferences::smooth_layout::DEFAULT_ORDER,
             hidden_modules: Vec::new(),
@@ -565,6 +568,7 @@ impl Scene {
         let mut base = Self::from_cached_layout(layout, &cache);
         base.macos_style = was_macos;
         base.smooth = self.smooth.take();
+        base.smooth_progress = std::mem::take(&mut self.smooth_progress);
         base.smooth_joined = self.smooth_joined;
         base.section_order = self.section_order;
         base.hidden_modules = std::mem::take(&mut self.hidden_modules);
@@ -890,6 +894,7 @@ impl Scene {
         let max_scale = self.max_scale();
         let reach = if self.macos_style { 2.6 } else if self.smooth.is_some() { 1.6 } else { dock::REACH };
         let mut moving = self.capsule.step(clamped_dt, reduced);
+        moving |= self.smooth_progress.step(dt, reduced);
         for (p, &i) in self.order.iter().enumerate() {
             let k = self.kinds[p];
             let slot = self.rest[p];

@@ -1,6 +1,9 @@
 pub(super) mod card;
+#[cfg(feature = "content-qa")]
+mod owned_feed;
 mod extras;
 pub(super) mod pins;
+pub(super) mod progress;
 pub(crate) mod readings;
 use super::*;
 use crate::scene::smooth::{Status, StatusKind, Zone};
@@ -45,7 +48,7 @@ pub(super) fn target(zone: Zone, revision: u64) -> input::Target {
 }
 
 pub(super) struct Feed {
-    session: Session,
+    session: Option<Session>,
     frame: Frame,
     local: Option<LocalMediaObserver>,
     system: Option<SystemMediaObserver>,
@@ -53,12 +56,14 @@ pub(super) struct Feed {
     track: Option<SystemMediaInfo>,
     wheel: MediaWheel,
     feedback: Option<(u64, Instant, String)>,
+    #[cfg(feature = "content-qa")]
+    owned: owned_feed::State,
 }
 
 impl Default for Feed {
     fn default() -> Self {
         Self {
-            session: Session::default(),
+            session: (!cfg!(feature = "content-qa")).then(Session::default),
             frame: Frame::default(),
             local: (!cfg!(feature = "content-qa")).then(LocalMediaObserver::start).flatten(),
             system: (!cfg!(feature = "content-qa")).then(SystemMediaObserver::start).flatten(),
@@ -66,6 +71,8 @@ impl Default for Feed {
             track: None,
             wheel: MediaWheel::default(),
             feedback: None,
+            #[cfg(feature = "content-qa")]
+            owned: owned_feed::State::default(),
         }
     }
 }
@@ -179,6 +186,16 @@ fn attention(scene: &Scene) -> Option<&str> {
     scene.order.iter().copied().find(|slot| scene.needs_attention(*slot)).map(|slot| scene.name(slot))
 }
 
+#[cfg(feature = "content-qa")]
+pub(super) unsafe fn owned_event(dock: HWND, operation: WPARAM, value: LPARAM) -> LRESULT {
+    unsafe { owned_feed::dispatch(dock, operation, value) }
+}
+
+#[cfg(feature = "content-qa")]
+pub(super) fn owned_query(ui: &Ui, selector: usize) -> isize {
+    owned_feed::query(ui, selector)
+}
+
 pub(super) fn poll(ui: &mut Ui) -> bool {
     let readings_changed = readings::poll(ui);
     if !ui.scene.shows_module(Module::Activity) {
@@ -195,8 +212,10 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
         ui.scene.capsule = Default::default();
     } else {
         let feed = ui.smooth_feed.get_or_insert_with(Feed::default);
-        feed.frame = feed.session.poll(false).0;
-        feed.refresh_media();
+        if let Some(session) = feed.session.as_mut() {
+            feed.frame = session.poll(false).0;
+            feed.refresh_media();
+        }
     }
     sync_status(ui) || reset_card || readings_changed
 }
@@ -416,7 +435,9 @@ unsafe fn popup_at(dock: HWND, id: u32, rect: RECT) {
     with(|ui| {
         let Some(feed) = &mut ui.smooth_feed else { return };
         if selected == FOCUS {
-            feed.session.command(Command::Toggle);
+            if let Some(session) = feed.session.as_mut() {
+                session.command(Command::Toggle);
+            }
         } else if let Some(track) = feed.track.as_ref().filter(|track| Some(track.target) == target) {
             let action = match selected {
                 PREVIOUS => MusicAction::Previous,
@@ -456,7 +477,7 @@ pub(super) unsafe fn check_capsule(dock: HWND) -> Result<(), String> {
         ui.reduced = false;
         ui.policy.pause_background_effects = false;
         ui.smooth_feed = Some(Feed {
-            session: Session::open(&profile),
+            session: Some(Session::open(&profile)),
             frame: Frame::default(),
             local: Some(LocalMediaObserver::start().unwrap()),
             system: None,
@@ -464,6 +485,8 @@ pub(super) unsafe fn check_capsule(dock: HWND) -> Result<(), String> {
             track: None,
             wheel: MediaWheel::default(),
             feedback: None,
+            #[cfg(feature = "content-qa")]
+            owned: owned_feed::State::default(),
         });
         assert!(poll(ui));
         let status = ui.scene.smooth.as_ref().unwrap();

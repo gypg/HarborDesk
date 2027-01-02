@@ -3,7 +3,7 @@ mod extras;
 mod ink;
 use super::contrast::{BackgroundBounds, Foreground, Layer, Resolution, Role};
 use super::*;
-use crate::scene::smooth::{plates, Status, StatusKind, Zone};
+use crate::scene::smooth::{plates, progress::Rail, Status, StatusKind, Zone};
 
 #[derive(Clone, Copy)]
 struct SmoothInk {
@@ -201,7 +201,8 @@ impl Painter {
                     self.smooth_card(view, chrome, area, style)?;
                 } else {
                     let bounds = rect(left, top, right, bottom);
-                    self.smooth_message(view, bounds, status, style, hover, background_for)?;
+                    let animated = chrome.scene.smooth_progress.value_dip(view.dpi);
+                    self.smooth_message(view, bounds, status, animated, style, hover, background_for)?;
                 }
                 continue;
             }
@@ -316,13 +317,16 @@ impl Painter {
 
     unsafe fn smooth_track(
         &self,
-        rail: D2D_RECT_F,
-        fill: f32,
+        geometry: Rail,
+        percent: u8,
+        animated: Option<f32>,
         style: SmoothInk,
         surface: Resolution<2>,
     ) {
-        if rail.right <= rail.left { return; }
-        let radius = (rail.bottom - rail.top) * 0.5;
+        if geometry.width <= 0. { return; }
+        let fill = geometry.fill(percent, animated);
+        let rail = rect(geometry.left, geometry.top, geometry.left + geometry.width, geometry.top + geometry.height);
+        let radius = geometry.height * 0.5;
         let ink = surface.foregrounds[0];
         let background = ink::wash(surface.background, ink, 0.20);
         let track = style.resolve(background, 0., [Role::KeyIcon; 2]);
@@ -339,6 +343,7 @@ impl Painter {
         view: View,
         area: D2D_RECT_F,
         status: &Status,
+        animated: Option<f32>,
         style: SmoothInk,
         hover: bool,
         background_for: impl Fn(D2D_RECT_F) -> BackgroundBounds,
@@ -429,13 +434,8 @@ impl Painter {
             self.smooth_label(view, rect(text_left, pill.top + 1., pill.right - 5., text_bottom), title, 0, ink)?;
         }
         if let Some(progress) = status.progress {
-            let start = pill.left + 11.;
-            let end = pill.right - 11.;
-            if end > start {
-                let fill = (end - start) * (progress as f32 / 100.);
-                let track_y = pill.bottom - 6.5;
-                self.smooth_track(rect(start, track_y, end, track_y + 2.8), fill, style, surface);
-            }
+            let rail = Rail::compact([area.left, area.top, area.right, area.bottom], vertical_strip);
+            self.smooth_track(rail, progress, animated, style, surface);
         }
         Ok(())
     }
