@@ -61,6 +61,9 @@ pub struct Scene {
     pub(crate) smooth: Option<smooth::Status>,
     pub(crate) section_order: harbor_app_preferences::smooth_layout::Order,
     pub(crate) hidden_modules: Vec<harbor_app_preferences::smooth_layout::Module>,
+    pub(crate) smooth_items: Vec<harbor_app_preferences::smooth_layout::Item>,
+    custom: Option<smooth::custom::Geometry>,
+    pub(crate) readings: smooth::Readings,
     pub(crate) capsule: smooth::Capsule,
     pub(crate) smooth_hover: Option<smooth::Zone>,
     pub(crate) smooth_pins: std::sync::Arc<[smooth::Pin]>,
@@ -96,6 +99,8 @@ impl Scene {
     fn tile_width(&self, tile: Tile, scale: f32) -> f32 {
         if tile == Tile::Separator {
             1.0
+        } else if self.custom.is_some() {
+            self.icon_base() * scale.min(self.max_scale())
         } else {
             self.icon_base() * scale
         }
@@ -110,7 +115,7 @@ impl Scene {
     fn rest_left(&self) -> f32 {
         let width = self.rest_width();
         if self.smooth.is_some() {
-            self.smooth_apps_left(width)
+            self.smooth_apps_left(width, true)
         } else {
             ((self.canvas_width - width) / 2.0).max(0.0)
         }
@@ -147,7 +152,7 @@ impl Scene {
         let width = self.rest_width();
         let fixed = 2. * self.pad_size() + self.kinds.iter().filter(|tile| **tile == Tile::Separator).count() as f32;
         let available = if self.smooth.is_some() {
-            self.fit_smooth(width)
+            self.fit_smooth(width, fixed)
         } else {
             let content_canvas = self.strip.content_canvas(width, limit);
             self.canvas_width = content_canvas.max(self.strip.requested_length());
@@ -220,6 +225,8 @@ impl Scene {
         }
         self.macos_style = style == DockStyle::Classic;
         self.smooth = (style == DockStyle::Smooth).then(smooth::Status::default);
+        self.custom = None;
+        self.readings = Default::default();
         self.capsule = Default::default();
         self.smooth_hover = None;
         self.smooth_pins = Default::default();
@@ -330,6 +337,9 @@ impl Scene {
             smooth: None,
             section_order: harbor_app_preferences::smooth_layout::DEFAULT_ORDER,
             hidden_modules: Vec::new(),
+            smooth_items: harbor_app_preferences::smooth_layout::DEFAULT_ITEMS.to_vec(),
+            custom: None,
+            readings: Default::default(),
             capsule: Default::default(),
             smooth_hover: None,
             smooth_pins: Default::default(),
@@ -555,6 +565,8 @@ impl Scene {
         base.smooth = self.smooth.take();
         base.section_order = self.section_order;
         base.hidden_modules = std::mem::take(&mut self.hidden_modules);
+        base.smooth_items = std::mem::take(&mut self.smooth_items);
+        base.readings = std::mem::take(&mut self.readings);
         base.capsule = std::mem::take(&mut self.capsule);
         base.smooth_hover = self.smooth_hover;
         base.smooth_pins = std::mem::take(&mut self.smooth_pins);
@@ -658,7 +670,7 @@ impl Scene {
         }
     }
     pub fn insertion(&self, x: f32, y: f32, skip: Option<usize>) -> Option<usize> {
-        if !self.apps_visible() { return None; }
+        if !self.in_app_lane(x) { return None; }
         let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.0);
         let rest_left = self.rest_left();
         let rest_right = rest_left + self.rest_width();
@@ -684,7 +696,7 @@ impl Scene {
     /// (strictly before divider `4`). Used when dragging a middle-segment running
     /// app leftward to pin it onto the Dock.
     pub fn left_segment_insertion(&self, x: f32, y: f32) -> Option<(usize, f32)> {
-        if !self.apps_visible() { return None; }
+        if !self.in_app_lane(x) { return None; }
         let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.0);
         let gap = self.gap_size();
         if !(top_reach..=HEADROOM + BAR_HEIGHT).contains(&y) {
@@ -723,7 +735,7 @@ impl Scene {
     /// Running-app insertion index, marker and scene gap position. Both dividers
     /// bound the target so system tools and pinned items keep their own order.
     pub fn running_insertion(&self, x: f32, y: f32, skip: usize) -> Option<(usize, f32, usize)> {
-        if !self.apps_visible() { return None; }
+        if !self.in_app_lane(x) { return None; }
         self.running_key(skip)?;
         let end = self.running_divider_id?;
         let left = self.rest_rect_for_id(4)?;
@@ -769,7 +781,7 @@ impl Scene {
                 .map(|(&id, &k)| self.tile_width(k, self.scales[id].value))
                 .sum::<f32>();
         self.left = if self.smooth.is_some() {
-            self.smooth_apps_left(self.width)
+            self.smooth_apps_left(self.width, false)
         } else {
             self.anchor.value.clamp(0., (self.canvas_width - self.width).max(0.))
         };
@@ -810,7 +822,7 @@ impl Scene {
         if self.drag_gap_pos == Some(self.order.len()) {
             gap_center = Some(self.left + x + (gap_extra - gap) * 0.5);
         }
-        self.drag_marker = if self.drag_gap_pos.is_some() {
+        self.drag_marker = if self.drag_gap_pos.is_some() && self.apps_visible() {
             gap_center
         } else {
             None
@@ -835,7 +847,7 @@ impl Scene {
         q
     }
     pub fn hit(&self, x: f32, y: f32) -> Option<usize> {
-        if !self.apps_visible() { return None; }
+        if !self.in_app_lane(x) { return None; }
         let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.);
         let gap = self.gap_size();
         if !(top_reach..=HEADROOM + BAR_HEIGHT).contains(&y)
@@ -852,7 +864,7 @@ impl Scene {
     pub fn pointer(&mut self, pos: Option<(f32, f32)>) -> bool {
         let old = (self.pointer, self.hot, self.smooth_hover);
         self.smooth_hover = pos.and_then(|(along, depth)| self.smooth_hit(along, depth));
-        let pos = pos.filter(|_| self.apps_visible());
+        let pos = pos.filter(|(along, _)| self.in_app_lane(*along));
         let bar_top = self.bar_top();
         let top_reach = bar_top - self.icon_base() * (self.max_scale() - 1.);
         self.pointer = pos.filter(|&(x, y)| {

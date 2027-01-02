@@ -55,9 +55,16 @@ unsafe fn install(h: HWND, layout: Layout, selected: Option<Key>) {
     let pick = selected.and_then(|k| scene.handle(k));
     with(|u| {
         u.layout = layout;
-        scene.set_smooth_layout(u.scene.section_order, std::mem::take(&mut u.scene.hidden_modules));
+        scene.set_smooth_layout(
+            u.scene.section_order,
+            std::mem::take(&mut u.scene.hidden_modules),
+            std::mem::take(&mut u.scene.smooth_items),
+        );
         scene.fit_strip(u.scene.strip);
         scene.smooth = u.scene.smooth.take();
+        scene.readings = std::mem::take(&mut u.scene.readings);
+        scene.smooth_pins = std::mem::take(&mut u.scene.smooth_pins);
+        scene.pin_revision = u.scene.pin_revision.wrapping_add(1);
         u.scene = scene;
         u.selected = pick.filter(|_| u.scene.apps_visible());
         u.running_signature.clear();

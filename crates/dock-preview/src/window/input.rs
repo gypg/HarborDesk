@@ -84,7 +84,7 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
         pin_ui::FinishOutcome::Pinned(End::Move { key, to }) => pin_ui::apply_move(h, key, to),
         pin_ui::FinishOutcome::Pinned(End::Click(k)) => {
             if let Some(id) = with(|u| u.scene.handle(k)).flatten() {
-                activate(h, id);
+                click_item(h, id);
             }
         }
         pin_ui::FinishOutcome::Pinned(End::Cancel) => {
@@ -109,14 +109,13 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
             if let (Some(Target::Item(a)), Some(Target::Item(b))) = (down, hit) {
                 if a == b
                     && with(|u| {
-                        u.last_click_recent = u.scene.is_recent(a);
-                        u.last_click_recent
+                        u.scene.is_recent(a)
                             || u.scene.running_hwnd(a).is_some()
                             || u.scene.is_tray(a)
                             || u.scene.is_trash(a)
                     }) == Some(true)
                 {
-                    activate(h, a);
+                    click_item(h, a);
                     return;
                 }
             }
@@ -127,6 +126,13 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
         }
     }
 }
+unsafe fn click_item(dock: HWND, slot: usize) {
+    with(|ui| {
+        ui.suppress_app_double_click = ui.scene.is_recent(slot) || ui.scene.running_target(slot).is_some();
+    });
+    activate(dock, slot);
+}
+
 pub(super) unsafe fn activate(h: HWND, i: usize) {
     feedback::launch(h, i);
     if with(|u| u.scene.is_trash(i)).unwrap_or(false) {

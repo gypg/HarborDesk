@@ -1,4 +1,5 @@
 mod card;
+mod extras;
 use super::*;
 use crate::scene::smooth::{Status, StatusKind, Zone};
 
@@ -63,8 +64,8 @@ impl Painter {
                 Mode::Transparent => 0.52,
             }
         };
-        for area in areas.islands.into_iter().filter(|area| area.width > 0.) {
-            let radius = (area.height - 4.) / 2.;
+        for area in areas.islands.into_iter().chain(areas.entry).filter(|area| area.width > 4.) {
+            let radius = (area.height.min(area.width) - 4.) / 2.;
             let plate = rect(area.x + 2., area.y + 2., area.x + area.width - 2., area.y + area.height - 2.);
             let shadow = rect(plate.left - 1., plate.top + 1., plate.right + 1., plate.bottom + 2.);
             self.rounded(shadow, radius + 1., 0x05091b, if light { 0.12 } else { 0.24 });
@@ -181,6 +182,10 @@ impl Painter {
                     }
                 }
                 Zone::Activity => {}
+                Zone::Apps | Zone::Clock | Zone::Weather | Zone::Resources | Zone::Wallpaper
+                | Zone::Desktops | Zone::More => {
+                    self.smooth_extra(view, chrome, zone, rect(left, top, right, bottom), ink, accent)?;
+                }
             }
         }
         Ok(())

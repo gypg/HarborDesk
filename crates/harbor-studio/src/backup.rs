@@ -297,6 +297,9 @@ mod tests {
         let name = "Layout/smooth-layout.json";
         assert!(check(name, &sections.replace("status", "apps")).is_err());
         assert!(check(name, &sections.replace(":1,", ":2,")).is_err());
+        let custom = r#"{"version":2,"order":["status","tools","apps"],"hidden":[],"items":[{"module":"builtin.clock","section":"apps","width":80,"compact":true}]}"#;
+        assert!(check(name, custom).is_ok());
+        assert!(check(name, &custom.replace(":80,", ":10,")).is_err());
         fs::create_dir(root.join("Layout")).unwrap();
         fs::write(root.join(name), sections).unwrap();
         let archive = local.join("日常备份.hdbak");

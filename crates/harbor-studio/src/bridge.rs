@@ -1119,7 +1119,7 @@ impl StudioBridge {
                     return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"请选择有效的 Smooth 分区和模块"}));
                 };
                 if let Err(error) = harbor_app_preferences::smooth_layout::save_from_env(
-                    &layout.revision, layout.order, layout.hidden,
+                    &layout.revision, layout.order, layout.hidden, layout.items,
                 ) {
                     return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error,
                         "state":self.full_state_json()}));
@@ -4601,6 +4601,7 @@ struct SmoothLayoutEdit {
     revision: String,
     order: harbor_app_preferences::smooth_layout::Order,
     hidden: Vec<harbor_app_preferences::smooth_layout::Module>,
+    items: Vec<harbor_app_preferences::smooth_layout::Item>,
 }
 
 #[derive(Deserialize)]
@@ -5954,7 +5955,21 @@ mod tests {
         ] {
             assert!(serde_json::from_value::<SmoothLayoutEdit>(invalid).is_err());
         }
-        let valid = json!({"revision":"current","order":["apps","tools","status"],"hidden":["builtin.search"]});
+        let valid = json!({
+            "revision":"current","order":["apps","tools","status"],"hidden":["builtin.search"],
+            "items":[{"module":"builtin.search","section":"status","width":50,"compact":true}]
+        });
+        for (field, replacement) in [
+            ("order", json!(["tools","apps","other"])),
+            ("hidden", json!(["unknown"])),
+            ("items", json!([{"module":"builtin.search","section":"tools","width":0}])),
+            ("items", json!([{"module":"unknown","section":"tools","width":0,"compact":false}])),
+            ("path", json!("other")),
+        ] {
+            let mut invalid = valid.clone();
+            invalid[field] = replacement;
+            assert!(serde_json::from_value::<SmoothLayoutEdit>(invalid).is_err());
+        }
         assert!(serde_json::from_value::<SmoothLayoutEdit>(valid).is_ok());
     }
 

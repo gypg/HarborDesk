@@ -230,7 +230,7 @@ pub(in crate::window) fn hint(ui: &Ui) -> Option<(Rect, String)> {
         Zone::Overflow(count) => format!("{} · +{count}", tr(language, "常用托盘", "常用托盤", "Favorites")),
         Zone::Tray => tr(language, "后台托盘 · 设置常用", "後台托盤 · 設定常用", "Tray · Edit favorites").to_owned(),
         Zone::Edit => tr(language, "编辑 Smooth 布局", "編輯 Smooth 佈局", "Edit Smooth layout").to_owned(),
-        _ => return None,
+        _ => super::extras::hint(zone, language)?,
     };
     let (_, area) = ui.scene.smooth_areas()?.all().find(|(candidate, _)| *candidate == zone)?;
     Some((area, text))

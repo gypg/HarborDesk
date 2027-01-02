@@ -1,8 +1,12 @@
 mod capsule;
+pub(super) mod custom;
+mod modules;
 pub(crate) use capsule::{Capsule, Card, Choice};
 use super::{Rect, Scene, WIDTH};
 use crate::pin_art::PinArt;
-use harbor_app_preferences::smooth_layout::{Module, Order, Section};
+use harbor_app_preferences::smooth_layout::{Item, Module, Order, Section};
+#[cfg(test)]
+use harbor_app_preferences::smooth_layout::DEFAULT_ITEMS;
 use harbor_dock_pins::Program;
 use harbor_studio::tray_popup::favorites::Favorite;
 
@@ -32,6 +36,14 @@ pub(crate) struct Status {
     pub beat: u8,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Readings {
+    pub clock: String,
+    pub weather: String,
+    pub cpu: String,
+    pub memory: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Zone {
     Edit,
@@ -43,18 +55,28 @@ pub(crate) enum Zone {
     Overflow(usize),
     Activity,
     Controls,
+    Apps,
+    Clock,
+    Weather,
+    Resources,
+    Wallpaper,
+    Desktops,
+    More,
 }
 
 pub(crate) struct Areas {
     pub islands: [Rect; 3],
     pub buttons: [(Zone, Rect); 6],
     pub can_expand: bool,
+    pub entry: Option<Rect>,
+    extra: [Option<(Zone, Rect)>; 7],
     pins: [Option<(Zone, Rect)>; VISIBLE + 1],
 }
 
 impl Areas {
     pub(crate) fn all(&self) -> impl Iterator<Item = (Zone, Rect)> + '_ {
         self.buttons.iter().copied().filter(|(_, area)| area.width > 0.)
+            .chain(self.extra.iter().flatten().copied())
             .chain(self.pins.iter().flatten().copied())
     }
 
@@ -84,10 +106,13 @@ impl Scene {
     }
 
     pub(super) fn smooth_minimum(&self, width: f32) -> f32 {
+        if !custom::uses_legacy_geometry(&self.smooth_items) {
+            return self.smooth_span().min(56.);
+        }
         (width + 2. * self.right_wing() + CLEARANCE).min(self.smooth_span())
     }
 
-    pub(super) fn fit_smooth(&mut self, width: f32) -> f32 {
+    pub(super) fn fit_smooth(&mut self, width: f32, fixed: f32) -> f32 {
         let span = self.smooth_span();
         let requested = if self.strip.size.length == 0 {
             if self.strip.span > 0. { span - 32. } else { span }
@@ -95,34 +120,60 @@ impl Scene {
             self.strip.requested_length()
         };
         self.canvas_width = requested.max(self.smooth_minimum(width)).min(span);
+        self.custom = None;
+        if !custom::uses_legacy_geometry(&self.smooth_items) {
+            return self.fit_modules(width, fixed);
+        }
         self.canvas_width - 2. * self.right_wing() - CLEARANCE
     }
 
     #[cfg(test)]
     pub(crate) fn set_section_order(&mut self, order: Order) {
-        self.set_smooth_layout(order, Vec::new());
+        self.set_smooth_layout(order, Vec::new(), DEFAULT_ITEMS.to_vec());
     }
 
-    pub(crate) fn set_smooth_layout(&mut self, order: Order, hidden: Vec<Module>) {
+    pub(crate) fn set_smooth_layout(&mut self, order: Order, hidden: Vec<Module>, items: Vec<Item>) {
         self.section_order = order;
         self.hidden_modules = hidden;
+        self.smooth_items = items;
         if self.smooth.is_some() {
             self.capsule = Capsule::default();
             self.pin_revision = self.pin_revision.wrapping_add(1);
             self.pointer(None);
+            self.fit_contents(self.canvas_width);
             self.layout();
         }
     }
 
     pub(crate) fn shows_module(&self, module: Module) -> bool {
-        self.smooth.is_some() && !self.hidden_modules.contains(&module)
+        self.smooth.is_some() && self.smooth_items.iter().any(|item| item.module == module)
+            && !self.hidden_modules.contains(&module)
     }
 
     pub(crate) fn apps_visible(&self) -> bool {
+        if let Some(layout) = &self.custom {
+            return matches!(layout.apps_frame(self.width, self.width), custom::AppsFrame::Slots { .. });
+        }
         self.smooth.is_none() || self.shows_module(Module::Apps)
     }
 
-    pub(super) fn smooth_apps_left(&self, width: f32) -> f32 {
+    pub(super) fn in_app_lane(&self, along: f32) -> bool {
+        if let Some(layout) = &self.custom {
+            return matches!(layout.apps_frame(self.width, self.width),
+                custom::AppsFrame::Slots { lane, .. } if (lane.along..lane.end()).contains(&along));
+        }
+        self.apps_visible()
+    }
+
+    pub(super) fn smooth_apps_left(&self, width: f32, resting: bool) -> f32 {
+        if let Some(layout) = &self.custom {
+            return match layout.apps_frame(width, self.width) {
+                custom::AppsFrame::Slots { rest_start, live_start, .. } => {
+                    if resting { rest_start } else { live_start }
+                }
+                _ => 0.,
+            };
+        }
         let spare = (self.canvas_width - width).max(0.);
         match self.section_order {
             [Section::Apps, ..] => 0.,
@@ -162,6 +213,9 @@ impl Scene {
     }
 
     fn areas_with_pins(&self, count: usize) -> Areas {
+        if let Some(layout) = &self.custom {
+            return self.module_areas(layout, count);
+        }
         let step = (self.left_wing() - 12.) / 3.;
         let tools = [Module::Launcher, Module::Search, Module::Overview];
         let visible_tools = tools.iter().filter(|module| self.shows_module(**module)).count();
@@ -222,6 +276,8 @@ impl Scene {
         let controls = Rect { x: message.x + message_w, width: controls_w, ..end };
         let mut areas = Areas {
             islands: [start, apps, end],
+            entry: None,
+            extra: [None; 7],
             pins,
             can_expand,
             buttons: [
@@ -297,11 +353,11 @@ mod tests {
             scene.fit_strip(Strip { size: DockSize { scale, length: 0, thickness: 100 }, span });
             let pinned = scene.order.clone();
             for order in permutations() {
-                for mask in 0..(1 << BUILTIN_MODULES.len()) {
-                    let hidden = BUILTIN_MODULES.iter().enumerate()
-                        .filter_map(|(index, module)| (mask & (1 << index) != 0).then_some(*module))
+                for mask in 0..(1 << DEFAULT_ITEMS.len()) {
+                    let hidden = DEFAULT_ITEMS.iter().enumerate()
+                        .filter_map(|(index, item)| (mask & (1 << index) != 0).then_some(item.module))
                         .collect();
-                    scene.set_smooth_layout(order, hidden);
+                    scene.set_smooth_layout(order, hidden, DEFAULT_ITEMS.to_vec());
                     let first = scene.slots[pinned[0]];
                     let along = first.x + first.width * 0.5;
                     let depth = first.y + first.height * 0.5;
@@ -341,7 +397,7 @@ mod tests {
     fn hiding_every_module_keeps_only_an_edit_target_and_leaves_other_styles_alone() {
         let mut scene = Scene::default();
         scene.set_style(DockStyle::Smooth);
-        scene.set_smooth_layout(permutations()[2], BUILTIN_MODULES.to_vec());
+        scene.set_smooth_layout(permutations()[2], BUILTIN_MODULES.to_vec(), DEFAULT_ITEMS.to_vec());
         for style in [DockStyle::Classic, DockStyle::Fusion] {
             scene.set_style(style);
             assert!(scene.apps_visible());

@@ -19,6 +19,7 @@ pub(super) fn covered() -> bool {
 unsafe fn schedule(dock: HWND, mode: Mode) {
     with(|ui| {
         ui.polling = mode;
+        smooth::readings::poll(ui);
         if mode != Mode::Idle {
             ui.smooth_feed = None;
             ui.scene.capsule = Default::default();

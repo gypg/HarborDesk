@@ -85,6 +85,7 @@ use windows::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{SC_MINIMIZE, WM_SYSCOMMAND};
 
 const STUDIO_HTML: &str = include_str!("ui/studio.html");
+const SMOOTH_EDITOR_JS: &str = include_str!("ui/editor.js");
 const QUICK_CENTER_HTML: &str = include_str!("ui/quick_center.html");
 const LAUNCHER_HTML: &str = include_str!("ui/launcher.html");
 const GLASS_WIDGET_HTML: &str = include_str!("ui/glass_widget.html");
@@ -2707,7 +2708,8 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     let html_owned: String;
     let html = match mode {
         SurfaceMode::Studio => {
-            html_owned = inject_anime_js(STUDIO_HTML);
+            let studio = STUDIO_HTML.replacen("'__HARBORDOCK_SMOOTH_EDITOR__';", SMOOTH_EDITOR_JS, 1);
+            html_owned = inject_anime_js(&studio);
             html_owned.as_str()
         }
         SurfaceMode::QuickCenter => {

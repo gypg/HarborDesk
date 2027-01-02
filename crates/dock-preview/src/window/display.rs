@@ -54,6 +54,7 @@ pub(super) unsafe fn suspend(h: HWND) {
     }
     with(|u| {
         u.display.suspended = true;
+        smooth::readings::poll(u);
         u.ticking = false;
         u.tracking = false;
         u.scene.capsule = Default::default();

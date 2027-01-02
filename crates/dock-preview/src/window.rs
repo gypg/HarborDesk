@@ -111,7 +111,7 @@ struct Ui {
     clock: Option<FrameClock>,
     tracking: bool,
     pressed: Option<input::Target>,
-    last_click_recent: bool,
+    suppress_app_double_click: bool,
     drop_hint: Option<file_drop::Hint>,
     drop_registered: bool,
     gesture: harbor_dock_pins::gesture::Gesture,
@@ -126,6 +126,7 @@ struct Ui {
     reflection: bool,
     macos_style: bool,
     smooth_feed: Option<smooth::Feed>,
+    readings: smooth::readings::Source,
     tray_feed: smooth::pins::Feed,
     dock_size: harbor_app_preferences::shell_state::DockSize,
     sizing: sizing::Editor,
@@ -164,6 +165,7 @@ impl Ui {
             self.tray_feed.invalidate();
         }
         self.scene.set_style(style);
+        smooth::readings::poll(self);
         if !self.scene.apps_visible() { self.selected = None; }
         self.running_signature.clear();
     }
@@ -512,7 +514,7 @@ unsafe fn command(h: HWND, id: u32) {
     if matches!(id, 113 | 121..=124 | 182 | 187 | 188 | smooth::STYLE) || saved_layout || saved_style {
         sizing::cancel(h);
     }
-    if matches!(id, smooth::ACTIVITY | smooth::CONTROLS | smooth::TRAY) {
+    if matches!(id, smooth::ACTIVITY | smooth::CONTROLS | smooth::TRAY) || smooth::EXTRA_BUTTONS.contains(&id) {
         smooth::open(h, id);
         return;
     }
@@ -545,7 +547,8 @@ unsafe fn command(h: HWND, id: u32) {
     if id as usize == harbor_studio::bridge::SYNC_SMOOTH_LAYOUT {
         if with(|ui| ui.action_log.is_none()) == Some(true) {
             let layout = harbor_app_preferences::smooth_layout::load_from_env();
-            if with(|ui| ui.scene.section_order != layout.order || ui.scene.hidden_modules != layout.hidden) == Some(true) {
+            if with(|ui| ui.scene.section_order != layout.order || ui.scene.hidden_modules != layout.hidden
+                || ui.scene.smooth_items != layout.items) == Some(true) {
                 if with(|ui| ui.scene.smooth.is_some()) == Some(true) {
                     sizing::cancel(h);
                     if pin_ui::cancel(h) && GetCapture() == h {
@@ -560,10 +563,16 @@ unsafe fn command(h: HWND, id: u32) {
                         ui.tray_feed.invalidate();
                     });
                 }
-                with(|ui| {
-                    ui.scene.set_smooth_layout(layout.order, layout.hidden);
+                let resized = with(|ui| {
+                    let previous = ui.scene.canvas_width;
+                    ui.scene.set_smooth_layout(layout.order, layout.hidden, layout.items);
+                    sizing::publish_minimum(h, &ui.scene);
                     smooth::poll(ui);
+                    (ui.scene.canvas_width - previous).abs() > 1.
                 });
+                if resized == Some(true) && edge_host::active() {
+                    let _ = edge_host::anchor(h);
+                }
                 refresh(h);
                 animate(h);
             }
@@ -606,6 +615,7 @@ unsafe fn command(h: HWND, id: u32) {
         } else {
             ShowWindow(h, SW_SHOWNORMAL);
         }
+        if with(smooth::poll) == Some(true) { refresh(h); }
         harbor_studio::notify_studio_state_changed();
         return;
     }
@@ -1141,10 +1151,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
-            let recent = with(|ui| std::mem::take(&mut ui.last_click_recent)).unwrap_or(false);
+            let handled = with(|ui| std::mem::take(&mut ui.suppress_app_double_click)).unwrap_or(false);
             if sizing::active() {
                 sizing::down(h, l, msg == WM_LBUTTONDBLCLK);
-            } else if msg != WM_LBUTTONDBLCLK || !recent {
+            } else if msg != WM_LBUTTONDBLCLK || !handled {
                 input::down(h, l);
             }
             0
@@ -1393,6 +1403,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         WM_SIZE if w == SIZE_MINIMIZED as usize => {
             with(|u| {
                 u.ticking = false;
+                smooth::readings::poll(u);
                 u.scene.capsule = Default::default();
                 u.scene.pointer(None);
                 u.scene.step(1. / 60., true);
@@ -1773,7 +1784,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         let mut scene = Scene::from_layout(&layout);
         if is_interactive(&how) {
             let saved_layout = harbor_app_preferences::smooth_layout::load_from_env();
-            scene.set_smooth_layout(saved_layout.order, saved_layout.hidden);
+            scene.set_smooth_layout(saved_layout.order, saved_layout.hidden, saved_layout.items);
         }
         scene.set_style(saved_shell.dock_style());
         let initial_running_order = persist_dir
@@ -1789,7 +1800,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             clock: None,
             tracking: false,
             pressed: None,
-            last_click_recent: false,
+            suppress_app_double_click: false,
             drop_hint: None,
             drop_registered: false,
             gesture: Default::default(),
@@ -1804,6 +1815,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             reflection: saved_shell.dock_reflection,
             macos_style: is_interactive(&how) && saved_shell.desktop_style == "macos",
             smooth_feed: None,
+            readings: Default::default(),
             tray_feed: Default::default(),
             dock_size: saved_shell.dock_size(),
             sizing: sizing::Editor::default(),
@@ -1838,6 +1850,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         };
         UI.with(|s| *s.borrow_mut() = Some(state));
         let h = create()?;
+        with(|ui| ui.readings.bind(h));
         SetWindowLongPtrW(h, GWLP_USERDATA, is_interactive(&how) as isize);
         let mut desktop_guard = if is_interactive(&how) {
             match crate::desktop_guard::start() {

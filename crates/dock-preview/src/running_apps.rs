@@ -590,6 +590,11 @@ pub(crate) fn focus_window(target: WindowTarget) {
     }
 }
 
+#[cfg(test)]
+std::thread_local! {
+    pub(crate) static USE_PRIVATE_ACTIVE_WINDOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 pub(crate) fn activate_or_toggle(target: WindowTarget) -> Result<(), String> {
     if !target.is_current() {
         return Err("该窗口已关闭或收起".into());
@@ -598,7 +603,14 @@ pub(crate) fn activate_or_toggle(target: WindowTarget) -> Result<(), String> {
         if IsHungAppWindow(target.hwnd) != 0 {
             return Err("该窗口暂时没有响应".into());
         }
-        if GetForegroundWindow() == target.hwnd && IsIconic(target.hwnd) == 0
+        let foreground = GetForegroundWindow();
+        #[cfg(test)]
+        let foreground = if USE_PRIVATE_ACTIVE_WINDOW.get() && foreground == 0 && GetShellWindow() == 0 {
+            windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow()
+        } else {
+            foreground
+        };
+        if foreground == target.hwnd && IsIconic(target.hwnd) == 0
             && IsWindowEnabled(target.hwnd) != 0
         {
             ShowWindow(target.hwnd, SW_MINIMIZE);

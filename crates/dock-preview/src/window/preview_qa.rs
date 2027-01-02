@@ -1,3 +1,4 @@
+mod double_click;
 use super::*;
 use crate::running_apps;
 use std::collections::{HashMap, HashSet};

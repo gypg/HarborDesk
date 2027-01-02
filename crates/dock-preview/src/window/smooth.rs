@@ -1,5 +1,7 @@
 pub(super) mod card;
+mod extras;
 pub(super) mod pins;
+pub(crate) mod readings;
 use super::*;
 use crate::scene::smooth::{Status, StatusKind, Zone};
 use harbor_activity_island::{
@@ -15,6 +17,7 @@ pub(super) const STYLE: u32 = 8198;
 pub(super) const ACTIVITY: u32 = 8199;
 pub(super) const CONTROLS: u32 = 8200;
 pub(super) const TRAY: u32 = 8201;
+pub(super) const EXTRA_BUTTONS: std::ops::RangeInclusive<u32> = extras::APPS..=extras::MORE;
 const FOCUS: u32 = 201;
 const PREVIOUS: u32 = 202;
 const PLAY: u32 = 203;
@@ -29,6 +32,7 @@ pub(super) fn button(zone: Zone) -> u32 {
         Zone::Tray | Zone::Favorite(_) | Zone::Overflow(_) => TRAY,
         Zone::Activity => ACTIVITY,
         Zone::Controls => CONTROLS,
+        _ => extras::button(zone),
     }
 }
 
@@ -176,12 +180,13 @@ fn attention(scene: &Scene) -> Option<&str> {
 }
 
 pub(super) fn poll(ui: &mut Ui) -> bool {
+    let readings_changed = readings::poll(ui);
     if !ui.scene.shows_module(Module::Activity) {
         ui.smooth_feed = None;
-        return false;
+        return readings_changed;
     }
     if ui.action_log.is_some() || ui.polling != polling::Mode::Idle {
-        return false;
+        return readings_changed;
     }
     let reset_card = ui.policy.pause_background_effects
         && (ui.scene.capsule.open() || ui.scene.capsule.phase() > 0.);
@@ -193,7 +198,7 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
         feed.frame = feed.session.poll(false).0;
         feed.refresh_media();
     }
-    sync_status(ui) || reset_card
+    sync_status(ui) || reset_card || readings_changed
 }
 
 fn sync_status(ui: &mut Ui) -> bool {
@@ -369,6 +374,14 @@ pub(super) unsafe fn popup(dock: HWND, id: u32) {
             .find(|(zone, _)| button(*zone) == id).map(|(_, area)| area)
     }).flatten() else { return };
     let Some(rect) = input::screen_rect(dock, area) else { return };
+    popup_at(dock, id, rect);
+}
+
+unsafe fn popup_at(dock: HWND, id: u32, rect: RECT) {
+    if EXTRA_BUTTONS.contains(&id) {
+        extras::open(dock, id, rect);
+        return;
+    }
     if id == TRAY {
         let anchor = harbor_control_center::Bounds {
             left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
